@@ -1,0 +1,224 @@
+import type { App } from '../application/app';
+import { LIMITS, type CatalogueItem, type Site, type VehicleType } from '../domain/model';
+import { clear, h, icon, iconButton } from './dom';
+import type { MapView } from './map';
+
+type Parsed<T> = { ok: true; value: T } | { ok: false; msg: string };
+let uid = 0;
+
+interface FieldSpec<T> { label: string; value: string | number | null; type?: 'text' | 'number'; step?: string; placeholder?: string; hint?: string; parse: (raw: string) => Parsed<T>; apply: (v: T) => void }
+
+function field<T>(spec: FieldSpec<T>, app: App): HTMLElement {
+  const id = `f${++uid}`;
+  const err = h('span', { class: 'field-error', id: `${id}-e`, role: 'alert' });
+  const input = h('input', {
+    id, type: spec.type ?? 'text', value: spec.value === null ? '' : spec.value, step: spec.step, placeholder: spec.placeholder,
+    inputmode: spec.type === 'number' ? 'decimal' : undefined, autocomplete: 'off', 'aria-describedby': `${id}-e`,
+  });
+  input.addEventListener('change', () => {
+    const r = spec.parse(input.value.trim());
+    if (r.ok) {
+      input.removeAttribute('aria-invalid'); err.textContent = '';
+      spec.apply(r.value);
+      app.edited('values');
+    } else {
+      input.setAttribute('aria-invalid', 'true'); err.textContent = r.msg;
+    }
+  });
+  return h('div', { class: 'field' }, h('label', { for: id }, spec.label), input, spec.hint ? h('small', { class: 'hint' }, spec.hint) : null, err);
+}
+
+const text = (max = 120) => (raw: string): Parsed<string> => (raw.length === 0 ? { ok: false, msg: 'Required' } : raw.length > max ? { ok: false, msg: `At most ${max} characters` } : { ok: true, value: raw });
+function num(min: number, max: number, opts: { int?: boolean; exclusiveMin?: boolean; nullable?: boolean } = {}) {
+  return (raw: string): Parsed<number | null> => {
+    if (raw === '') return opts.nullable ? { ok: true, value: null } : { ok: false, msg: 'Required' };
+    const v = Number(raw);
+    if (!Number.isFinite(v)) return { ok: false, msg: 'Enter a number' };
+    if (opts.int && !Number.isInteger(v)) return { ok: false, msg: 'Whole number required' };
+    if (opts.exclusiveMin ? v <= min : v < min) return { ok: false, msg: opts.exclusiveMin ? `Must be greater than ${min}` : `Must be at least ${min}` };
+    if (v > max) return { ok: false, msg: `Must be at most ${max}` };
+    return { ok: true, value: v };
+  };
+}
+const req = (p: (raw: string) => Parsed<number | null>) => (raw: string): Parsed<number> => {
+  const r = p(raw);
+  return r.ok ? { ok: true, value: r.value as number } : r;
+};
+
+export interface EditorActions { exportJson(): void; restore(): void; newScenario(): void }
+
+export function createEditor(root: HTMLElement, app: App, map: MapView, actions: EditorActions): void {
+  type Tab = 'sites' | 'cargo' | 'fleet' | 'scenario';
+  let tab: Tab = 'sites';
+  let focusAfter: string | null = null;
+
+  const tabs: [Tab, string][] = [['sites', 'Sites'], ['cargo', 'Cargo'], ['fleet', 'Fleet'], ['scenario', 'Scenario']];
+
+  function coordFields(loc: { lat: number; lon: number }, onChange: () => void): HTMLElement {
+    return h('div', { class: 'row2' },
+      field({ label: 'Latitude', type: 'number', step: 'any', value: loc.lat, parse: req(num(-90, 90)), apply: (v) => { loc.lat = v; onChange(); } }, app),
+      field({ label: 'Longitude', type: 'number', step: 'any', value: loc.lon, parse: req(num(-180, 180)), apply: (v) => { loc.lon = v; onChange(); } }, app));
+  }
+
+  function sitesTab(): HTMLElement {
+    const s = app.state.scenario;
+    const box = h('div', { class: 'tab-body' });
+    const depotCard = h('section', { class: 'card' }, h('h3', {}, 'Depot'));
+    if (s.depot) {
+      const d = s.depot;
+      depotCard.append(
+        field({ label: 'Name', value: d.name, parse: text(), apply: (v) => { d.name = v; } }, app),
+        coordFields(d.location, () => {}),
+        h('div', { class: 'btn-row' },
+          h('button', { type: 'button', class: 'btn', onclick: () => app.setPlacing(app.state.placing === 'depot' ? null : 'depot') }, icon('pin', 16), 'Move on map'),
+          h('button', { type: 'button', class: 'btn danger', onclick: () => app.deleteDepot() }, icon('trash', 16), 'Remove')));
+    } else {
+      depotCard.append(h('p', { class: 'muted' }, 'No depot yet. Exactly one is required to plan.'),
+        h('div', { class: 'btn-row' },
+          h('button', { type: 'button', class: 'btn primary', onclick: () => app.setDepot(map.center()) }, 'Add depot at map centre'),
+          h('button', { type: 'button', class: 'btn', onclick: () => app.setPlacing('depot') }, icon('pin', 16), 'Click map')));
+    }
+    const list = h('ul', { class: 'list', 'aria-label': 'Delivery sites' });
+    s.sites.forEach((site, i) => {
+      const sel = site.id === app.state.selectedSiteId;
+      const demandUnits = site.demand.reduce((n, d) => n + d.quantity, 0);
+      list.append(h('li', {}, h('button', { type: 'button', class: `list-item${sel ? ' active' : ''}`, 'aria-current': sel ? 'true' : null, onclick: () => app.select(sel ? null : site.id) },
+        h('span', { class: 'badge' }, String(i + 1)), h('span', { class: 'grow', 'data-bind': `site:${site.id}` }, site.name), h('small', {}, `${demandUnits} units`))));
+    });
+    const sitesCard = h('section', { class: 'card' }, h('h3', {}, `Delivery sites (${s.sites.length}/${LIMITS.sites})`), s.sites.length ? list : h('p', { class: 'muted' }, 'No sites yet.'),
+      h('div', { class: 'btn-row' },
+        h('button', { type: 'button', class: 'btn primary', onclick: () => app.addSite(map.center()) }, icon('plus', 16), 'Add at map centre'),
+        h('button', { type: 'button', class: `btn${app.state.placing === 'site' ? ' active' : ''}`, 'aria-pressed': String(app.state.placing === 'site'), onclick: () => app.setPlacing(app.state.placing === 'site' ? null : 'site') }, icon('pin', 16), 'Click map')));
+    box.append(depotCard, sitesCard);
+    const site = s.sites.find((x) => x.id === app.state.selectedSiteId);
+    if (site) box.append(siteCard(site));
+    return box;
+  }
+
+  function siteCard(site: Site): HTMLElement {
+    const items = app.state.scenario.catalogue;
+    const card = h('section', { class: 'card' }, h('h3', {}, 'Selected site'),
+      field({ label: 'Name', value: site.name, parse: text(), apply: (v) => { site.name = v; } }, app),
+      coordFields(site.location, () => {}), h('h4', {}, 'Demand (whole units)'));
+    for (const line of site.demand) {
+      const id = `dl${++uid}`;
+      const sel = h('select', { id, 'aria-label': 'Item' });
+      for (const it of items) sel.append(h('option', { value: it.id, selected: it.id === line.itemId }, `${it.name} (${it.unit})`));
+      sel.addEventListener('change', () => {
+        if (site.demand.some((d) => d !== line && d.itemId === sel.value)) { app.say('error', 'That item already has a demand line for this site.'); sel.value = line.itemId; return; }
+        line.itemId = sel.value; app.edited('values');
+      });
+      card.append(h('div', { class: 'demand-row' }, sel,
+        field({ label: 'Quantity', type: 'number', step: '1', value: line.quantity, parse: req(num(0, 10000, { int: true })), apply: (v) => { line.quantity = v; } }, app),
+        iconButton('trash', `Remove demand line`, () => app.removeDemand(site.id, line.itemId))));
+    }
+    card.append(h('div', { class: 'btn-row' },
+      h('button', { type: 'button', class: 'btn', onclick: () => app.addDemand(site.id) }, icon('plus', 16), 'Add demand line'),
+      h('button', { type: 'button', class: 'btn danger', onclick: () => app.deleteSite(site.id) }, icon('trash', 16), 'Delete site')));
+    return card;
+  }
+
+  function cargoTab(): HTMLElement {
+    const box = h('div', { class: 'tab-body' });
+    box.append(h('p', { class: 'muted' }, 'Quantities are whole units. Pallet positions are per unit (0 = not pallet-bound). Aggregate capacities only; this is not proof of dimensional fit.'));
+    for (const it of app.state.scenario.catalogue) box.append(itemCard(it));
+    box.append(h('button', { type: 'button', class: 'btn primary', onclick: () => { app.addItem(); } }, icon('plus', 16), 'Add cargo item'));
+    return box;
+  }
+
+  function itemCard(it: CatalogueItem): HTMLElement {
+    return h('section', { class: 'card' },
+      h('div', { class: 'card-head' }, h('h3', { 'data-bind': `item:${it.id}` }, it.name), iconButton('trash', `Delete ${it.name}`, () => app.deleteItem(it.id))),
+      h('div', { class: 'row2' },
+        field({ label: 'Name', value: it.name, parse: text(), apply: (v) => { it.name = v; } }, app),
+        field({ label: 'Unit label', value: it.unit, parse: text(40), apply: (v) => { it.unit = v; } }, app)),
+      h('div', { class: 'row3' },
+        field({ label: 'Mass (kg)', type: 'number', step: 'any', value: it.massKg, parse: req(num(0, 100000, { exclusiveMin: true })), apply: (v) => { it.massKg = v; } }, app),
+        field({ label: 'Volume (m³)', type: 'number', step: 'any', value: it.volumeM3, parse: req(num(0, 10000, { exclusiveMin: true })), apply: (v) => { it.volumeM3 = v; } }, app),
+        field({ label: 'Pallet positions', type: 'number', step: '1', value: it.palletSlots, parse: req(num(0, 1000, { int: true })), apply: (v) => { it.palletSlots = v; } }, app)));
+  }
+
+  function fleetTab(): HTMLElement {
+    const box = h('div', { class: 'tab-body' });
+    box.append(h('p', { class: 'muted' }, 'Weight capacity is required. Leave volume or pallet positions empty to mean “not modelled” (not zero). Count 0 = unavailable.'));
+    for (const v of app.state.scenario.fleet) box.append(vehicleCard(v));
+    box.append(h('button', { type: 'button', class: 'btn primary', onclick: () => { app.addVehicle(); } }, icon('plus', 16), 'Add vehicle type'));
+    return box;
+  }
+
+  function vehicleCard(v: VehicleType): HTMLElement {
+    return h('section', { class: 'card' },
+      h('div', { class: 'card-head' }, h('h3', { 'data-bind': `veh:${v.id}` }, v.name), iconButton('trash', `Delete ${v.name}`, () => app.deleteVehicle(v.id))),
+      h('div', { class: 'row2' },
+        field({ label: 'Name', value: v.name, parse: text(), apply: (x) => { v.name = x; } }, app),
+        field({ label: 'Count', type: 'number', step: '1', value: v.count, parse: req(num(0, 100, { int: true })), apply: (x) => { v.count = x; } }, app)),
+      h('div', { class: 'row2' },
+        field({ label: 'Payload (kg)', type: 'number', step: 'any', value: v.payloadKg, parse: req(num(0, 100000, { exclusiveMin: true })), apply: (x) => { v.payloadKg = x; } }, app),
+        field({ label: 'Average speed (km/h)', type: 'number', step: 'any', value: v.averageSpeedKmh, parse: req(num(0, 130, { exclusiveMin: true })), apply: (x) => { v.averageSpeedKmh = x; } }, app)),
+      h('div', { class: 'row2' },
+        field({ label: 'Cargo volume (m³)', type: 'number', step: 'any', placeholder: 'not modelled', value: v.cargoVolumeM3, parse: num(0, 10000, { exclusiveMin: true, nullable: true }), apply: (x) => { v.cargoVolumeM3 = x; } }, app),
+        field({ label: 'Pallet positions', type: 'number', step: '1', placeholder: 'not modelled', value: v.palletSlots, parse: num(0, 1000, { int: true, nullable: true }), apply: (x) => { v.palletSlots = x; } }, app)));
+  }
+
+  function scenarioTab(): HTMLElement {
+    const s = app.state.scenario;
+    const fileInput = h('input', { type: 'file', accept: '.json,application/json', class: 'visually-hidden', 'aria-label': 'Import scenario JSON file' });
+    fileInput.addEventListener('change', () => {
+      const f = fileInput.files?.[0];
+      fileInput.value = '';
+      if (!f) return;
+      if (f.size > LIMITS.fileBytes) return app.say('error', 'Import rejected: file is larger than 1 MiB. Current scenario kept.');
+      f.text().then((t) => {
+        const errs = app.importText(t);
+        if (errs) app.say('error', `Import rejected (current scenario kept): ${errs.slice(0, 3).join('; ')}`);
+      }, () => app.say('error', 'Import rejected: the file could not be read.'));
+    });
+    return h('div', { class: 'tab-body' },
+      h('section', { class: 'card' }, h('h3', {}, 'Scenario'),
+        field({ label: 'Scenario name', value: s.name, parse: text(), apply: (v) => { s.name = v; } }, app),
+        h('p', { class: 'muted' }, 'Autosaved in this browser only. Export to keep a copy or share it; imports are validated before they replace anything.'),
+        h('div', { class: 'btn-row' },
+          h('button', { type: 'button', class: 'btn', onclick: () => actions.exportJson() }, icon('download', 16), 'Export JSON'),
+          h('button', { type: 'button', class: 'btn', onclick: () => fileInput.click() }, icon('upload', 16), 'Import JSON'), fileInput),
+        h('div', { class: 'btn-row' },
+          h('button', { type: 'button', class: 'btn', onclick: () => actions.restore() }, icon('refresh', 16), 'Restore example'),
+          h('button', { type: 'button', class: 'btn', onclick: () => actions.newScenario() }, icon('plus', 16), 'New scenario'))));
+  }
+
+  function render(): void {
+    clear(root);
+    const tabBar = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Scenario sections' });
+    for (const [id, label] of tabs) {
+      tabBar.append(h('button', { type: 'button', role: 'tab', id: `tab-${id}`, class: 'tab', 'aria-selected': String(id === tab), 'aria-controls': 'editor-panel', tabindex: id === tab ? '0' : '-1',
+        onclick: () => { tab = id; render(); },
+        onkeydown: (e: Event) => {
+          const k = (e as KeyboardEvent).key;
+          if (k !== 'ArrowRight' && k !== 'ArrowLeft') return;
+          const i = tabs.findIndex(([t]) => t === tab);
+          tab = (tabs[(i + (k === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length] as [Tab, string])[0];
+          focusAfter = `tab-${tab}`; render();
+        } }, label));
+    }
+    const body = tab === 'sites' ? sitesTab() : tab === 'cargo' ? cargoTab() : tab === 'fleet' ? fleetTab() : scenarioTab();
+    body.id = 'editor-panel';
+    body.setAttribute('role', 'tabpanel');
+    body.setAttribute('aria-labelledby', `tab-${tab}`);
+    root.append(tabBar, body);
+    if (focusAfter) { document.getElementById(focusAfter)?.focus(); focusAfter = null; }
+  }
+
+  function syncLabels(): void {
+    const sc = app.state.scenario;
+    const set = (key: string, text: string): void => { const el = root.querySelector(`[data-bind="${key}"]`); if (el) el.textContent = text; };
+    for (const x of sc.sites) set(`site:${x.id}`, x.name);
+    for (const x of sc.catalogue) set(`item:${x.id}`, x.name);
+    for (const x of sc.fleet) set(`veh:${x.id}`, x.name);
+  }
+  let lastPlacing = app.state.placing;
+  app.subscribe((e) => {
+    if (e === 'structure' || e === 'selection') render();
+    else if (e === 'values') syncLabels();
+    else if (e === 'status' && app.state.placing !== lastPlacing) { lastPlacing = app.state.placing; render(); }
+  });
+  render();
+}

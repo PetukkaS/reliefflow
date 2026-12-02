@@ -1,0 +1,123 @@
+import './styles.css';
+import { createApp } from './application/app';
+import { DEFAULT_OSRM_URL } from './infrastructure/routing';
+import { exportJson } from './infrastructure/persistence';
+import { dialog, h, icon } from './ui/dom';
+import { createMap } from './ui/map';
+import { createPlayback } from './ui/playback-controller';
+import { createResults } from './ui/results';
+import { createEditor } from './ui/scenario-editor';
+import { createThemeSwitch } from './ui/theme';
+
+const app = createApp();
+const $ = (id: string): HTMLElement => {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Missing #${id}`);
+  return el;
+};
+
+const map = createMap($('map'), app);
+const leftPanel = $('panel-left');
+const rightPanel = $('panel-right');
+
+async function confirmDiscard(what: string): Promise<boolean> {
+  return (await dialog(what, [h('p', {}, 'This replaces the current scenario. Export it first if you want to keep a copy.')], [
+    { label: 'Cancel', value: 'cancel' }, { label: 'Continue', value: 'ok', primary: true }])) === 'ok';
+}
+
+function exportFile(): void {
+  const blob = new Blob([exportJson(app.state.scenario)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = h('a', { href: url, download: `${app.state.scenario.id}.json` });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+createEditor($('editor'), app, map, {
+  exportJson: exportFile,
+  restore: () => { void confirmDiscard('Restore the example scenario?').then((ok) => { if (ok) app.resetExample(); }); },
+  newScenario: () => { void confirmDiscard('Start a new scenario?').then((ok) => { if (ok) app.newScenario(); }); },
+});
+const results = createResults($('results'), app);
+createPlayback($('playback'), app, map, results);
+
+// ---- toolbar ----
+const planBtn = h('button', { type: 'button', class: 'btn primary big', id: 'plan-btn' }, icon('route', 18), 'Plan');
+const cancelBtn = h('button', { type: 'button', class: 'btn big', hidden: true }, 'Cancel');
+const modeSel = h('select', { id: 'mode', 'aria-label': 'Routing mode' },
+  h('option', { value: 'estimate' }, 'Estimate only (no requests)'), h('option', { value: 'road' }, 'Road routes (OSRM)'));
+const unavail = h('label', { class: 'check small', hidden: true }, h('input', { type: 'checkbox', id: 'unavail' }), 'If no road route, use hypothetical straight line');
+const nameEl = h('span', { class: 'scenario-name' });
+$('toolbar').append(
+  h('div', { class: 'brand' }, h('span', { class: 'logo', 'aria-hidden': 'true' }, icon('route', 18)), h('strong', {}, 'ReliefFlow'), h('span', { class: 'badge', title: 'Preview release. A preliminary planning and education tool, not a validated operational routing or dispatch system. Not for navigation, heavy-vehicle routing or safety-critical decisions.' }, 'Preview · education only'), nameEl),
+  h('div', { class: 'toolbar-mid' }, h('label', { class: 'visually-hidden', for: 'mode' }, 'Routing mode'), modeSel, unavail),
+  h('div', { class: 'toolbar-end' }, planBtn, cancelBtn, createThemeSwitch()));
+
+function syncToolbar(): void {
+  nameEl.textContent = app.state.scenario.name;
+  modeSel.value = app.state.scenario.settings.routingMode;
+  unavail.hidden = modeSel.value !== 'road';
+  const busy = app.state.busy !== null;
+  planBtn.disabled = busy;
+  cancelBtn.hidden = !busy;
+  document.title = `${app.state.scenario.name} · ReliefFlow`;
+}
+
+modeSel.addEventListener('change', () => {
+  app.state.scenario.settings.routingMode = modeSel.value === 'road' ? 'road' : 'estimate';
+  app.edited('values');
+});
+(unavail.querySelector('input') as HTMLInputElement).addEventListener('change', (e) => { app.state.unavailableAsEstimate = (e.target as HTMLInputElement).checked; });
+cancelBtn.addEventListener('click', () => app.cancelPlan());
+
+planBtn.addEventListener('click', () => {
+  if (app.state.scenario.settings.routingMode === 'road' && !app.state.roadAcknowledged) {
+    void dialog('Send coordinates to a routing service?', [
+      h('p', {}, `Road routing sends the depot and site coordinates (not names or cargo) to the public routing server at ${DEFAULT_OSRM_URL}. Requests are throttled and limited to 20 per plan; the demo server is for light, non-commercial use and uses a car profile, which does not prove truck access.`),
+      h('p', {}, 'Do not use real or sensitive locations unless you accept this. Estimate-only mode sends nothing.')],
+    [{ label: 'Cancel', value: 'cancel' }, { label: 'Use estimate only', value: 'estimate' }, { label: 'Send and plan', value: 'ok', primary: true }]).then((v) => {
+      if (v === 'ok') { app.state.roadAcknowledged = true; void app.plan(); }
+      else if (v === 'estimate') { app.state.scenario.settings.routingMode = 'estimate'; app.edited('values'); void app.plan(); }
+    });
+    return;
+  }
+  void app.plan();
+});
+
+// ---- panels ----
+function panelToggle(panel: HTMLElement, name: 'panelLeft' | 'panelRight', label: string, startCollapsed: boolean): HTMLButtonElement {
+  const btn = h('button', { type: 'button', class: 'icon-btn', 'aria-label': label, title: label, 'aria-controls': panel.id, 'aria-expanded': String(!startCollapsed) }, icon(name));
+  panel.classList.toggle('collapsed', startCollapsed);
+  btn.addEventListener('click', () => {
+    const collapsed = panel.classList.toggle('collapsed');
+    btn.setAttribute('aria-expanded', String(!collapsed));
+  });
+  return btn;
+}
+const leftToggle = panelToggle(leftPanel, 'panelLeft', 'Toggle scenario panel', window.innerWidth < 760);
+const rightToggle = panelToggle(rightPanel, 'panelRight', 'Toggle results panel', window.innerWidth < 1000);
+$('toolbar').querySelector('.brand')?.before(leftToggle);
+$('toolbar').querySelector('.toolbar-end')?.append(rightToggle);
+
+// ---- messages ----
+const toast = $('toast');
+let toastTimer = 0;
+function syncToast(): void {
+  const m = app.state.message;
+  toast.replaceChildren();
+  toast.className = 'toast glass' + (m ? ` show ${m.kind}` : '');
+  if (!m) return;
+  toast.append(h('span', {}, m.text), h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Dismiss message', onclick: () => app.clearMessage() }, icon('x', 16)));
+  window.clearTimeout(toastTimer);
+  if (m.kind === 'info') toastTimer = window.setTimeout(() => app.clearMessage(), 6000);
+}
+
+app.subscribe((e) => {
+  if (e === 'status' || e === 'structure' || e === 'values') syncToolbar();
+  if (e === 'status') syncToast();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && app.state.placing) app.setPlacing(null); });
+syncToolbar();
+syncToast();

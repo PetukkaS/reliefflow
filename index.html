@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="ReliefFlow: independent humanitarian logistics playground for preliminary planning and education." />
+    <title>ReliefFlow</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a84ff'/%3E%3Cpath d='M9 22h6a4 4 0 0 0 0-8h-2a4 4 0 0 1 0-8h6' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <a class="skip" href="#editor">Skip to scenario editor</a>
+    <main id="app">
+      <div id="map" aria-label="Map of depot, delivery sites and routes" role="region"></div>
+
+      <header id="toolbar" class="toolbar glass"></header>
+
+      <aside id="panel-left" class="panel panel-left glass" aria-label="Scenario">
+        <div id="editor" class="panel-scroll"></div>
+      </aside>
+
+      <aside id="panel-right" class="panel panel-right glass" aria-label="Plan results">
+        <div id="results" class="panel-scroll"></div>
+      </aside>
+
+      <section id="playback" class="playback glass" aria-label="Plan playback"></section>
+      <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
+    </main>
+    <noscript>ReliefFlow needs JavaScript.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,7 @@
+# References
+
+Checked 2026-12-02 (summary of pages read; re-check before each release).
+
+- **OSM tiles** https://operations.osmfoundation.org/policies/tiles/ : endpoint `https://tile.openstreetmap.org/{z}/{x}/{y}.png`; visible OpenStreetMap contributors attribution (Leaflet control, bottom right); browsers must send a Referer; honour cache headers; no bulk download or pre-seeding; heavy use may be blocked. Dark theme recolours these tiles with a CSS filter (no other tile provider).
+- **OSRM demo** https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy (last edited 2020) and https://routing.openstreetmap.de/about.html : `https://router.project-osrm.org`, profile `driving` (car). The wiki says the current demo server is governed by the FOSSGIS terms (max 1 request per second, no scraping or heavy use, valid user agent and referrer, attribution) and that excessive use is blocked and access may be withdrawn without notice; no quality guarantee. The FOSSGIS page does not name router.project-osrm.org, so the applicable terms are not fully certain. App behaviour: browser user agent and referrer, serial requests at least 1 s apart, at most 20 per Plan, 8 s timeout, session cache, stops on HTTP 429 or repeated failure, OSRM/OSM attribution shown in results when road legs are used. Default mode is estimate-only; road mode needs per-session consent.
+- Dependencies: leaflet 1.9.4 (BSD-2), ajv (MIT), vite, vitest, typescript, eslint (MIT), playwright-core (Apache-2.0, dev only).

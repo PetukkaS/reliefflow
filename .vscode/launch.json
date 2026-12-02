@@ -1,0 +1,1 @@
+{"version":"0.2.0","configurations":[{"type":"pwa-msedge","request":"launch","name":"ReliefFlow: browser (start dev task first)","url":"http://localhost:5173","webRoot":"${workspaceFolder}"}]}
