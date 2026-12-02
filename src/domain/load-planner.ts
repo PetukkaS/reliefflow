@@ -28,8 +28,8 @@ export function dominantUse(item: CatalogueItem, v: VehicleType): number {
 export interface CandidateLoad { lines: LoadLine[]; use: CapacityUse; units: number }
 
 /**
- * Greedy candidate load for one vehicle type: items sorted by descending dominant use
- * (id tie-break), whole units, all modelled capacity dimensions, non-fitting items skipped.
+ * Greedy candidate load for one vehicle type: items sorted by priority (high first), then
+ * descending dominant use (id tie-break), whole units, all modelled capacity dimensions, non-fitting items skipped.
  * `remaining` maps itemId -> units still needed. Pure; returns null when nothing fits.
  */
 export function buildCandidateLoad(
@@ -42,7 +42,7 @@ export function buildCandidateLoad(
     const item = catalogue.get(id);
     if (item && qty > 0 && unitMisfit(item, v) === null) items.push(item);
   }
-  items.sort((a, b) => dominantUse(b, v) - dominantUse(a, v) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  items.sort((a, b) => a.priority - b.priority || dominantUse(b, v) - dominantUse(a, v) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
   let massLeft = v.payloadKg;
   let volLeft = v.cargoVolumeM3;

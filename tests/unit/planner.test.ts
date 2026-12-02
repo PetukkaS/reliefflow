@@ -54,7 +54,7 @@ describe('planScenario', () => {
 
   it('repeat trips on one vehicle run sequentially without overlap', () => {
     // 25 x 100 kg, payload 1000 => trips of 10,10,5 (one vehicle) => 3 x 0.4 h
-    const s = scenario({ sites: [{ id: 's1', name: 'S1', location: { lat: 1, lon: 1 }, demand: [{ itemId: 'a', quantity: 25 }] }] });
+    const s = scenario({ sites: [{ id: 's1', name: 'S1', location: { lat: 1, lon: 1 }, demand: [{ itemId: 'a', quantity: 25 }], priority: 2 }] });
     const p = planScenario(s, legsFor(['s1'], 10), 1);
     expect(p.trips.map((t) => t.load[0]?.quantity)).toEqual([10, 10, 5]);
     expect(p.trips.map((t) => t.startHours)).toEqual([0, 0.4, 0.8].map((x) => expect.closeTo(x, 12)));
@@ -63,7 +63,7 @@ describe('planScenario', () => {
   });
 
   it('two identical vehicles finish no later than one; total drive time unchanged', () => {
-    const base = scenario({ sites: [{ id: 's1', name: 'S1', location: { lat: 1, lon: 1 }, demand: [{ itemId: 'a', quantity: 40 }] }] });
+    const base = scenario({ sites: [{ id: 's1', name: 'S1', location: { lat: 1, lon: 1 }, demand: [{ itemId: 'a', quantity: 40 }], priority: 2 }] });
     const one = planScenario(base, legsFor(['s1'], 10), 1);
     const two = planScenario({ ...base, fleet: [truck('t', 2, 1000, 100, 100)] }, legsFor(['s1'], 10), 1);
     expect(two.metrics.makespanHours).toBeLessThanOrEqual(one.metrics.makespanHours);
@@ -74,7 +74,7 @@ describe('planScenario', () => {
 
   it('heterogeneous fleet prefers the earliest finish', () => {
     const s = scenario({ catalogue: [item('a', 100, 1)], fleet: [truck('fast', 1, 500, 100, 100, 100), truck('slow', 1, 1000, 100, 100, 10)],
-      sites: [{ id: 's1', name: 'S1', location: { lat: 1, lon: 1 }, demand: [{ itemId: 'a', quantity: 10 }] }] });
+      sites: [{ id: 's1', name: 'S1', location: { lat: 1, lon: 1 }, demand: [{ itemId: 'a', quantity: 10 }], priority: 2 }] });
     const p = planScenario(s, legsFor(['s1'], 10), 1);
     expect(p.trips[0]?.vehicleInstanceId).toBe('fast#1'); // 0.2 h beats 2 h
     expect(p.unallocated).toEqual([]);
@@ -82,8 +82,8 @@ describe('planScenario', () => {
 
   it('conserves demand per (site,item), reports physically impossible units with reasons', () => {
     const s = scenario({ catalogue: [item('a', 100, 1), item('huge', 5000, 1)], sites: [
-      { id: 's1', name: 'S1', location: { lat: 1, lon: 1 }, demand: [{ itemId: 'a', quantity: 7 }, { itemId: 'huge', quantity: 2 }] },
-      { id: 's2', name: 'S2', location: { lat: 2, lon: 2 }, demand: [{ itemId: 'a', quantity: 3 }] }] });
+      { id: 's1', name: 'S1', location: { lat: 1, lon: 1 }, demand: [{ itemId: 'a', quantity: 7 }, { itemId: 'huge', quantity: 2 }], priority: 2 },
+      { id: 's2', name: 'S2', location: { lat: 2, lon: 2 }, demand: [{ itemId: 'a', quantity: 3 }], priority: 2 }] });
     const p = planScenario(s, legsFor(['s1', 's2'], 5), 1);
     expect(p.unallocated).toEqual([expect.objectContaining({ siteId: 's1', itemId: 'huge', quantity: 2 })]);
     expect(p.unallocated[0]?.reason).toMatch(/payload/);
@@ -93,7 +93,7 @@ describe('planScenario', () => {
   });
 
   it('zero demand and no active fleet produce no trips and no NaN', () => {
-    const none = planScenario(scenario({ sites: [{ id: 's1', name: 'S1', location: { lat: 1, lon: 1 }, demand: [] }] }), new Map(), 1);
+    const none = planScenario(scenario({ sites: [{ id: 's1', name: 'S1', location: { lat: 1, lon: 1 }, demand: [], priority: 2 }] }), new Map(), 1);
     expect(none.trips).toEqual([]);
     expect(none.metrics.makespanHours).toBe(0);
     expect(none.metrics.utilisation.mass.ratio).toBeNull();
@@ -110,7 +110,7 @@ describe('planScenario', () => {
   });
 
   it('is deterministic and does not mutate its input', () => {
-    const s = scenario({ sites: [{ id: 's1', name: 'S1', location: { lat: 1, lon: 1 }, demand: [{ itemId: 'a', quantity: 33 }] }], fleet: [truck('t', 3, 700, 100, 100)] });
+    const s = scenario({ sites: [{ id: 's1', name: 'S1', location: { lat: 1, lon: 1 }, demand: [{ itemId: 'a', quantity: 33 }], priority: 2 }], fleet: [truck('t', 3, 700, 100, 100)] });
     const before = JSON.stringify(s);
     const a = planScenario(s, legsFor(['s1'], 12), 1);
     const b = planScenario(s, legsFor(['s1'], 12), 1);
@@ -148,7 +148,7 @@ describe('planScenario', () => {
     for (let k = 0; k < 40; k++) {
       const items = [item('a', 10 + rnd(300), 0.1 + rnd(20) / 10, rnd(3)), item('b', 5 + rnd(200), 0.1 + rnd(10) / 10, rnd(2))];
       const s: Scenario = scenario({ catalogue: items, fleet: [truck('x', 1 + rnd(3), 500 + rnd(2000), rnd(2) ? 5 + rnd(20) : null, rnd(2) ? rnd(8) : null, 40 + rnd(40))],
-        sites: [1, 2, 3].map((n) => ({ id: `s${n}`, name: `s${n}`, location: { lat: n, lon: n }, demand: [{ itemId: 'a', quantity: rnd(60) }, { itemId: 'b', quantity: rnd(60) }] })) });
+        sites: [1, 2, 3].map((n) => ({ id: `s${n}`, name: `s${n}`, location: { lat: n, lon: n }, demand: [{ itemId: 'a', quantity: rnd(60) }, { itemId: 'b', quantity: rnd(60) }], priority: 2 })) });
       const p = planScenario(s, legsFor(['s1', 's2', 's3'], 3 + rnd(30)), 1); // invariants are asserted inside
       for (const t of p.trips) expect(t.load.length).toBeGreaterThan(0);
     }

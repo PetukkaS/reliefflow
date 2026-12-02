@@ -10,7 +10,11 @@ const ll = (p: LatLon): L.LatLngTuple => [p.lat, p.lon];
 /** Plain-DOM tooltip content (Leaflet treats strings as HTML, elements as nodes: use elements for user text). */
 const tip = (text: string): HTMLElement => h('span', {}, text);
 
+/** Replaces a site's numbered pin with a labelled service value. */
+export interface SiteOverlay { text: string; cls: string; detail: string }
+
 export interface MapView {
+  setOverlay(overlay: ReadonlyMap<string, SiteOverlay> | null): void;
   vehicleLayer: L.LayerGroup;
   setVehicles(states: readonly VehicleState[], labels: ReadonlyMap<string, string>): void;
   clearVehicles(): void;
@@ -34,6 +38,7 @@ export function createMap(container: HTMLElement, app: App): MapView {
   const routeLayer = L.layerGroup().addTo(map);
   const vehicleLayer = L.layerGroup().addTo(map);
   const vehicleMarkers = new Map<string, L.Marker>();
+  let overlay: ReadonlyMap<string, SiteOverlay> | null = null;
 
   const pinIcon = (kind: 'site' | 'depot', label: string, selected: boolean): L.DivIcon => {
     const el = h('div', { class: `pin pin-${kind}${selected ? ' selected' : ''}` }, kind === 'depot' ? icon('warehouse', 16) : label);
@@ -44,8 +49,14 @@ export function createMap(container: HTMLElement, app: App): MapView {
     siteLayer.clearLayers();
     const { scenario, selectedSiteId } = app.state;
     scenario.sites.forEach((site, i) => {
-      const m = L.marker(ll(site.location), { icon: pinIcon('site', String(i + 1), site.id === selectedSiteId), draggable: true, keyboard: true, title: site.name, alt: `Site ${site.name}` });
-      m.bindTooltip(tip(site.name), { direction: 'top', offset: [0, -14] });
+      const o = overlay?.get(site.id);
+      const selected = site.id === selectedSiteId;
+      const pin = o
+        ? L.divIcon({ html: h('div', { class: `${o.cls}${selected ? ' selected' : ''}` }, h('b', {}, String(i + 1)), h('span', {}, o.text)), className: 'pin-wrap', iconSize: [84, 28], iconAnchor: [42, 14] })
+        : pinIcon('site', String(i + 1), selected);
+      const label = o ? `${site.name}: ${o.detail}` : site.name;
+      const m = L.marker(ll(site.location), { icon: pin, draggable: !o, keyboard: true, title: label, alt: `Site ${label}` });
+      m.bindTooltip(tip(label), { direction: 'top', offset: [0, -14] });
       m.on('click', () => app.select(site.id));
       m.on('dragend', () => { const p = m.getLatLng(); app.moveSite(site.id, { lat: p.lat, lon: p.lng }); });
       siteLayer.addLayer(m);
@@ -110,7 +121,10 @@ export function createMap(container: HTMLElement, app: App): MapView {
     else if (app.state.placing === 'depot') { app.setDepot(p); app.setPlacing(null); }
   });
 
+  let shown = app.state.scenario;
   app.subscribe((e) => {
+    // a replaced scenario (import, open, restore) may be somewhere else entirely
+    if (e === 'structure' && app.state.scenario !== shown) { shown = app.state.scenario; fit(); }
     if (e === 'structure' || e === 'values' || e === 'selection') drawPins();
     if (e === 'plan' || e === 'selection' || e === 'structure') drawRoutes();
     if (e === 'status') container.classList.toggle('placing', app.state.placing !== null);
@@ -120,6 +134,7 @@ export function createMap(container: HTMLElement, app: App): MapView {
   fit();
   const mapView: MapView = {
     vehicleLayer,
+    setOverlay(next) { if (next === null && overlay === null) return; overlay = next; drawPins(); },
     fit,
     center: () => { const c = map.getCenter(); return { lat: c.lat, lon: c.lng }; },
     clearVehicles() { vehicleLayer.clearLayers(); vehicleMarkers.clear(); },

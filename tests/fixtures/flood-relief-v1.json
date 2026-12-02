@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "id": "finland-flood-exercise",
+  "name": "Fictional Finnish flood relief exercise",
+  "depot": {
+    "id": "depot-01",
+    "name": "Exercise warehouse",
+    "location": {
+      "lat": 60.9827,
+      "lon": 25.6612
+    }
+  },
+  "catalogue": [
+    {
+      "id": "water",
+      "name": "Drinking water",
+      "unit": "pallet",
+      "massKg": 750,
+      "volumeM3": 1.2,
+      "palletSlots": 1
+    },
+    {
+      "id": "food",
+      "name": "Packaged food",
+      "unit": "pallet",
+      "massKg": 500,
+      "volumeM3": 1.5,
+      "palletSlots": 1
+    },
+    {
+      "id": "tents",
+      "name": "Shelter tents",
+      "unit": "bundle",
+      "massKg": 80,
+      "volumeM3": 0.6,
+      "palletSlots": 0
+    },
+    {
+      "id": "medical",
+      "name": "Medical supplies",
+      "unit": "box",
+      "massKg": 25,
+      "volumeM3": 0.08,
+      "palletSlots": 0
+    },
+    {
+      "id": "generator",
+      "name": "Portable generator",
+      "unit": "unit",
+      "massKg": 160,
+      "volumeM3": 0.8,
+      "palletSlots": 0
+    }
+  ],
+  "sites": [
+    {
+      "id": "site-a",
+      "name": "Exercise community shelter",
+      "location": {
+        "lat": 61.025,
+        "lon": 25.515
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 12
+        },
+        {
+          "itemId": "food",
+          "quantity": 5
+        },
+        {
+          "itemId": "tents",
+          "quantity": 10
+        }
+      ]
+    },
+    {
+      "id": "site-b",
+      "name": "Exercise distribution point",
+      "location": {
+        "lat": 60.925,
+        "lon": 25.79
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 7
+        },
+        {
+          "itemId": "food",
+          "quantity": 8
+        },
+        {
+          "itemId": "generator",
+          "quantity": 2
+        }
+      ]
+    },
+    {
+      "id": "site-c",
+      "name": "Exercise clinic",
+      "location": {
+        "lat": 61.11,
+        "lon": 25.73
+      },
+      "demand": [
+        {
+          "itemId": "medical",
+          "quantity": 40
+        },
+        {
+          "itemId": "water",
+          "quantity": 3
+        },
+        {
+          "itemId": "generator",
+          "quantity": 1
+        }
+      ]
+    }
+  ],
+  "fleet": [
+    {
+      "id": "truck",
+      "name": "Medium truck",
+      "count": 2,
+      "payloadKg": 5000,
+      "cargoVolumeM3": 25,
+      "palletSlots": 10,
+      "averageSpeedKmh": 60
+    },
+    {
+      "id": "van",
+      "name": "Cargo van",
+      "count": 1,
+      "payloadKg": 1100,
+      "cargoVolumeM3": 9,
+      "palletSlots": 2,
+      "averageSpeedKmh": 65
+    }
+  ],
+  "settings": {
+    "routingMode": "estimate"
+  }
+}

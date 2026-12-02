@@ -30,13 +30,13 @@ describe('scenario validation', () => {
     expect(validateScenario(u).ok).toBe(false);
   });
   it('rejects semantic problems: duplicate ids, unknown item, duplicate demand line, excess demand', () => {
-    const dupe = scenario({ catalogue: [{ id: 'a', name: 'a', unit: 'u', massKg: 1, volumeM3: 1, palletSlots: 0 }, { id: 'a', name: 'b', unit: 'u', massKg: 1, volumeM3: 1, palletSlots: 0 }] });
+    const dupe = scenario({ catalogue: [{ id: 'a', name: 'a', unit: 'u', massKg: 1, volumeM3: 1, palletSlots: 0, priority: 2 }, { id: 'a', name: 'b', unit: 'u', massKg: 1, volumeM3: 1, palletSlots: 0, priority: 2 }] });
     expect(validateScenario(dupe).ok).toBe(false);
     const unknown = scenario(); unknown.sites[0]?.demand.push({ itemId: 'zzz', quantity: 1 });
     expect(validateScenario(unknown)).toMatchObject({ ok: false });
     const twice = scenario(); twice.sites[0]?.demand.push({ itemId: 'a', quantity: 1 });
     expect(validateScenario(twice)).toMatchObject({ ok: false });
-    const big = scenario({ sites: [1, 2].map((n) => ({ id: `s${n}`, name: 'x', location: { lat: 0, lon: 0 }, demand: [{ itemId: 'a', quantity: 6000 }] })) });
+    const big = scenario({ sites: [1, 2].map((n) => ({ id: `s${n}`, name: 'x', location: { lat: 0, lon: 0 }, demand: [{ itemId: 'a', quantity: 6000 }], priority: 2 })) });
     expect(validateScenario(big)).toMatchObject({ ok: false });
   });
   it('zero active vehicles is valid; missing depot is a draft, not an import error', () => {

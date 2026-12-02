@@ -2,8 +2,17 @@
 
 Static TypeScript/Vite, vanilla DOM, Leaflet; no backend. See SPEC sections 4 to 6.
 
-- `src/domain/`: pure functions. model, validation (Ajv plus semantic), load-planner (candidate loads), scheduler (heuristic and invariants), metrics, playback (evaluator), geo. No DOM, network, storage or clock.
+- `src/domain/`: pure functions. model, validation (Ajv plus semantic) and migration (v1 to v2), load-planner (candidate loads), scheduler (heuristic and invariants), metrics, playback (evaluator), analysis (service levels, series, overlay state), comparison (route snapshots, differences, sensitivity), geo. No DOM, network, storage or clock.
 - `src/application/`: `planner.ts` resolves directed legs (throttle, cache, request cap, fallback) then calls the domain; `app.ts` is the state/actions hub with a small event bus.
-- `src/infrastructure/`: OSRM provider, localStorage persistence.
-- `src/ui/`: map, editor, results, playback controller (rAF, state derived from the pure evaluator), theme, dom helpers (text only, never HTML from data).
-- Decisions: example JSON is bundled via import (path independent); dark map = CSS-filtered OSM tiles; one scenario in localStorage; plans are never persisted; a plan carries the scenario revision and is stale when it differs.
+- `src/infrastructure/`: OSRM provider, localStorage persistence (current scenario and saved scenario list).
+- `src/ui/`: map, editor, results, playback controller (rAF, state derived from the pure evaluator), service panel (map overlay), analysis and comparison views, charts (HTML and SVG, no chart library), theme, dom helpers (text only, never HTML from data).
+- Decisions: example JSON is bundled via import (path independent); dark map = CSS-filtered OSM tiles; plans are never persisted; a plan carries the scenario revision and is stale when it differs.
+
+## v0.2 decisions
+
+- **Trip phases are the schedule.** `Trip.phases` (load, outbound, unload, return) is the single source for playback, charts and overlays. Later transfers or dependent tasks can add phase kinds or trip prerequisites; nothing for them exists now.
+- **Schema v2, v1 frozen.** Two schema files; v1 input is validated against v1 and migrated in one pure function.
+- **Storage keys.** `reliefflow.scenario.v2` and `reliefflow.library.v1`. The v0.1 key is read-only, so a rollback to v0.1 still finds its data (without later edits).
+- **Route snapshots change "no route data persisted".** Saved scenarios keep road distances and no-route flags (no geometry) so alternatives can be compared without new requests. Browser-local, dated, never exported, never used by Plan.
+- **Comparison lives in the domain** and takes no routing provider, so it cannot make requests.
+- **Future readiness:** the single `depot` and fleet-by-type model are unchanged. Multiple depots, vehicle home locations and inventories need a schema v3 and are not pre-built.

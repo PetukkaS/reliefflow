@@ -1,7 +1,8 @@
 import type { App } from '../application/app';
-import { LIMITS, type CatalogueItem, type Site, type VehicleType } from '../domain/model';
+import { LIMITS, type CatalogueItem, type Priority, type Site, type VehicleType } from '../domain/model';
 import { clear, h, icon, iconButton } from './dom';
 import type { MapView } from './map';
+import { PRIORITY_OPTIONS, select } from './widgets';
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; msg: string };
 let uid = 0;
@@ -60,6 +61,10 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
       field({ label: 'Longitude', type: 'number', step: 'any', value: loc.lon, parse: req(num(-180, 180)), apply: (v) => { loc.lon = v; onChange(); } }, app));
   }
 
+  function priorityField(label: string, target: { priority: Priority }): HTMLElement {
+    return select(label, PRIORITY_OPTIONS, String(target.priority), (v) => { target.priority = Number(v) as Priority; app.edited('values'); });
+  }
+
   function sitesTab(): HTMLElement {
     const s = app.state.scenario;
     const box = h('div', { class: 'tab-body' });
@@ -99,7 +104,7 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
     const items = app.state.scenario.catalogue;
     const card = h('section', { class: 'card' }, h('h3', {}, 'Selected site'),
       field({ label: 'Name', value: site.name, parse: text(), apply: (v) => { site.name = v; } }, app),
-      coordFields(site.location, () => {}), h('h4', {}, 'Demand (whole units)'));
+      coordFields(site.location, () => {}), priorityField('Site priority', site), h('h4', {}, 'Demand (whole units)'));
     for (const line of site.demand) {
       const id = `dl${++uid}`;
       const sel = h('select', { id, 'aria-label': 'Item' });
@@ -135,12 +140,20 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
       h('div', { class: 'row3' },
         field({ label: 'Mass (kg)', type: 'number', step: 'any', value: it.massKg, parse: req(num(0, 100000, { exclusiveMin: true })), apply: (v) => { it.massKg = v; } }, app),
         field({ label: 'Volume (m³)', type: 'number', step: 'any', value: it.volumeM3, parse: req(num(0, 10000, { exclusiveMin: true })), apply: (v) => { it.volumeM3 = v; } }, app),
-        field({ label: 'Pallet positions', type: 'number', step: '1', value: it.palletSlots, parse: req(num(0, 1000, { int: true })), apply: (v) => { it.palletSlots = v; } }, app)));
+        field({ label: 'Pallet positions', type: 'number', step: '1', value: it.palletSlots, parse: req(num(0, 1000, { int: true })), apply: (v) => { it.palletSlots = v; } }, app)),
+      priorityField('Item priority', it));
   }
 
   function fleetTab(): HTMLElement {
     const box = h('div', { class: 'tab-body' });
     box.append(h('p', { class: 'muted' }, 'Weight capacity is required. Leave volume or pallet positions empty to mean “not modelled” (not zero). Count 0 = unavailable.'));
+    const settings = app.state.scenario.settings;
+    const minutes = req(num(0, LIMITS.handlingMinutes));
+    box.append(h('section', { class: 'card' }, h('h3', {}, 'Handling per trip'),
+      h('div', { class: 'row2' },
+        field({ label: 'Preparation and loading (min)', type: 'number', step: 'any', value: settings.loadMinutes, parse: minutes, apply: (x) => { settings.loadMinutes = x; } }, app),
+        field({ label: 'Unloading at site (min)', type: 'number', step: 'any', value: settings.unloadMinutes, parse: minutes, apply: (x) => { settings.unloadMinutes = x; } }, app)),
+      h('small', { class: 'hint' }, 'Applied once to every trip, whatever the load. 0 means no handling time.')));
     for (const v of app.state.scenario.fleet) box.append(vehicleCard(v));
     box.append(h('button', { type: 'button', class: 'btn primary', onclick: () => { app.addVehicle(); } }, icon('plus', 16), 'Add vehicle type'));
     return box;

@@ -1,8 +1,8 @@
 import { buildCandidateLoad, limitOf, unitMisfit, type CandidateLoad } from './load-planner';
 import { computeMetrics } from './metrics';
 import {
-  LIMITS, PlanningError,
-  type CatalogueItem, type LegMap, type Plan, type RouteLeg, type Scenario, type Trip, type Unallocated, type VehicleInstance, type VehicleType,
+  DEFAULT_PRIORITY, LIMITS, PHASE_KINDS, PlanningError,
+  type CatalogueItem, type LegMap, type Plan, type RouteLeg, type Scenario, type Site, type Trip, type Unallocated, type VehicleInstance, type VehicleType,
 } from './model';
 import { planningReadiness, semanticErrors } from './validation';
 
@@ -34,10 +34,12 @@ function infeasibleReason(item: CatalogueItem, active: readonly VehicleType[]): 
   return reasons.size > 1 ? `no single vehicle type fits one unit (${list})` : `a single unit ${list} on every vehicle type`;
 }
 
-interface Choice { type: VehicleType; instance: VehicleInstance; load: CandidateLoad; start: number; finish: number; hours: number }
+interface Choice { type: VehicleType; instance: VehicleInstance; load: CandidateLoad; start: number; finish: number; hours: number; carriesTop: boolean }
+interface Pending { site: Site; remaining: Map<string, number>; out: Trip['outboundLeg']; back: Trip['returnLeg'] }
 
 function isBetter(c: Choice, best: Choice | null): boolean {
   if (best === null) return true;
+  if (c.carriesTop !== best.carriesTop) return c.carriesTop;
   if (Math.abs(c.finish - best.finish) > EPS) return c.finish < best.finish;
   const dm = c.load.use.massKg - best.load.use.massKg;
   if (Math.abs(dm) > 1e-9) return dm > 0;
@@ -46,9 +48,10 @@ function isBetter(c: Choice, best: Choice | null): boolean {
 }
 
 /**
- * Deterministic heuristic (SPEC 5.1): per site (id order) repeatedly build one candidate load per
- * vehicle type and assign the one with the earliest predicted finish to that type's earliest-free
- * instance. Pure: the scenario is not mutated; routing data is supplied via `legs`.
+ * Deterministic priority-aware greedy heuristic (SPEC 5.1 and 5.4): repeatedly take the most urgent site,
+ * build one candidate load per vehicle type and assign, preferring loads that carry the site's most urgent
+ * item level, the one whose vehicle returns earliest. With equal priorities sites are served in id order.
+ * Pure: the scenario is not mutated; routing data is supplied via `legs`.
  */
 export function planScenario(scenario: Scenario, legs: LegMap, revision: number): Plan {
   const problems = [...planningReadiness(scenario), ...semanticErrors(scenario)];
@@ -65,6 +68,7 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
   if (active.some((v) => v.cargoVolumeM3 === null)) warnings.push('Cargo volume is not modelled for some vehicle types; volume was not checked for them.');
   if (active.some((v) => v.palletSlots === null)) warnings.push('Pallet slots are not modelled for some vehicle types; slots were not checked for them.');
 
+  const queue: Pending[] = [];
   for (const site of [...scenario.sites].sort((a, b) => cmp(a.id, b.id))) {
     const remaining = new Map<string, number>();
     for (const line of [...site.demand].sort((a, b) => cmp(a.itemId, b.itemId))) {
@@ -79,45 +83,62 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
 
     const siteLegs = legs.get(site.id);
     if (!siteLegs) throw new PlanningError(`No route data for site ${site.id}`);
-    const outKm = legKm(siteLegs.outbound);
-    const retKm = legKm(siteLegs.inbound);
-    if (outKm === null || retKm === null) {
+    if (legKm(siteLegs.outbound) === null || legKm(siteLegs.inbound) === null) {
       for (const [itemId, quantity] of remaining) {
         unallocated.push({ siteId: site.id, itemId, quantity, reason: 'no road route (service reports no route)' });
       }
       continue;
     }
-    const outLeg = siteLegs.outbound as Trip['outboundLeg'];
-    const retLeg = siteLegs.inbound as Trip['returnLeg'];
+    queue.push({ site, remaining, out: siteLegs.outbound as Trip['outboundLeg'], back: siteLegs.inbound as Trip['returnLeg'] });
+  }
 
-    while (remaining.size > 0) {
-      if (trips.length >= LIMITS.trips) throw new PlanningError('Trip limit exceeded');
-      let best: Choice | null = null;
-      for (const type of active) {
-        const load = buildCandidateLoad(catalogue, remaining, type);
-        if (!load) continue;
-        // identical instances of a type: the earliest-free one (lowest index on ties) is always best
-        const mine = instances.filter((i) => i.typeId === type.id);
-        const instance = mine.reduce((p, c) => ((availability.get(c.id) ?? 0) < (availability.get(p.id) ?? 0) ? c : p));
-        const start = availability.get(instance.id) ?? 0;
-        const hours = (outKm + retKm) / type.averageSpeedKmh;
-        const cand: Choice = { type, instance, load, start, finish: start + hours, hours };
-        if (isBetter(cand, best)) best = cand;
-      }
-      if (!best) throw new PlanningError(`Invariant violated: no load fits for remaining demand at ${site.id}`);
-      for (const line of best.load.lines) {
-        const left = (remaining.get(line.itemId) ?? 0) - line.quantity;
-        if (left < 0) throw new PlanningError('Invariant violated: over-allocation');
-        if (left === 0) remaining.delete(line.itemId);
-        else remaining.set(line.itemId, left);
-      }
-      availability.set(best.instance.id, best.finish);
-      trips.push({
-        id: `trip-${trips.length + 1}`, vehicleInstanceId: best.instance.id, siteId: site.id, load: best.load.lines,
-        outboundLeg: outLeg, returnLeg: retLeg, distanceKm: outKm + retKm, driveHours: best.hours,
-        startHours: best.start, endHours: best.finish, capacityUsed: best.load.use, capacityLimit: limitOf(best.type), speedKmh: best.type.averageSpeedKmh,
-      });
+  const loadHours = scenario.settings.loadMinutes / 60;
+  const unloadHours = scenario.settings.unloadMinutes / 60;
+  const topPriority = (p: Pending): number => Math.min(...[...p.remaining.keys()].map((id) => catalogue.get(id)?.priority ?? DEFAULT_PRIORITY));
+  // site priority, then the most urgent item still waiting there; ties keep queue order (site id)
+  const urgency = (a: Pending, b: Pending): number => a.site.priority - b.site.priority || topPriority(a) - topPriority(b);
+
+  while (queue.length > 0) {
+    if (trips.length >= LIMITS.trips) throw new PlanningError('Trip limit exceeded');
+    const next = queue.reduce((first, p) => (urgency(p, first) < 0 ? p : first));
+    const { site, remaining, out, back } = next;
+    const top = topPriority(next);
+    const driveKm = out.distanceKm + back.distanceKm;
+    let best: Choice | null = null;
+    for (const type of active) {
+      const load = buildCandidateLoad(catalogue, remaining, type);
+      if (!load) continue;
+      // identical instances of a type: the earliest-free one (lowest index on ties) is always best
+      const mine = instances.filter((i) => i.typeId === type.id);
+      const instance = mine.reduce((p, c) => ((availability.get(c.id) ?? 0) < (availability.get(p.id) ?? 0) ? c : p));
+      const start = availability.get(instance.id) ?? 0;
+      const hours = driveKm / type.averageSpeedKmh;
+      const carriesTop = load.lines.some((line) => catalogue.get(line.itemId)?.priority === top);
+      const cand: Choice = { type, instance, load, start, finish: start + (loadHours + hours + unloadHours), hours, carriesTop };
+      if (isBetter(cand, best)) best = cand;
     }
+    if (!best) throw new PlanningError(`Invariant violated: no load fits for remaining demand at ${site.id}`);
+    for (const line of best.load.lines) {
+      const left = (remaining.get(line.itemId) ?? 0) - line.quantity;
+      if (left < 0) throw new PlanningError('Invariant violated: over-allocation');
+      if (left === 0) remaining.delete(line.itemId);
+      else remaining.set(line.itemId, left);
+    }
+    if (remaining.size === 0) queue.splice(queue.indexOf(next), 1);
+    availability.set(best.instance.id, best.finish);
+    const departs = best.start + loadHours;
+    const arrives = Math.min(best.finish, departs + out.distanceKm / best.type.averageSpeedKmh);
+    const unloaded = Math.min(best.finish, arrives + unloadHours);
+    trips.push({
+      id: `trip-${trips.length + 1}`, vehicleInstanceId: best.instance.id, siteId: site.id, load: best.load.lines,
+      outboundLeg: out, returnLeg: back, distanceKm: driveKm, driveHours: best.hours, handlingHours: loadHours + unloadHours,
+      startHours: best.start, endHours: best.finish,
+      phases: {
+        load: { startHours: best.start, endHours: departs }, outbound: { startHours: departs, endHours: arrives },
+        unload: { startHours: arrives, endHours: unloaded }, return: { startHours: unloaded, endHours: best.finish },
+      },
+      capacityUsed: best.load.use, capacityLimit: limitOf(best.type), speedKmh: best.type.averageSpeedKmh,
+    });
   }
 
   const metrics = computeMetrics(scenario, instances, trips, unallocated);
@@ -153,6 +174,13 @@ export function checkInvariants(scenario: Scenario, plan: Plan): void {
     if (l.slots !== null && c.slots > l.slots) throw new PlanningError('Invariant violated: slot overload');
     if (t.startHours < (lastEnd.get(t.vehicleInstanceId) ?? 0) - 1e-9) throw new PlanningError('Invariant violated: vehicle overlap');
     lastEnd.set(t.vehicleInstanceId, t.endHours);
+    let clock = t.startHours;
+    for (const kind of PHASE_KINDS) { // phases are contiguous and ordered within the trip
+      const phase = t.phases[kind];
+      if (phase.startHours !== clock || !(phase.endHours >= clock)) throw new PlanningError('Invariant violated: trip phases');
+      clock = phase.endHours;
+    }
+    if (clock !== t.endHours) throw new PlanningError('Invariant violated: trip phases');
     if (!Number.isFinite(t.endHours) || t.endHours < t.startHours) throw new PlanningError('Invariant violated: schedule');
   }
 }

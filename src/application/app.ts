@@ -1,12 +1,13 @@
 import example from '../../public/examples/flood-relief.json';
+import { captureRoutes, emptySnapshot, snapshotFor, type RouteSnapshot } from '../domain/comparison';
 import type { LatLon, Plan, Scenario } from '../domain/model';
-import { LIMITS, PlanningError } from '../domain/model';
+import { DEFAULT_PRIORITY, LIMITS, PlanningError } from '../domain/model';
 import { parseScenarioText, planningReadiness, validateScenario } from '../domain/validation';
 import { createOsrmProvider } from '../infrastructure/routing';
-import { clearStored, loadStored, saveStored } from '../infrastructure/persistence';
+import { loadLibrary, loadStored, saveLibrary, saveStored, type SavedScenario } from '../infrastructure/persistence';
 import { newRouteCache, runPlan, type RoutingStats } from './planner';
 
-export type AppEvent = 'structure' | 'values' | 'plan' | 'selection' | 'status';
+export type AppEvent = 'structure' | 'values' | 'plan' | 'selection' | 'status' | 'library';
 export type Placing = 'site' | 'depot' | null;
 export interface Message { kind: 'info' | 'error'; text: string }
 
@@ -23,6 +24,10 @@ export interface AppState {
   roadAcknowledged: boolean;
   unavailableAsEstimate: boolean;
   storageOk: boolean;
+  /** Saved alternatives (copies; editing the current scenario does not change them). */
+  library: SavedScenario[];
+  /** Road legs from plans made in this session or stored with saved scenarios. */
+  routes: RouteSnapshot;
 }
 
 const clone = <T>(x: T): T => structuredClone(x);
@@ -35,7 +40,16 @@ export function exampleScenario(): Scenario {
 
 export function blankScenario(): Scenario {
   const ex = exampleScenario();
-  return { ...ex, id: 'new-scenario', name: 'New scenario', depot: null, sites: [], settings: { routingMode: 'estimate' } };
+  return {
+    ...ex, id: 'new-scenario', name: 'New scenario', depot: null, sites: [],
+    catalogue: ex.catalogue.map((i) => ({ ...i, priority: DEFAULT_PRIORITY })),
+    settings: { routingMode: 'estimate', loadMinutes: 0, unloadMinutes: 0 },
+  };
+}
+
+/** `id` if unused, else a shortened id with a number; stays within the 64-character id limit. */
+function uniqueId(id: string, taken: readonly string[]): string {
+  return taken.includes(id) ? freshId(id.slice(0, 56), taken) : id;
 }
 
 function freshId(prefix: string, taken: Iterable<string>): string {
@@ -49,12 +63,16 @@ function freshId(prefix: string, taken: Iterable<string>): string {
 
 export function createApp() {
   const stored = loadStored();
+  const library = loadLibrary();
   const initial = stored?.ok ? stored.scenario : exampleScenario();
   const state: AppState = {
     scenario: initial, revision: 1, plan: null, stats: null, busy: null, message: null,
     selectedSiteId: null, selectedTripId: null, placing: null, roadAcknowledged: false, unavailableAsEstimate: false, storageOk: true,
+    library: library.entries,
+    routes: { capturedAt: null, legs: Object.assign({}, ...library.entries.map((e) => e.routes.legs)) as RouteSnapshot['legs'] },
   };
   if (stored && !stored.ok) state.message = { kind: 'error', text: 'Saved scenario was invalid and was ignored; the example was loaded.' };
+  if (library.rejected > 0) state.message = { kind: 'error', text: `${library.rejected} saved scenario(s) could not be read and are not listed. The stored data was kept aside in this browser.` };
 
   const listeners = new Set<(e: AppEvent) => void>();
   const routeCache = newRouteCache();
@@ -78,6 +96,19 @@ export function createApp() {
     if (state.plan) emit('plan'); // plan is now stale; listeners compare revisions
   }
 
+  const storeLibrary = (entries: SavedScenario[]): void => {
+    state.library = entries;
+    if (!saveLibrary(entries)) say('error', 'Saved scenarios could not be written to browser storage; they will be lost on reload. Use Export to keep them.');
+    emit('library');
+  };
+  const entryOf = (id: string): SavedScenario | undefined => state.library.find((e) => e.scenario.id === id);
+  const takenIds = (): string[] => state.library.map((e) => e.scenario.id);
+  const addEntry = (scenario: Scenario, routes: RouteSnapshot): boolean => {
+    if (state.library.length >= LIMITS.savedScenarios) { say('error', `At most ${LIMITS.savedScenarios} scenarios can be saved. Delete one first.`); return false; }
+    storeLibrary([...state.library, { scenario, routes }]);
+    return true;
+  };
+
   const app = {
     state,
     subscribe(fn: (e: AppEvent) => void): () => void { listeners.add(fn); return () => listeners.delete(fn); },
@@ -94,7 +125,7 @@ export function createApp() {
       const s = state.scenario;
       if (s.sites.length >= LIMITS.sites) return say('error', `At most ${LIMITS.sites} sites are supported.`);
       const id = freshId('site', s.sites.map((x) => x.id));
-      s.sites.push({ id, name: `Site ${s.sites.length + 1}`, location: roundLoc(loc), demand: [] });
+      s.sites.push({ id, name: `Site ${s.sites.length + 1}`, location: roundLoc(loc), demand: [], priority: DEFAULT_PRIORITY });
       state.selectedSiteId = id;
       invalidate('structure');
     },
@@ -117,7 +148,7 @@ export function createApp() {
     addItem(): void {
       const s = state.scenario;
       if (s.catalogue.length >= LIMITS.catalogue) return say('error', `At most ${LIMITS.catalogue} catalogue items are supported.`);
-      s.catalogue.push({ id: freshId('item', s.catalogue.map((x) => x.id)), name: 'New item', unit: 'unit', massKg: 10, volumeM3: 0.1, palletSlots: 0 });
+      s.catalogue.push({ id: freshId('item', s.catalogue.map((x) => x.id)), name: 'New item', unit: 'unit', massKg: 10, volumeM3: 0.1, palletSlots: 0, priority: DEFAULT_PRIORITY });
       invalidate('structure');
     },
     /** Deletion of an item that sites still request is prevented (R-03). */
@@ -155,7 +186,57 @@ export function createApp() {
     },
     resetExample(): void { app.replaceScenario(exampleScenario()); say('info', 'Example scenario restored.'); },
     newScenario(): void { app.replaceScenario(blankScenario()); say('info', 'New scenario started. Add a depot and sites.'); },
-    clearSaved(): void { clearStored(); },
+
+    savedEntry: entryOf,
+    /** The current scenario as one side of a comparison. */
+    currentSide(): SavedScenario { return { scenario: state.scenario, routes: snapshotFor(state.scenario, state.routes) }; },
+    /** Saves a copy of the current scenario. 'update' replaces the entry with the same id; 'copy' adds one. */
+    saveCurrent(name: string, how: 'update' | 'copy'): void {
+      const label = name.trim().slice(0, 120);
+      if (!label) return say('error', 'Enter a name for the scenario.');
+      const existing = entryOf(state.scenario.id);
+      const scenario = clone(state.scenario);
+      scenario.name = label;
+      const routes = snapshotFor(scenario, state.routes);
+      if (how === 'update' && existing) {
+        storeLibrary(state.library.map((e) => (e === existing ? { scenario, routes } : e)));
+      } else {
+        scenario.id = uniqueId(scenario.id, takenIds());
+        if (!addEntry(clone(scenario), routes)) return;
+      }
+      // the editor now refers to the saved entry; planning inputs are unchanged, so a plan stays valid
+      state.scenario.id = scenario.id;
+      state.scenario.name = label;
+      persist();
+      emit('structure');
+      emit('plan');
+      say('info', `Saved “${label}”.`);
+    },
+    duplicateSaved(id: string): void {
+      const source = entryOf(id);
+      if (!source) return;
+      const copy = clone(source);
+      copy.scenario.id = uniqueId(copy.scenario.id, takenIds());
+      copy.scenario.name = `${copy.scenario.name.slice(0, 113)} (copy)`;
+      if (addEntry(copy.scenario, copy.routes)) say('info', `Created “${copy.scenario.name}”.`);
+    },
+    deleteSaved(id: string): void { storeLibrary(state.library.filter((e) => e.scenario.id !== id)); },
+    /** Loads a copy of a saved scenario into the editor. */
+    openSaved(id: string): void {
+      const e = entryOf(id);
+      if (!e) return;
+      state.routes = { capturedAt: e.routes.capturedAt, legs: { ...state.routes.legs, ...e.routes.legs } };
+      app.replaceScenario(clone(e.scenario));
+      say('info', `Opened “${e.scenario.name}”. Press Plan to calculate.`);
+    },
+    /** Adds an imported file to the saved list without replacing the editor. Returns errors on failure. */
+    importToLibrary(text: string): string[] | null {
+      const r = parseScenarioText(text);
+      if (!r.ok) return r.errors;
+      r.scenario.id = uniqueId(r.scenario.id, takenIds());
+      if (addEntry(r.scenario, emptySnapshot())) say('info', `Added “${r.scenario.name}” to saved scenarios.`);
+      return null;
+    },
     /** Returns error list on failure; current state is preserved. */
     importText(text: string): string[] | null {
       const r = parseScenarioText(text);
@@ -187,6 +268,7 @@ export function createApp() {
         });
         if (ctl.signal.aborted || revision !== state.revision) return;
         state.plan = outcome.plan; state.stats = outcome.stats; state.selectedTripId = null;
+        state.routes = captureRoutes(state.routes, snapshot, outcome.legs, new Date().toISOString());
         state.message = { kind: 'info', text: `Plan ready: ${outcome.plan.trips.length} trips.` };
         emit('plan');
       } catch (e) {

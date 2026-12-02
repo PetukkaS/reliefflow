@@ -7,7 +7,7 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     files: ['tests/e2e/**/*.mjs'],
-    languageOptions: { globals: { process: 'readonly', Buffer: 'readonly', console: 'readonly', document: 'readonly' } },
+    languageOptions: { globals: { process: 'readonly', Buffer: 'readonly', console: 'readonly', document: 'readonly', window: 'readonly', localStorage: 'readonly' } },
   },
   {
     files: ['src/**/*.ts', 'tests/**/*.ts'],

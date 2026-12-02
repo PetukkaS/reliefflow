@@ -1,11 +1,15 @@
 import './styles.css';
 import { createApp } from './application/app';
+import type { Scenario } from './domain/model';
 import { DEFAULT_OSRM_URL } from './infrastructure/routing';
 import { exportJson } from './infrastructure/persistence';
 import { dialog, h, icon } from './ui/dom';
 import { createMap } from './ui/map';
 import { createPlayback } from './ui/playback-controller';
+import { createAnalysisView } from './ui/analysis-view';
+import { createCompareView } from './ui/compare-view';
 import { createResults } from './ui/results';
+import { createServicePanel } from './ui/service-panel';
 import { createEditor } from './ui/scenario-editor';
 import { createThemeSwitch } from './ui/theme';
 
@@ -25,10 +29,10 @@ async function confirmDiscard(what: string): Promise<boolean> {
     { label: 'Cancel', value: 'cancel' }, { label: 'Continue', value: 'ok', primary: true }])) === 'ok';
 }
 
-function exportFile(): void {
-  const blob = new Blob([exportJson(app.state.scenario)], { type: 'application/json' });
+function exportFile(scenario: Scenario = app.state.scenario): void {
+  const blob = new Blob([exportJson(scenario)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
-  const a = h('a', { href: url, download: `${app.state.scenario.id}.json` });
+  const a = h('a', { href: url, download: `${scenario.id}.json` });
   document.body.append(a);
   a.click();
   a.remove();
@@ -36,12 +40,15 @@ function exportFile(): void {
 }
 
 createEditor($('editor'), app, map, {
-  exportJson: exportFile,
+  exportJson: () => exportFile(),
   restore: () => { void confirmDiscard('Restore the example scenario?').then((ok) => { if (ok) app.resetExample(); }); },
   newScenario: () => { void confirmDiscard('Start a new scenario?').then((ok) => { if (ok) app.newScenario(); }); },
 });
 const results = createResults($('results'), app);
-createPlayback($('playback'), app, map, results);
+const service = createServicePanel($('service'), app, map);
+createPlayback($('playback'), app, map, (frame, time) => { results.updateLive(frame); service.update(time); });
+const analysis = createAnalysisView($('analysis'), app);
+const compare = createCompareView($('compare'), app, { exportScenario: exportFile, confirmDiscard });
 
 // ---- toolbar ----
 const planBtn = h('button', { type: 'button', class: 'btn primary big', id: 'plan-btn' }, icon('route', 18), 'Plan');
@@ -85,6 +92,26 @@ planBtn.addEventListener('click', () => {
   }
   void app.plan();
 });
+
+// ---- views ----
+const VIEWS = [['plan', 'Planning'], ['playback', 'Playback'], ['analysis', 'Analysis'], ['compare', 'Comparison']] as const;
+type View = (typeof VIEWS)[number][0];
+const viewButtons = VIEWS.map(([id, label]) => [id, h('button', { type: 'button', class: 'tab', onclick: () => setView(id) }, label)] as const);
+$('views').append(...viewButtons.map(([, b]) => b));
+
+function setView(view: View): void {
+  $('app').dataset.view = view;
+  for (const [id, b] of viewButtons) b.setAttribute('aria-current', id === view ? 'page' : 'false');
+  $('results').hidden = view === 'playback';
+  $('service').hidden = view !== 'playback';
+  $('sheet').hidden = view !== 'analysis' && view !== 'compare';
+  $('analysis').hidden = view !== 'analysis';
+  $('compare').hidden = view !== 'compare';
+  service.setActive(view === 'playback');
+  analysis.setActive(view === 'analysis');
+  compare.setActive(view === 'compare');
+}
+setView('plan');
 
 // ---- panels ----
 function panelToggle(panel: HTMLElement, name: 'panelLeft' | 'panelRight', label: string, startCollapsed: boolean): HTMLButtonElement {

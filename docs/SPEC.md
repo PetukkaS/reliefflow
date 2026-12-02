@@ -1,6 +1,6 @@
 # ReliefFlow | Product specification
 
-Version 0.1.0-draft (animation revision) | 2026-12-01
+Version 0.2.0 | 2026-12-02. §1 to §5.3 describe the v0.1 baseline; §5.4 to §5.7 are the approved v0.2 scope and take precedence where they differ (handling time, priorities, schema version, saved scenarios).
 
 ## 1. Purpose and boundaries
 
@@ -69,6 +69,30 @@ Use returned route geometry for road legs. Precompute cumulative segment distanc
 
 Implement a small pure playback evaluator/precomputation module and a UI controller using browser requestAnimationFrame and Leaflet marker.setLatLng. Use frame timestamps, not frame counts, and avoid re-rendering route layers or issuing routing requests during playback or seeking. Reuse markers, bound work by existing plan limits, and precompute route lengths and delivery events rather than scanning individual cargo units every frame. Update text/progress at a modest rate and stop/release the frame loop on pause, completion, stale plan, replacement or teardown. On tab visibility loss pause playback without jumping time. Scenario edits and replanning invalidate old playback, clear or mark stale markers, and require a new valid plan. If tiles fail, keep playback time/status controls and text progress usable. No additional animation library, canvas renderer, media export, schema change or persistent playback state required in MVP.
 
+### 5.4 v0.2 scheduling, handling and priorities (approved 2026-12-02)
+
+Each trip has four ordered, contiguous phases: preparation and loading at the depot, outbound drive, unloading at the site, return drive. The vehicle is available again when the return ends. `settings.loadMinutes` and `settings.unloadMinutes` (0 to 1440) apply once per trip regardless of load; depot loading bays are unlimited. Zero values reproduce v0.1 allocation and times for the same route inputs. Cargo counts as delivered when unloading ends. Report separately: driving hours, handling hours, operating hours (driving plus handling), final delivery (last unload end; none if nothing is delivered) and fleet completion (last return).
+
+Sites and catalogue items have priority 1 (high), 2 (normal, default) or 3 (low). Greedy rule, one trip at a time: (a) next site = best site priority, then best item priority still unallocated there, then site id; (b) candidate loads are filled by item priority, then dominant capacity use, then id; (c) among vehicle types, loads that carry the site's best remaining item level are preferred, then the existing §5.1 order (earliest vehicle return, larger mass, more units, type id). With equal priorities this is the §5.1 order. Priorities order assignment only: no optimality claim and no guarantee that higher-priority deliveries finish first. Capacity, conservation and unallocated reasons are unchanged.
+
+### 5.5 v0.2 analysis and map service levels
+
+All figures derive from scheduled delivery events; no interpolation of quantities. Analysis view: vehicle Gantt of phases, cumulative delivered and remaining demand, per-site progress, first and final delivery, capacity utilisation, filters by vehicle, site and item. Measures are mass, volume, pallet positions, or quantity of one selected item; unlike units are never added into one score. Remaining demand is not shown for a single vehicle.
+
+Map overlay (playback view), discrete site markers only: time to first delivery; time until every requested item has reached a chosen share of its own demand; time to complete; demand fulfilled at playback time (least-delivered item); remaining demand at playback time (item units, or mass when no item is selected); availability of one item. Time legend uses fixed thresholds 1, 2, 4, 8 h. Symbols and text accompany colour. A site with unallocated demand is marked incomplete and has no completion time.
+
+### 5.6 v0.2 saved scenarios, comparison and sensitivity
+
+Up to 20 named scenarios are saved as independent copies in browser storage: save, duplicate, open to edit, delete with confirmation, export, import. Comparison shows requested, delivered and unallocated mass, volume and pallet positions, per site and item units, trips, distance, driving and operating hours, final delivery, fleet completion, vehicle time utilisation (operating / (fleet completion x active vehicles)) and mass utilisation, with absolute differences and percentages where the baseline is non-zero. Differences in routing mode, geography, demand, cargo, fleet, handling, priorities, stored routes and delivered amount are stated.
+
+Comparison and fleet sensitivity (one vehicle type, at most 21 counts) never call a routing service. Road-mode scenarios reuse road distances and no-route answers captured from user-initiated Plans (stored without geometry, with capture date, deleted with the entry, never exported, never used to answer a Plan); other legs are labelled straight-line estimates. Both sides of a comparison use one merged set so identical connections have identical distances.
+
+### 5.7 v0.2 data contract and exclusions
+
+Scenario schema version 2 (`docs/schemas/scenario-v2.schema.json`) adds item and site `priority` and the two handling settings. Version 1 input stays accepted: it is validated against the unchanged v1 schema, then migrated with priority 2 and zero handling. Export writes version 2. Browser data written by v0.1 is read and never modified; v0.2 writes under new keys; unreadable values are kept aside.
+
+Not in v0.2: multiple depots, finite inventory, multi-echelon distribution, road closures, alternative routing, geographical coverage grids (v0.3), cargo repacking, convoys, optimisation solvers, backend or accounts.
+
 ## 6. Architecture and technology
 
 TypeScript strict, vanilla HTML/CSS, Vite, Leaflet, npm, Vitest, JSON Schema validation (Ajv or a single small equivalent with schema as source of truth), ESLint, optional limited Playwright browser tests. No framework, store library, backend, Docker, WASM or solver in MVP. Current supported Node LTS compatible with chosen packages; commit package-lock.json and document exact major/minimum. Use relative/base-aware asset URLs including example JSON and Leaflet markers; test under repository path. No inline secret or CDN script dependency required. Domain has no DOM, browser storage, Leaflet, clock, fetch or global state dependencies; pass route data and inputs explicitly. Application orchestrates; infrastructure handles networking and persistence; UI renders and collects events. Pure algorithms are candidates for eventual Rust/WASM port, but no interop abstraction until warranted.
@@ -96,9 +120,9 @@ This layout is illustrative, not a requirement to create empty files or prematur
 
 MVP implementation slices and runnable checkpoints. MVP exit: R-01 through R-15 verified, npm ci and npm run check (typecheck, lint, test, build) pass, browser smoke scenario from editing to import/export passes with fake routing, deployed subpath verified or actual deployment pending user approval explicitly documented. No external service called by CI. Manual public-provider smoke test is optional and only light, consented use. Never claim a test or deployment ran without evidence.
 
-### v0.2 | scheduling and comparison
+### v0.2 | logistics scheduling and analysis
 
-Add explicit load/unload durations (per trip defaults, editable); extend playback with stationary handling phases and count delivery at unloading completion; detailed vehicle timeline with nonoverlap and hours; optional cargo/site priority, deterministic ordering and transparent trade-offs; scenario duplication and comparison of like-for-like metrics. Acceptance: handling times change makespan correctly, priority fixture changes ordering without violating conservation; two scenario variants remain isolated, results identify differences in constraints/provenance.
+Scope: §5.4 to §5.7. Acceptance: v1 files import and plan; zero handling preserves baseline planning; phases appear in schedule and playback; no overlapping trips; conservation and capacity hold; deterministic; priorities follow §5.4; duplication does not mutate its source; differences are arithmetically correct; sensitivity makes no routing requests; progress and overlays follow recorded events in both seek directions; unmet demand never shows as complete; works under `/reliefflow/` in light, dark and system themes.
 
 ### v0.3 | disruptions and multi-stop
 
