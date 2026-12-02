@@ -6,6 +6,15 @@ Record verified commands, results, environment and requirement references for ea
 
 Architecture drift, dead code, duplicated sources of truth, dependency licences and vulnerabilities, function and module size, skipped or weakened tests, documentation drift (README commands still work), unbounded resource use, privacy (data leaving the browser), and simplification opportunities. Base findings on evidence; label suspicions as such.
 
+## v0.2.0 release candidate verification (2026-12-02, Windows 11, Node 26.13.1, npm 11.20.0)
+
+- Clean clone of `feature/v0.2-logistics-analysis` at f3a9509: `npm ci` 148 packages, 0 vulnerabilities; `npm run check` passed (typecheck, eslint, 94 unit tests, build); `npm run e2e` passed 53/53 (Edge, mocked tiles and OSRM, `dist` served under `/reliefflow/`).
+- v0.1 compatibility: plans recorded from the v0.1.0 planner on the original flood exercise and a synthetic 12-site network are reproduced exactly (`tests/fixtures/baseline-v0.1-plans.json`).
+- The larger Southeast Finland exercise file was **not available**; `synthetic-southeast-v1.json` is a stand-in, not that scenario.
+- e2e visits light, dark and system themes at 1440, 1024 and 820 px in all four views and checks toolbar, view switcher and sheet stay inside the viewport and map attribution is not covered. A subset of screenshots was inspected by eye. System theme was exercised with the machine's current preference only.
+- No new runtime dependencies. No live routing or tile requests were made.
+- Not run: live OSRM road mode, deployed Pages site, axe or other accessibility audit of the new views, screen reader, touch devices, non-Chromium browsers.
+
 ## v0.1.0 verification (2026-12-02, Windows 11, Node 26.13.1, npm 11.20.0)
 
 - Clean copy of the tree (no node_modules, dist or .git), `npm ci`: 148 packages, 0 vulnerabilities. In that copy: `npm run check` passed (typecheck, eslint, 51 unit tests, build) and `npm run e2e` passed 29/29 (Edge, mocked tiles and OSRM, dist served under `/reliefflow/`).
