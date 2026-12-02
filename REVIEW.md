@@ -15,6 +15,36 @@ Single-agent self-review followed by one fresh-context read-only review before a
 
 Record each finding with location, severity (Blocker, Major, Minor, Nit), consequence and smallest fix.
 
+## Release review, v0.2.0 candidate (2026-12-02)
+
+One fresh-context read-only review of `git diff main...HEAD` against SPEC §5.4 to §5.7, one consolidated correction round, then targeted verification. No Blocker.
+
+| # | Finding | Severity | Resolution and verification |
+|---|---|---|---|
+| 1 | A scenario over the limits could be saved and was rejected on reload | Major | Validated before saving; unit test |
+| 2 | "Saved" shown after the storage write failed | Major | Success only after a successful write; unit test |
+| 3 | "Update" could overwrite an unrelated saved scenario (shared example/new id) | Major | New and restored scenarios get unused ids; "Save as new" is the default; unit test |
+| 4 | Map overlay kept a deleted or foreign cargo item | Major | Filter reset; e2e |
+| 5 | Keyboard focus lost when new views re-rendered | Major | Focus restored by control; e2e (analysis filter) |
+| 6 | Two tabs overwrote each other's saved list | Major | List reloaded on the storage event; unit test with simulated event |
+| 7 | Typed save name reset by re-render | Minor | Kept; e2e |
+| 8 | Unreadable data could be lost if the backup copy failed | Minor | Original is then not written; several backup slots; unit test |
+| 9 | Space on a disclosure started playback | Minor | e2e |
+| 10 | Route capture date lost or wrong | Minor | Date stored per leg; unit test |
+| 11 | Drive-out and drive-back differed by colour only | Minor | Return phase patterned; not separately tested |
+| 12 | Stale analysis mixed old plan and new scenario | Minor | Notice only; e2e |
+| 13 | Sensitivity table could be out of date | Minor | Cleared on plan and range change; e2e (range) |
+| 14 | Short playback slider at 1024 px | Nit | Wider in playback and analysis views; not separately tested |
+
+Backlog (not release blocking):
+
+- The autosaved current scenario can exceed total vehicle or unit limits through the editor and is then set aside on reload (behaviour from v0.1). Validate in the editor.
+- Two tabs still overwrite each other's current (unsaved) scenario (from v0.1).
+- A 21-step sensitivity at maximum scenario size blocks the page for about 1 s; DOM rendering at maximum size is unmeasured.
+- 20 maximum-size saved scenarios may exceed the browser storage quota; the failure is reported but not tested at that size.
+- Overlay labels overlap where sites are close.
+- Analysis tables and disclosures reset (close) when filters change.
+
 ## Release review, v0.1.0 candidate (2026-12-02)
 
 Single fresh-context read-only review (simulation, accounting, determinism, termination, aggregates, performance, Pages).

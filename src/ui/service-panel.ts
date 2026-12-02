@@ -1,6 +1,6 @@
 import type { App } from '../application/app';
 import { overlayEntries, TIME_BIN_HOURS, type OverlayEntry, type OverlayMode, type ServiceState } from '../domain/analysis';
-import { clear, h } from './dom';
+import { clear, h, keepFocus } from './dom';
 import type { MapView } from './map';
 import { select, table } from './widgets';
 
@@ -43,6 +43,10 @@ export function createServicePanel(root: HTMLElement, app: App, map: MapView): S
     const key = JSON.stringify(list);
     if (!force && key === lastKey) return;
     lastKey = key;
+    keepFocus(results, () => show(list));
+  }
+
+  function show(list: OverlayEntry[] | null): void {
     map.setOverlay(list && new Map(list.map((e) => [e.siteId, { text: `${STATE_SYMBOL[e.state]} ${e.value}`, cls: `ov bin-${e.bin ?? 'none'}${e.incomplete ? ' incomplete' : ''}`, detail: `${STATE_TEXT[e.state]}. ${e.detail}` }])));
     clear(results);
     if (!list) return;
@@ -67,11 +71,16 @@ export function createServicePanel(root: HTMLElement, app: App, map: MapView): S
   }
 
   function render(): void {
+    keepFocus(root, build);
+  }
+
+  function build(): void {
     clear(root);
     const { plan, scenario } = app.state;
     root.append(h('h2', { class: 'panel-title' }, 'Site service on the map'));
     if (!plan) { root.append(h('p', { class: 'muted' }, 'No plan yet. Press Plan, then use the playback bar.')); paint(true); return; }
     if (app.isStale()) { root.append(h('div', { class: 'notice warn', role: 'status' }, 'Out of date: press Plan to show site service levels.')); paint(true); return; }
+    if (itemId && !scenario.catalogue.some((i) => i.id === itemId)) itemId = ''; // removed or from another scenario
     const itemOptions: [string, string][] = scenario.catalogue.map((i) => [i.id, i.name]);
     root.append(
       select('Overlay', MODES, mode, (v) => { mode = v as OverlayMode | 'off'; render(); }),

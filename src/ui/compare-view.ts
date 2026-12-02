@@ -1,11 +1,11 @@
 import type { App } from '../application/app';
 import {
-  compareScenarios, difference, fleetSensitivity, MAX_SENSITIVITY_STEPS,
+  compareScenarios, difference, fleetSensitivity, MAX_SENSITIVITY_STEPS, oldestCapture,
   type Evaluation, type SensitivityRow, type Summary,
 } from '../domain/comparison';
 import { LIMITS, PlanningError, type Scenario } from '../domain/model';
 import type { SavedScenario } from '../infrastructure/persistence';
-import { clear, dialog, h, icon } from './dom';
+import { clear, dialog, h, icon, keepFocus } from './dom';
 import { fmtHours, fmtNum, fmtPct } from './format';
 import { select, table } from './widgets';
 
@@ -46,6 +46,9 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
   let to = 6;
   let rows: SensitivityRow[] | null = null;
   let sensError = '';
+  /** Name typed but not yet saved; null follows the editor's scenario name. */
+  let draftName: string | null = null;
+  let shown = app.state.scenario;
 
   const side = (id: string): SavedScenario => app.savedEntry(id) ?? app.currentSide();
   const options = (): [string, string][] => [
@@ -61,10 +64,10 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
 
   async function save(name: string): Promise<void> {
     const existing = app.savedEntry(app.state.scenario.id);
-    if (!existing) return app.saveCurrent(name, 'copy');
+    if (!existing) { draftName = null; return app.saveCurrent(name, 'copy'); }
     const choice = await dialog('Update the saved scenario?', [h('p', {}, `“${existing.scenario.name}” is already saved. Update it, or keep it and save the editor as a new scenario?`)], [
-      { label: 'Cancel', value: 'cancel' }, { label: 'Save as new', value: 'copy' }, { label: 'Update', value: 'update', primary: true }]);
-    if (choice === 'copy' || choice === 'update') app.saveCurrent(name, choice);
+      { label: 'Cancel', value: 'cancel' }, { label: 'Update', value: 'update' }, { label: 'Save as new', value: 'copy', primary: true }]);
+    if (choice === 'copy' || choice === 'update') { draftName = null; app.saveCurrent(name, choice); }
   }
 
   async function open(id: string): Promise<void> {
@@ -79,7 +82,8 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
   }
 
   function libraryCard(): HTMLElement {
-    const name = h('input', { type: 'text', value: app.state.scenario.name, 'aria-label': 'Name for saved scenario', maxlength: '120' });
+    const name = h('input', { type: 'text', value: draftName ?? app.state.scenario.name, 'aria-label': 'Name for saved scenario', maxlength: '120' });
+    name.addEventListener('input', () => { draftName = name.value; });
     const file = h('input', { type: 'file', accept: '.json,application/json', class: 'visually-hidden', 'aria-label': 'Import file into saved scenarios' });
     file.addEventListener('change', () => {
       const f = file.files?.[0];
@@ -96,7 +100,7 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
       const button = (label: string, run: () => void, cls = ''): HTMLElement => h('button', { type: 'button', class: `btn ${cls}`.trim(), 'aria-label': `${label} ${s.name}`, onclick: run }, label);
       return h('li', { class: 'saved' },
         h('div', {}, h('strong', {}, s.name), h('small', { class: 'muted' },
-          ` ${s.sites.length} sites · ${s.fleet.reduce((n, v) => n + v.count, 0)} vehicles · ${s.settings.routingMode} routing${e.routes.capturedAt ? ` · routes stored ${e.routes.capturedAt.slice(0, 10)}` : ''}`)),
+          ` ${s.sites.length} sites · ${s.fleet.reduce((n, v) => n + v.count, 0)} vehicles · ${s.settings.routingMode} routing${oldestCapture(e.routes) ? ` · road routes stored since ${(oldestCapture(e.routes) as string).slice(0, 10)}` : ''}`)),
         h('div', { class: 'btn-row' },
           button('Open', () => { void open(s.id); }), button('Duplicate', () => app.duplicateSaved(s.id)),
           button('Export', () => actions.exportScenario(s)), button('Delete', () => { void remove(s.id, s.name); }, 'danger')));
@@ -156,7 +160,8 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
     if (!types.some(([id]) => id === sensType)) sensType = types[0]?.[0] ?? '';
     const number = (label: string, value: number, apply: (v: number) => void): HTMLElement => {
       const input = h('input', { type: 'number', min: '0', max: String(LIMITS.vehicles), step: '1', value: String(value) });
-      input.addEventListener('change', () => { apply(Number(input.value)); rows = null; });
+      // drop the old table without a full re-render, which would pull focus back while tabbing on
+      input.addEventListener('change', () => { apply(Number(input.value)); rows = null; input.closest('.card')?.querySelector('.table-wrap')?.remove(); });
       return h('label', { class: 'field' }, h('span', {}, label), input);
     };
     const run = (): void => {
@@ -193,7 +198,10 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
   }
 
   function render(): void {
-    if (!active) return;
+    if (active) keepFocus(root, build);
+  }
+
+  function build(): void {
     for (const id of [baseId, otherId, sensId]) {
       if (id === EDITOR || app.savedEntry(id)) continue;
       if (id === baseId) baseId = EDITOR;
@@ -206,7 +214,8 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
 
   app.subscribe((e) => {
     if (e === 'structure' || e === 'values' || e === 'library' || e === 'plan') {
-      if (e !== 'plan') rows = null; // inputs may have changed
+      rows = null; // inputs or stored routes may have changed
+      if (app.state.scenario !== shown) { shown = app.state.scenario; draftName = null; }
       render();
     }
   });

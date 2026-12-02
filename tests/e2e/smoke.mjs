@@ -201,6 +201,12 @@ try {
   await page.locator('#analysis').getByLabel('Vehicle', { exact: true }).selectOption('van#1');
   check('vehicle filter hides remaining demand', (await page.locator('#analysis path.remaining').count()) === 0);
 
+  // keyboard focus survives a view re-render
+  const siteFilter = page.locator('#analysis').getByLabel('Site', { exact: true });
+  await siteFilter.focus();
+  await siteFilter.selectOption({ index: 1 });
+  check('focus stays on the filter after re-render', await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Site'));
+
   // scenarios: save, duplicate, open, edit, compare
   await view('Comparison');
   await page.getByRole('button', { name: 'Save current' }).click();
@@ -286,6 +292,54 @@ try {
     }
   }
   check('themes and viewports visited', true);
+
+  // review corrections, in the real UI
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await view('Planning');
+  await page.click('#plan-btn');
+  await page.waitForSelector('#results .kpis');
+  await view('Playback');
+  await page.locator('#service').getByLabel('Overlay').selectOption('item');
+  await page.locator('#service').getByLabel('Cargo item').selectOption('medical');
+  await view('Planning');
+  await page.getByRole('tab', { name: 'Cargo' }).click();
+  await page.getByRole('tab', { name: 'Scenario' }).click();
+  await page.setInputFiles('#editor input[type=file]', { name: 'other.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({
+    schemaVersion: 1, id: 'other', name: 'Other cargo', depot: { id: 'd', name: 'D', location: { lat: 60, lon: 25 } },
+    catalogue: [{ id: 'blankets', name: 'Blankets', unit: 'bale', massKg: 20, volumeM3: 0.2, palletSlots: 0 }],
+    sites: [{ id: 's', name: 'S', location: { lat: 60.1, lon: 25.1 }, demand: [{ itemId: 'blankets', quantity: 5 }] }],
+    fleet: [{ id: 'v', name: 'V', count: 1, payloadKg: 1000, cargoVolumeM3: null, palletSlots: null, averageSpeedKmh: 50 }],
+    settings: { routingMode: 'estimate' } })) });
+  await page.click('#plan-btn');
+  await page.waitForSelector('#results .kpis');
+  await view('Playback');
+  check('overlay drops an item filter from a previous scenario', /\/5/.test((await page.locator('.ov span').allTextContents()).join('|')), (await page.locator('.ov span').allTextContents()).join('|'));
+
+  await view('Analysis');
+  const summary = page.locator('#analysis summary').first();
+  await summary.focus();
+  const clockBefore = await clock.textContent();
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(300);
+  check('space opens a focused disclosure without starting playback', (await page.locator('#analysis details').first().getAttribute('open')) !== null && (await clock.textContent()) === clockBefore);
+
+  await view('Planning');
+  await page.getByRole('tab', { name: 'Fleet' }).click();
+  const c3 = page.getByLabel('Count', { exact: true }).first();
+  await c3.fill('2'); await c3.press('Tab');
+  await view('Analysis');
+  check('stale analysis shows only the notice', (await page.locator('#analysis .notice', { hasText: 'Out of date' }).count()) === 1 && (await page.locator('#analysis table, #analysis .gantt').count()) === 0);
+
+  await view('Comparison');
+  const nameBox = page.getByLabel('Name for saved scenario');
+  await nameBox.fill('My typed name');
+  const cmpCard = page.locator('.card', { hasText: 'Compare two scenarios' });
+  await cmpCard.getByLabel('Baseline').selectOption({ index: 0 });
+  check('typed save name survives a re-render', (await nameBox.inputValue()) === 'My typed name');
+  const sensCard = page.locator('.card', { hasText: 'Fleet sensitivity' });
+  await page.getByRole('button', { name: 'Run sensitivity' }).click();
+  await sensCard.getByLabel('To count').fill('3'); await sensCard.getByLabel('To count').press('Tab');
+  check('changing the range removes the old sensitivity table', (await sensCard.locator('table').count()) === 0);
 
   check('no unexpected external requests', external.length === 0, external.join(','));
   check('no uncaught page errors', errors.length === 0, errors.join(' | '));

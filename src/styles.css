@@ -256,6 +256,7 @@ path.route-none { stroke: var(--none); }
 .views .tab[aria-current="page"] { background: var(--accent); color: var(--accent-text); }
 #app[data-view="playback"] .panel-left, #app[data-view="analysis"] .panel, #app[data-view="compare"] .panel { display: none; }
 #app[data-view="compare"] .playback { display: none; }
+#app[data-view="playback"] .playback, #app[data-view="analysis"] .playback { left: var(--gap); }
 .sheet { position: absolute; z-index: 920; top: var(--sheet-top); bottom: var(--panel-bottom); left: 50%; transform: translateX(-50%); width: min(1100px, calc(100% - var(--gap) * 2)); display: flex; flex-direction: column; overflow: hidden; background: color-mix(in srgb, var(--glass-solid) 88%, transparent); }
 #app[data-view="compare"] .sheet { bottom: 28px; } /* keeps map attribution visible */
 #analysis > * + *, #compare > * + * { margin-top: 10px; }
@@ -276,7 +277,7 @@ path.route-none { stroke: var(--none); }
 .phase-load { background: repeating-linear-gradient(45deg, var(--s1) 0 4px, color-mix(in srgb, var(--s1) 55%, transparent) 4px 7px); }
 .phase-outbound { background: var(--s2); }
 .phase-unload { background: repeating-linear-gradient(-45deg, var(--s3) 0 4px, color-mix(in srgb, var(--s3) 55%, transparent) 4px 7px); }
-.phase-return { background: var(--s4); }
+.phase-return { background: repeating-linear-gradient(90deg, var(--s4) 0 3px, color-mix(in srgb, var(--s4) 55%, transparent) 3px 5px); }
 .swatch.delivered { background: var(--s1); height: 3px; }
 .swatch.remaining { background: var(--s2); height: 3px; }
 .gantt { display: flex; flex-direction: column; gap: 4px; max-height: 360px; overflow-y: auto; }

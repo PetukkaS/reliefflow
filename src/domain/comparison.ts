@@ -9,9 +9,15 @@ import { planScenario } from './scheduler';
  */
 
 /** Only what scheduling needs: no geometry. Pairs without an entry are estimated. */
-export type SnapshotLeg = { status: 'road'; distanceKm: number } | { status: 'unavailable' };
-export interface RouteSnapshot { capturedAt: string | null; legs: Record<string, SnapshotLeg> }
-export const emptySnapshot = (): RouteSnapshot => ({ capturedAt: null, legs: {} });
+export type SnapshotLeg = ({ status: 'road'; distanceKm: number } | { status: 'unavailable' }) & { capturedAt: string };
+export interface RouteSnapshot { legs: Record<string, SnapshotLeg> }
+export const emptySnapshot = (): RouteSnapshot => ({ legs: {} });
+
+/** Date of the oldest stored leg, or null when nothing is stored. */
+export const oldestCapture = (s: RouteSnapshot): string | null => Object.values(s.legs).map((l) => l.capturedAt).sort()[0] ?? null;
+/** Same routing answer, regardless of when it was captured. */
+const sameRoute = (a: SnapshotLeg, b: SnapshotLeg): boolean =>
+  a.status === 'road' ? b.status === 'road' && a.distanceKm === b.distanceKm : b.status === 'unavailable';
 
 export const pairKey = (a: LatLon, b: LatLon): string => `${a.lat.toFixed(6)},${a.lon.toFixed(6)}>${b.lat.toFixed(6)},${b.lon.toFixed(6)}`;
 
@@ -25,11 +31,9 @@ function pairs(s: Scenario): { siteId: string; out: [LatLon, LatLon]; back: [Lat
 /** Adds the road and no-route legs of a calculated plan to a snapshot (returns a new snapshot). */
 export function captureRoutes(previous: RouteSnapshot, scenario: Scenario, legs: LegMap, capturedAt: string): RouteSnapshot {
   const out: Record<string, SnapshotLeg> = { ...previous.legs };
-  let added = false;
   const add = (a: LatLon, b: LatLon, leg: RouteLeg): void => {
     if (leg.status === 'estimate') return;
-    out[pairKey(a, b)] = leg.status === 'road' ? { status: 'road', distanceKm: leg.distanceKm } : { status: 'unavailable' };
-    added = true;
+    out[pairKey(a, b)] = leg.status === 'road' ? { status: 'road', distanceKm: leg.distanceKm, capturedAt } : { status: 'unavailable', capturedAt };
   };
   for (const p of pairs(scenario)) {
     const found = legs.get(p.siteId);
@@ -37,7 +41,7 @@ export function captureRoutes(previous: RouteSnapshot, scenario: Scenario, legs:
     add(...p.out, found.outbound);
     add(...p.back, found.inbound);
   }
-  return { capturedAt: added ? capturedAt : previous.capturedAt, legs: out };
+  return { legs: out };
 }
 
 /** The part of a snapshot that belongs to this scenario's coordinates. */
@@ -50,7 +54,7 @@ export function snapshotFor(scenario: Scenario, snapshot: RouteSnapshot): RouteS
       if (leg) legs[k] = leg;
     }
   }
-  return { capturedAt: Object.keys(legs).length > 0 ? snapshot.capturedAt : null, legs };
+  return { legs };
 }
 
 export interface Provenance { road: number; estimate: number; unavailable: number }
@@ -155,11 +159,14 @@ export interface Comparison { baseline: Evaluation; other: Evaluation; notes: st
 
 /** Both sides read one merged set of stored routes, so identical geography gets identical distances. */
 export function compareScenarios(a: Side, b: Side): Comparison {
-  const merged: RouteSnapshot = { capturedAt: a.routes.capturedAt, legs: { ...b.routes.legs, ...a.routes.legs } };
+  const merged: RouteSnapshot = { legs: { ...b.routes.legs, ...a.routes.legs } };
   const baseline = evaluateScenario(a.scenario, merged);
   const other = evaluateScenario(b.scenario, merged);
   const notes = assumptionNotes(a.scenario, b.scenario);
-  const conflicting = Object.keys(a.routes.legs).filter((k) => b.routes.legs[k] && !same(a.routes.legs[k], b.routes.legs[k])).length;
+  const conflicting = Object.entries(a.routes.legs).filter(([k, leg]) => {
+    const theirs = b.routes.legs[k];
+    return theirs !== undefined && !sameRoute(leg, theirs);
+  }).length;
   if (conflicting > 0) notes.push(`Stored road routes differ for ${conflicting} connection(s); the baseline's values are used for both.`);
   for (const [label, scenario, result] of [['Baseline', a.scenario, baseline], ['Comparison', b.scenario, other]] as const) {
     if (result.ok && scenario.settings.routingMode === 'road' && result.value.provenance.estimate > 0) {

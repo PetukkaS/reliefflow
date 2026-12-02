@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deliveryRecords, deliverySeries, overlayEntries, siteService, unitsForFraction } from '../../src/domain/analysis';
 import {
-  captureRoutes, compareScenarios, difference, emptySnapshot, evaluateScenario, fleetSensitivity, legsFromSnapshot, pairKey, snapshotFor,
+  captureRoutes, compareScenarios, difference, emptySnapshot, evaluateScenario, fleetSensitivity, legsFromSnapshot, oldestCapture, pairKey, snapshotFor,
 } from '../../src/domain/comparison';
 import { PlanningError, type LegMap, type Scenario } from '../../src/domain/model';
 import { planScenario } from '../../src/domain/scheduler';
@@ -81,7 +81,9 @@ describe('route snapshots and comparison', () => {
   const snapshot = captureRoutes(emptySnapshot(), road, legs, '2026-12-02T00:00:00Z');
 
   it('stores road distances without geometry and reuses them', () => {
-    expect(Object.values(snapshot.legs)).toEqual([{ status: 'road', distanceKm: 30 }, { status: 'road', distanceKm: 40 }]);
+    const capturedAt = '2026-12-02T00:00:00Z';
+    expect(Object.values(snapshot.legs)).toEqual([{ status: 'road', distanceKm: 30, capturedAt }, { status: 'road', distanceKm: 40, capturedAt }]);
+    expect(oldestCapture(snapshot)).toBe(capturedAt);
     const r = legsFromSnapshot(road, snapshot);
     expect(r.provenance).toEqual({ road: 2, estimate: 0, unavailable: 0 });
     expect(evaluateScenario(road, snapshot)).toMatchObject({ ok: true, value: { summary: { distanceKm: 70 } } });

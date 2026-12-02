@@ -3,7 +3,7 @@ import { amounts, deliveryRecords, deliverySeries, filterTrips, siteService, uti
 import { PHASE_KINDS } from '../domain/model';
 import { expandVehicles } from '../domain/scheduler';
 import { gantt, PHASE_LABEL, stepChart } from './charts';
-import { clear, h } from './dom';
+import { clear, h, keepFocus } from './dom';
 import { fmtHours, fmtNum } from './format';
 import { kpi, select, table, utilisationBar } from './widgets';
 
@@ -16,11 +16,19 @@ export function createAnalysisView(root: HTMLElement, app: App): { setActive(on:
   let active = false;
 
   function render(): void {
-    if (!active) return;
+    if (active) keepFocus(root, build);
+  }
+
+  function build(): void {
     clear(root);
     const { plan, scenario } = app.state;
     root.append(h('h2', { class: 'panel-title' }, 'Timeline and delivery analysis'));
     if (!plan) { root.append(h('p', { class: 'muted' }, 'No plan yet. Press Plan to analyse the schedule.')); return; }
+
+    if (app.isStale()) {
+      root.append(h('div', { class: 'notice warn', role: 'status' }, 'Out of date: the scenario changed after this plan was calculated. Press Plan to update the analysis.'));
+      return;
+    }
 
     const siteName = (id: string): string => scenario.sites.find((x) => x.id === id)?.name ?? id;
     const item = scenario.catalogue.find((x) => x.id === filter.itemId);
@@ -41,7 +49,6 @@ export function createAnalysisView(root: HTMLElement, app: App): { setActive(on:
       select('Cargo item', [['', 'All items'], ...scenario.catalogue.map((x) => [x.id, x.name] as [string, string])], filter.itemId ?? '', (v) => set({ itemId: v || undefined })),
       select('Measure', measures, measure, (v) => { measure = v as Measure; render(); })));
 
-    if (app.isStale()) root.append(h('div', { class: 'notice warn', role: 'status' }, 'Out of date: the scenario changed after this plan was calculated. Press Plan to update.'));
     if (plan.unallocated.length > 0) {
       root.append(h('div', { class: 'notice warn' }, `Incomplete plan: ${fmtNum(plan.metrics.unallocatedUnits)} unit(s) are unallocated. Times below cover assigned trips only.`));
     }
@@ -52,7 +59,7 @@ export function createAnalysisView(root: HTMLElement, app: App): { setActive(on:
     const unit = measure === 'units' ? `${item?.unit ?? 'unit'}(s)` : MEASURE_UNIT[measure];
     const delivered = series.points[series.points.length - 1]?.delivered ?? 0;
     const when = (hours: number | undefined): string => (hours === undefined ? 'none' : fmtHours(hours));
-    const wrap = h('div', { class: app.isStale() ? 'stale' : '' });
+    const wrap = h('div', {});
     wrap.append(h('div', { class: 'kpis wide' },
       kpi('First delivery', when(records[0]?.hours), 'unload completed'),
       kpi('Final delivery', when(records[records.length - 1]?.hours), series.unallocated ? 'demand still unmet' : 'unload completed'),

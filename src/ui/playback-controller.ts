@@ -109,7 +109,7 @@ export function createPlayback(root: HTMLElement, app: App, map: MapView, onUpda
   document.addEventListener('visibilitychange', () => { if (document.hidden && playing) setPlaying(false); });
   document.addEventListener('keydown', (e) => {
     const t = e.target as HTMLElement;
-    if (e.code === 'Space' && model && !(t instanceof HTMLInputElement && t.type !== 'range') && !(t instanceof HTMLSelectElement) && !(t instanceof HTMLButtonElement) && !(t instanceof HTMLTextAreaElement)) {
+    if (e.code === 'Space' && model && !(t instanceof HTMLInputElement && t.type !== 'range') && !(t instanceof HTMLSelectElement) && !(t instanceof HTMLButtonElement) && !(t instanceof HTMLTextAreaElement) && !t.closest('summary, a')) {
       e.preventDefault(); playBtn.click();
     }
   });

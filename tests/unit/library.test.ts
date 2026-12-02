@@ -40,6 +40,22 @@ describe('browser data migration', () => {
   });
 });
 
+describe('unreadable data that cannot be copied aside', () => {
+  it('is never written over', async () => {
+    store.set(V2_KEY, '{broken');
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null, removeItem: () => undefined,
+      setItem: (k: string, v: string) => { if (k.includes('.invalid')) throw new Error('quota'); store.set(k, v); },
+    });
+    vi.resetModules(); // the protection list lives for one page session
+    const fresh = await import('../../src/application/app');
+    const app = fresh.createApp();
+    app.edited('values');
+    expect(store.get(V2_KEY)).toBe('{broken');
+    expect(app.state.storageOk).toBe(false);
+  });
+});
+
 describe('saved scenarios', () => {
   it('saves, duplicates, edits independently, reopens and deletes', () => {
     const app = createApp();
@@ -72,6 +88,42 @@ describe('saved scenarios', () => {
     expect(JSON.stringify(app.state.scenario)).toBe(editing);
     for (let i = 0; i < 30; i++) app.importToLibrary(v1Text);
     expect(app.state.library).toHaveLength(20);
+  });
+  it('refuses to save what could not be read back', () => {
+    const app = createApp();
+    app.state.scenario.fleet[0]!.count = 100;
+    app.state.scenario.fleet[1]!.count = 100;
+    app.saveCurrent('Too big', 'copy');
+    expect(app.state.library).toEqual([]);
+    expect(app.state.message).toMatchObject({ kind: 'error', text: expect.stringMatching(/Not saved/) });
+  });
+  it('does not report success when storage rejects the write', () => {
+    const app = createApp();
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => { throw new Error('quota'); }, removeItem: () => undefined });
+    app.saveCurrent('Q', 'copy');
+    expect(app.state.message).toMatchObject({ kind: 'error', text: expect.stringMatching(/could not be written/) });
+    app.duplicateSaved(app.state.library[0]?.scenario.id ?? '');
+    expect(app.state.message?.kind).toBe('error');
+  });
+  it('gives restored and new scenarios an id no saved scenario uses', () => {
+    const app = createApp();
+    app.saveCurrent('Base', 'copy');
+    for (const start of [() => app.resetExample(), () => app.newScenario()]) {
+      start();
+      expect(app.savedEntry(app.state.scenario.id)).toBeUndefined();
+      app.saveCurrent('Next', 'copy');
+    }
+    expect(app.state.library).toHaveLength(3);
+  });
+  it('picks up another tab’s saved list before writing again', () => {
+    const listeners: ((e: { key: string }) => void)[] = [];
+    vi.stubGlobal('window', { addEventListener: (_: string, fn: (e: { key: string }) => void) => listeners.push(fn) });
+    const one = createApp();
+    const two = createApp();
+    one.saveCurrent('tab1', 'copy');
+    for (const fn of listeners) fn({ key: LIB_KEY });
+    two.saveCurrent('tab2', 'copy');
+    expect(createApp().state.library.map((e) => e.scenario.name)).toEqual(['tab1', 'tab2']);
   });
   it('plans, saves and compares without any network request in estimate mode', async () => {
     const app = createApp();

@@ -4,7 +4,7 @@ import type { LatLon, Plan, Scenario } from '../domain/model';
 import { DEFAULT_PRIORITY, LIMITS, PlanningError } from '../domain/model';
 import { parseScenarioText, planningReadiness, validateScenario } from '../domain/validation';
 import { createOsrmProvider } from '../infrastructure/routing';
-import { loadLibrary, loadStored, saveLibrary, saveStored, type SavedScenario } from '../infrastructure/persistence';
+import { loadLibrary, loadStored, onLibraryChange, saveLibrary, saveStored, type SavedScenario } from '../infrastructure/persistence';
 import { newRouteCache, runPlan, type RoutingStats } from './planner';
 
 export type AppEvent = 'structure' | 'values' | 'plan' | 'selection' | 'status' | 'library';
@@ -69,10 +69,10 @@ export function createApp() {
     scenario: initial, revision: 1, plan: null, stats: null, busy: null, message: null,
     selectedSiteId: null, selectedTripId: null, placing: null, roadAcknowledged: false, unavailableAsEstimate: false, storageOk: true,
     library: library.entries,
-    routes: { capturedAt: null, legs: Object.assign({}, ...library.entries.map((e) => e.routes.legs)) as RouteSnapshot['legs'] },
+    routes: { legs: Object.assign({}, ...library.entries.map((e) => e.routes.legs)) as RouteSnapshot['legs'] },
   };
   if (stored && !stored.ok) state.message = { kind: 'error', text: 'Saved scenario was invalid and was ignored; the example was loaded.' };
-  if (library.rejected > 0) state.message = { kind: 'error', text: `${library.rejected} saved scenario(s) could not be read and are not listed. The stored data was kept aside in this browser.` };
+  if (library.rejected > 0) state.message = { kind: 'error', text: `${library.rejected} saved scenario(s) could not be read and are not listed. The stored data was not deleted.` };
 
   const listeners = new Set<(e: AppEvent) => void>();
   const routeCache = newRouteCache();
@@ -96,18 +96,29 @@ export function createApp() {
     if (state.plan) emit('plan'); // plan is now stale; listeners compare revisions
   }
 
-  const storeLibrary = (entries: SavedScenario[]): void => {
+  /** Returns false (after saying so) when the list could not be written; it is then kept in memory only. */
+  const storeLibrary = (entries: SavedScenario[]): boolean => {
     state.library = entries;
-    if (!saveLibrary(entries)) say('error', 'Saved scenarios could not be written to browser storage; they will be lost on reload. Use Export to keep them.');
+    const ok = saveLibrary(entries);
+    if (!ok) say('error', 'Saved scenarios could not be written to browser storage; they will be lost on reload. Use Export to keep them.');
     emit('library');
+    return ok;
   };
   const entryOf = (id: string): SavedScenario | undefined => state.library.find((e) => e.scenario.id === id);
   const takenIds = (): string[] => state.library.map((e) => e.scenario.id);
   const addEntry = (scenario: Scenario, routes: RouteSnapshot): boolean => {
     if (state.library.length >= LIMITS.savedScenarios) { say('error', `At most ${LIMITS.savedScenarios} scenarios can be saved. Delete one first.`); return false; }
-    storeLibrary([...state.library, { scenario, routes }]);
-    return true;
+    return storeLibrary([...state.library, { scenario, routes }]);
   };
+
+  /** A fresh scenario must not share its id with a saved one, or saving it would offer to replace that one. */
+  const unsavedId = (s: Scenario): Scenario => ({ ...s, id: uniqueId(s.id, takenIds()) });
+  onLibraryChange(() => {
+    const latest = loadLibrary().entries;
+    state.library = latest;
+    state.routes = { legs: Object.assign({}, state.routes.legs, ...latest.map((e) => e.routes.legs)) as RouteSnapshot['legs'] };
+    emit('library');
+  });
 
   const app = {
     state,
@@ -184,8 +195,8 @@ export function createApp() {
       invalidate('structure');
       emit('plan');
     },
-    resetExample(): void { app.replaceScenario(exampleScenario()); say('info', 'Example scenario restored.'); },
-    newScenario(): void { app.replaceScenario(blankScenario()); say('info', 'New scenario started. Add a depot and sites.'); },
+    resetExample(): void { app.replaceScenario(unsavedId(exampleScenario())); say('info', 'Example scenario restored.'); },
+    newScenario(): void { app.replaceScenario(unsavedId(blankScenario())); say('info', 'New scenario started. Add a depot and sites.'); },
 
     savedEntry: entryOf,
     /** The current scenario as one side of a comparison. */
@@ -198,12 +209,15 @@ export function createApp() {
       const scenario = clone(state.scenario);
       scenario.name = label;
       const routes = snapshotFor(scenario, state.routes);
-      if (how === 'update' && existing) {
-        storeLibrary(state.library.map((e) => (e === existing ? { scenario, routes } : e)));
-      } else {
-        scenario.id = uniqueId(scenario.id, takenIds());
-        if (!addEntry(clone(scenario), routes)) return;
-      }
+      const update = how === 'update' && existing !== undefined;
+      if (!update) scenario.id = uniqueId(scenario.id, takenIds());
+      // never store something that would be rejected when it is read back
+      const check = validateScenario(clone(scenario));
+      if (!check.ok) return say('error', `Not saved: ${check.errors.slice(0, 3).join('; ')}`);
+      const stored = update
+        ? storeLibrary(state.library.map((e) => (e === existing ? { scenario: clone(scenario), routes } : e)))
+        : addEntry(clone(scenario), routes);
+      if (!stored) return;
       // the editor now refers to the saved entry; planning inputs are unchanged, so a plan stays valid
       state.scenario.id = scenario.id;
       state.scenario.name = label;
@@ -225,7 +239,7 @@ export function createApp() {
     openSaved(id: string): void {
       const e = entryOf(id);
       if (!e) return;
-      state.routes = { capturedAt: e.routes.capturedAt, legs: { ...state.routes.legs, ...e.routes.legs } };
+      state.routes = { legs: { ...state.routes.legs, ...e.routes.legs } };
       app.replaceScenario(clone(e.scenario));
       say('info', `Opened “${e.scenario.name}”. Press Plan to calculate.`);
     },

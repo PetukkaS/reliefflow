@@ -10,9 +10,30 @@ const THEME_KEY = 'reliefflow.theme';
 
 export type ThemePref = 'system' | 'light' | 'dark';
 
-/** Keeps an unreadable value aside so a later save cannot destroy it. */
+/** Keys whose unreadable value could not be copied aside; they are not written again this session. */
+const protectedKeys = new Set<string>();
+const ASIDE_SLOTS = ['.invalid', '.invalid.2', '.invalid.3'] as const;
+
+/** Copies an unreadable value to a free slot so a later save cannot destroy it. */
 function setAside(key: string, raw: string): void {
-  try { localStorage.setItem(`${key}.invalid`, raw); } catch { /* storage full: the original stays until overwritten */ }
+  try {
+    for (const slot of ASIDE_SLOTS) {
+      const held = localStorage.getItem(key + slot);
+      if (held === raw) return;
+      if (held === null) { localStorage.setItem(key + slot, raw); return; }
+    }
+  } catch { /* handled below: the original is protected instead */ }
+  protectedKeys.add(key);
+}
+
+function write(key: string, value: string): boolean {
+  if (protectedKeys.has(key)) return false;
+  try {
+    localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function loadStored(): ValidationResult | null {
@@ -29,12 +50,7 @@ export function loadStored(): ValidationResult | null {
 }
 
 export function saveStored(s: Scenario): boolean {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(s));
-    return true;
-  } catch {
-    return false;
-  }
+  return write(KEY, JSON.stringify(s));
 }
 
 /** A saved alternative. Routes are browser-local and never part of an exported scenario. */
@@ -43,15 +59,15 @@ export interface SavedScenario { scenario: Scenario; routes: RouteSnapshot }
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
 function parseRoutes(scenario: Scenario, data: unknown): RouteSnapshot {
-  if (!isRecord(data) || !isRecord(data.legs)) return { capturedAt: null, legs: {} };
+  if (!isRecord(data) || !isRecord(data.legs)) return { legs: {} };
   const legs: Record<string, SnapshotLeg> = {};
   for (const [k, v] of Object.entries(data.legs)) {
     if (!isRecord(v)) continue;
-    if (v.status === 'unavailable') legs[k] = { status: 'unavailable' };
-    else if (v.status === 'road' && typeof v.distanceKm === 'number' && Number.isFinite(v.distanceKm) && v.distanceKm >= 0) legs[k] = { status: 'road', distanceKm: v.distanceKm };
+    const capturedAt = typeof v.capturedAt === 'string' ? v.capturedAt.slice(0, 40) : '';
+    if (v.status === 'unavailable') legs[k] = { status: 'unavailable', capturedAt };
+    else if (v.status === 'road' && typeof v.distanceKm === 'number' && Number.isFinite(v.distanceKm) && v.distanceKm >= 0) legs[k] = { status: 'road', distanceKm: v.distanceKm, capturedAt };
   }
-  const capturedAt = typeof data.capturedAt === 'string' ? data.capturedAt.slice(0, 40) : null;
-  return snapshotFor(scenario, { capturedAt, legs }); // drops anything not belonging to this scenario
+  return snapshotFor(scenario, { legs }); // drops anything not belonging to this scenario
 }
 
 export interface LibraryLoad { entries: SavedScenario[]; rejected: number }
@@ -81,12 +97,13 @@ export function loadLibrary(): LibraryLoad {
 }
 
 export function saveLibrary(entries: readonly SavedScenario[]): boolean {
-  try {
-    localStorage.setItem(LIBRARY_KEY, JSON.stringify({ entries }));
-    return true;
-  } catch {
-    return false;
-  }
+  return write(LIBRARY_KEY, JSON.stringify({ entries }));
+}
+
+/** Calls `changed` when another tab writes the saved list, so this tab does not overwrite it with an old copy. */
+export function onLibraryChange(changed: () => void): void {
+  if (typeof window === 'undefined') return;
+  window.addEventListener('storage', (e) => { if (e.key === LIBRARY_KEY) changed(); });
 }
 
 export function loadTheme(): ThemePref {
