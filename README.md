@@ -8,6 +8,8 @@ ReliefFlow is an independent, public, civilian humanitarian logistics playground
 
 Spec: [docs/SPEC.md](docs/SPEC.md) · Requirement status: [REQUIREMENTS.md](REQUIREMENTS.md) · Architecture: [ARCHITECTURE.md](ARCHITECTURE.md) · Provider terms: [docs/REFERENCES.md](docs/REFERENCES.md) · Changes: [CHANGELOG.md](CHANGELOG.md)
 
+![ReliefFlow showing a road plan of the fictional example](docs/screenshot.png)
+
 ## Using it
 
 1. Open the app; the fictional flood-relief example is loaded.

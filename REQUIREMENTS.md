@@ -11,11 +11,11 @@ Authoritative requirement text: `docs/SPEC.md` §2. Statuses: not started, in pr
 | R-05 | Implemented | validation tests |
 | R-06 | Verified | tests/unit/planner.test.ts |
 | R-07 | Verified | planner tests (parallel vehicles, makespan) |
-| R-08 | Verified | mocked OSRM: tests/unit/routing.test.ts; live smoke not run |
+| R-08 | Verified | mocked OSRM: tests/unit/routing.test.ts; live check 2026-12-02: 6 requests to the public demo server returned geometry and distance, road legs drawn, playback made no further requests |
 | R-09 | Implemented | e2e: stale, selection; unit metrics |
 | R-10 | Verified | validation tests and e2e import/export |
-| R-11 | Implemented | e2e serves dist under /reliefflow/; Pages deploy not run (needs approval) |
+| R-11 | Implemented | e2e serves dist under /reliefflow/; deployed to https://petukkas.github.io/reliefflow/ and checked live (assets 200, tiles, plan, playback, themes, import/export) |
 | R-12 | Implemented | results panel text and road disclosure dialog |
-| R-13 | Implemented | labels, aria, keyboard; manual review only, no automated a11y audit |
+| R-13 | Implemented | labels, aria, keyboard; axe-core (WCAG 2 A/AA and best-practice rules) on the deployed app: 0 violations in light, dark and 1024 px; no assistive-technology testing |
 | R-14 | Verified | tests/unit/playback.test.ts and e2e |
 | R-15 | Implemented | inspected light, dark and 1024px tablet width in Edge |
