@@ -13,6 +13,8 @@ Static TypeScript/Vite, vanilla DOM, Leaflet; no backend. See SPEC sections 4 to
 - **Trip phases are the schedule.** `Trip.phases` (load, outbound, unload, return) is the single source for playback, charts and overlays. Later transfers or dependent tasks can add phase kinds or trip prerequisites; nothing for them exists now.
 - **Schema v2, v1 frozen.** Two schema files; v1 input is validated against v1 and migrated in one pure function.
 - **Storage keys.** `reliefflow.scenario.v2` and `reliefflow.library.v1`. The v0.1 key is read-only, so a rollback to v0.1 still finds its data (without later edits).
-- **Route snapshots change "no route data persisted".** Saved scenarios keep road distances and no-route flags (no geometry) so alternatives can be compared without new requests. Browser-local, dated, never exported, never used by Plan.
+- **Route snapshots change "no route data persisted".** Saved scenarios keep road distances and no-route flags (no geometry) so alternatives can be compared without new requests. Browser-local, dated, never exported, never used by Plan. Each leg records the routing server and profile and is dropped on load if they differ from the current ones.
+- **Live road routing is gated by host** (`infrastructure/routing.ts`, `roadRoutingAllowed`): localhost only, until provider permission for a public site is established. A hostname check keeps one build for local use and publication.
+- **Examples** live in `public/examples/`, listed in `application/examples.ts`.
 - **Comparison lives in the domain** and takes no routing provider, so it cannot make requests.
 - **Future readiness:** the single `depot` and fleet-by-type model are unchanged. Multiple depots, vehicle home locations and inventories need a schema v3 and are not pre-built.

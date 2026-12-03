@@ -45,6 +45,24 @@ Backlog (not release blocking):
 - Overlay labels overlap where sites are close.
 - Analysis tables and disclosures reset (close) when filters change.
 
+## Release acceptance, v0.2.0 (2026-12-03)
+
+Targeted acceptance of the reviewed candidate; no second full review. All findings corrected; none open that blocks review.
+
+| Finding | Severity | Resolution and verification |
+|---|---|---|
+| Permission to call the public routing server from a website is unresolved | Blocker for public use | Live routing limited to localhost; unit and e2e |
+| Education-only notice hidden at 1000 px and below | Major | Always-visible toolbar button with dialog; e2e at four sizes |
+| Comparison said plans deliver different amounts when they did not (rounding in summed volume) | Major | Whole units compared; negligible differences are zero; unit tests |
+| Stored road distances did not record server or profile | Minor | Recorded; others dropped on load; unit test |
+| Export did not say road distances are left out (editor) | Minor | Stated in the editor and saved list |
+| Map attribution link contrast 4.21:1 in light theme | Minor | Darkened; axe 0 violations |
+| Long scenario name squeezed the routing mode selector at 1024 px | Nit | Name truncates instead; screenshot |
+
+Added backlog: short playback slider in the Planning view near 1024 px; a stored road distance is kept if a later local plan gets "no route" and the user accepts a straight line instead.
+
+Accepted by the owner for this release: overlapping map labels, brief delay in large sensitivity runs.
+
 ## Release review, v0.1.0 candidate (2026-12-02)
 
 Single fresh-context read-only review (simulation, accounting, determinism, termination, aggregates, performance, Pages).

@@ -1,10 +1,10 @@
-import example from '../../public/examples/flood-relief.json';
 import { captureRoutes, emptySnapshot, snapshotFor, type RouteSnapshot } from '../domain/comparison';
 import type { LatLon, Plan, Scenario } from '../domain/model';
 import { DEFAULT_PRIORITY, LIMITS, PlanningError } from '../domain/model';
 import { parseScenarioText, planningReadiness, validateScenario } from '../domain/validation';
-import { createOsrmProvider } from '../infrastructure/routing';
+import { createOsrmProvider, OSRM_PROVIDER_ID, roadRoutingAllowed } from '../infrastructure/routing';
 import { loadLibrary, loadStored, onLibraryChange, saveLibrary, saveStored, type SavedScenario } from '../infrastructure/persistence';
+import { EXAMPLES, type ExampleKey } from './examples';
 import { newRouteCache, runPlan, type RoutingStats } from './planner';
 
 export type AppEvent = 'structure' | 'values' | 'plan' | 'selection' | 'status' | 'library';
@@ -32,8 +32,8 @@ export interface AppState {
 
 const clone = <T>(x: T): T => structuredClone(x);
 
-export function exampleScenario(): Scenario {
-  const v = validateScenario(clone(example));
+export function exampleScenario(key: ExampleKey = 'flood'): Scenario {
+  const v = validateScenario(clone((EXAMPLES.find((e) => e.key === key) ?? EXAMPLES[0]).data));
   if (!v.ok) throw new PlanningError(`Bundled example is invalid: ${v.errors.join('; ')}`);
   return v.scenario;
 }
@@ -195,7 +195,7 @@ export function createApp() {
       invalidate('structure');
       emit('plan');
     },
-    resetExample(): void { app.replaceScenario(unsavedId(exampleScenario())); say('info', 'Example scenario restored.'); },
+    loadExample(key: ExampleKey): void { app.replaceScenario(unsavedId(exampleScenario(key))); say('info', 'Example scenario loaded.'); },
     newScenario(): void { app.replaceScenario(unsavedId(blankScenario())); say('info', 'New scenario started. Add a depot and sites.'); },
 
     savedEntry: entryOf,
@@ -267,7 +267,8 @@ export function createApp() {
       if (state.busy) return;
       const problems = planningReadiness(state.scenario);
       if (problems.length > 0) return say('error', problems.join(' '));
-      const road = state.scenario.settings.routingMode === 'road';
+      const wantsRoad = state.scenario.settings.routingMode === 'road';
+      const road = wantsRoad && roadRoutingAllowed();
       if (road && !state.roadAcknowledged) return say('error', 'Road routing requires acknowledging that coordinates are sent to the routing service.');
       const snapshot = clone(state.scenario);
       const revision = state.revision;
@@ -281,8 +282,9 @@ export function createApp() {
           onProgress: (done, total) => { state.busy = { done, total }; emit('status'); },
         });
         if (ctl.signal.aborted || revision !== state.revision) return;
+        if (wantsRoad && !road) outcome.stats.notes.push('Live road routing is disabled on this site. All legs are straight-line estimates.');
         state.plan = outcome.plan; state.stats = outcome.stats; state.selectedTripId = null;
-        state.routes = captureRoutes(state.routes, snapshot, outcome.legs, new Date().toISOString());
+        state.routes = captureRoutes(state.routes, snapshot, outcome.legs, new Date().toISOString(), OSRM_PROVIDER_ID);
         state.message = { kind: 'info', text: `Plan ready: ${outcome.plan.trips.length} trips.` };
         emit('plan');
       } catch (e) {

@@ -6,6 +6,17 @@ Record verified commands, results, environment and requirement references for ea
 
 Architecture drift, dead code, duplicated sources of truth, dependency licences and vulnerabilities, function and module size, skipped or weakened tests, documentation drift (README commands still work), unbounded resource use, privacy (data leaving the browser), and simplification opportunities. Base findings on evidence; label suspicions as such.
 
+## v0.2.0 release acceptance (2026-12-03, same machine and toolchain)
+
+- Southeast Finland file (public/examples/reliefflow-southeast-finland-exercise.json): imports as version 1; with zero handling it reproduces the v0.1.0 planner exactly (58 trips, nothing unallocated). The v2 example (30 min loading, 20 min unloading, priorities): 62 trips, 1,947 units and 281,435 kg delivered, nothing unallocated, final delivery 13 h 32 min, fleet completion 15 h 38 min, 9,432 km straight-line.
+- Variants: reduced fleet (7 vehicles) 63 trips, completion 28 h 38 min; expanded fleet (32 vehicles) 67 trips, completion 9 h 32 min. Heavy-truck sensitivity 1 to 8: completion 22 h 20 min down to 9 h 48 min. No routing requests.
+- `npm run check` passed (105 unit tests); `npm run e2e` 70/70; axe-core (wcag2a/aa, wcag21a/aa, best-practice) 64 passes, 0 violations. axe does not decide contrast over every translucent surface.
+- Screenshots of the four views in light and dark at 1440x860, 1280x720, 1024x768 and 820x1180 inspected.
+- Routing terms rechecked (docs/REFERENCES.md): unresolved. No live routing or tile requests were made.
+- Content check of newly published files: fictional scenario data at town-level coordinates; no credentials or personal data.
+- Test changes: the 12-site stand-in fixture was replaced by the real file; e2e uses the example selector instead of the removed button; one assertion gained the new provider field.
+- Not run: live OSRM, deployed site, screen reader, touch devices, non-Chromium browsers, system theme under both OS settings.
+
 ## v0.2.0 release candidate verification (2026-12-02, Windows 11, Node 26.13.1, npm 11.20.0)
 
 - Clean clone of `feature/v0.2-logistics-analysis` at f3a9509: `npm ci` 148 packages, 0 vulnerabilities; `npm run check` passed (typecheck, eslint, 94 unit tests, build); `npm run e2e` passed 53/53 (Edge, mocked tiles and OSRM, `dist` served under `/reliefflow/`).

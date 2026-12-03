@@ -1,4 +1,5 @@
 import type { App } from '../application/app';
+import { EXAMPLES, type ExampleKey } from '../application/examples';
 import { LIMITS, type CatalogueItem, type Priority, type Site, type VehicleType } from '../domain/model';
 import { clear, h, icon, iconButton } from './dom';
 import type { MapView } from './map';
@@ -46,7 +47,7 @@ const req = (p: (raw: string) => Parsed<number | null>) => (raw: string): Parsed
   return r.ok ? { ok: true, value: r.value as number } : r;
 };
 
-export interface EditorActions { exportJson(): void; restore(): void; newScenario(): void }
+export interface EditorActions { exportJson(): void; loadExample(key: ExampleKey): void; newScenario(): void }
 
 export function createEditor(root: HTMLElement, app: App, map: MapView, actions: EditorActions): void {
   type Tab = 'sites' | 'cargo' | 'fleet' | 'scenario';
@@ -173,6 +174,20 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
         field({ label: 'Pallet positions', type: 'number', step: '1', placeholder: 'not modelled', value: v.palletSlots, parse: num(0, 1000, { int: true, nullable: true }), apply: (x) => { v.palletSlots = x; } }, app)));
   }
 
+  let exampleKey: ExampleKey = 'flood';
+  function exampleCard(): HTMLElement {
+    const note = h('p', { class: 'muted small' });
+    const describe = (): void => {
+      const e = EXAMPLES.find((x) => x.key === exampleKey) ?? EXAMPLES[0];
+      note.textContent = `${e.description} ${e.data.sites.length} sites, ${e.data.catalogue.length} cargo items, ${e.data.fleet.reduce((n, v) => n + v.count, 0)} vehicles. All fictional.`;
+    };
+    describe();
+    return h('section', { class: 'card' }, h('h3', {}, 'Example scenarios'),
+      select('Example', EXAMPLES.map((e) => [e.key, e.name] as [string, string]), exampleKey, (v) => { exampleKey = v as ExampleKey; describe(); }),
+      note,
+      h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'btn', onclick: () => actions.loadExample(exampleKey) }, icon('refresh', 16), 'Load example')));
+  }
+
   function scenarioTab(): HTMLElement {
     const s = app.state.scenario;
     const fileInput = h('input', { type: 'file', accept: '.json,application/json', class: 'visually-hidden', 'aria-label': 'Import scenario JSON file' });
@@ -190,12 +205,13 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
       h('section', { class: 'card' }, h('h3', {}, 'Scenario'),
         field({ label: 'Scenario name', value: s.name, parse: text(), apply: (v) => { s.name = v; } }, app),
         h('p', { class: 'muted' }, 'Autosaved in this browser only. Export to keep a copy or share it; imports are validated before they replace anything.'),
+        h('p', { class: 'muted small' }, 'An exported file holds inputs only. Road distances stored in this browser are not included; after importing elsewhere, road legs are straight-line estimates until planned with road routing again.'),
         h('div', { class: 'btn-row' },
           h('button', { type: 'button', class: 'btn', onclick: () => actions.exportJson() }, icon('download', 16), 'Export JSON'),
           h('button', { type: 'button', class: 'btn', onclick: () => fileInput.click() }, icon('upload', 16), 'Import JSON'), fileInput),
         h('div', { class: 'btn-row' },
-          h('button', { type: 'button', class: 'btn', onclick: () => actions.restore() }, icon('refresh', 16), 'Restore example'),
-          h('button', { type: 'button', class: 'btn', onclick: () => actions.newScenario() }, icon('plus', 16), 'New scenario'))));
+          h('button', { type: 'button', class: 'btn', onclick: () => actions.newScenario() }, icon('plus', 16), 'New scenario'))),
+      exampleCard());
   }
 
   function render(): void {

@@ -11,12 +11,12 @@ Authoritative requirement text: `docs/SPEC.md` §2. Statuses: not started, in pr
 | R-05 | Implemented | validation tests |
 | R-06 | Verified | tests/unit/planner.test.ts |
 | R-07 | Verified | planner tests (parallel vehicles, makespan) |
-| R-08 | Verified | mocked OSRM: tests/unit/routing.test.ts; live check 2026-12-02: 6 requests to the public demo server returned geometry and distance, road legs drawn, playback made no further requests |
+| R-08 | Verified (local only) | since v0.2 live routing is limited to localhost (SPEC §5.2 amendment): southeast.test.ts, e2e public host; mocked OSRM: tests/unit/routing.test.ts; live check on v0.1, 2026-12-02: 6 requests to the public demo server returned geometry and distance, road legs drawn, playback made no further requests |
 | R-09 | Implemented | e2e: stale, selection; unit metrics |
 | R-10 | Verified | validation tests and e2e import/export |
 | R-11 | Implemented | e2e serves dist under /reliefflow/; deployed to https://petukkas.github.io/reliefflow/ and checked live (assets 200, tiles, plan, playback, themes, import/export) |
 | R-12 | Implemented | results panel text and road disclosure dialog |
-| R-13 | Implemented | labels, aria, keyboard; axe-core (WCAG 2 A/AA and best-practice rules) on the deployed app: 0 violations in light, dark and 1024 px; no assistive-technology testing |
+| R-13 | Implemented | labels, aria, keyboard; axe-core (WCAG 2 A/AA and best-practice rules) on the deployed app: 0 violations in light, dark and 1024 px; v0.2 build, 2026-12-03: axe-core, 64 passes over the views, dialogs and editor tabs in light and dark at four sizes: 0 violations; no assistive-technology testing |
 | R-14 | Verified | tests/unit/playback.test.ts and e2e |
 | R-15 | Implemented | inspected light, dark and 1024px tablet width in Edge |
 
@@ -29,7 +29,9 @@ Authoritative requirement text: `docs/SPEC.md` §2. Statuses: not started, in pr
 | R-18 | Saved scenarios, comparison, sensitivity | Verified | library.test.ts, analysis.test.ts; e2e comparison, delete, no requests |
 | R-19 | Timeline and delivery analysis | Verified | analysis.test.ts; e2e Gantt, series, filters |
 | R-20 | Map service-level overlays | Verified | analysis.test.ts "map overlay state"; e2e seek both ways |
-| R-21 | Four views, themes, tablet widths | Implemented | e2e visits 3 themes x 3 widths x 4 views; screenshots inspected for a subset |
-| R-22 | Schema v2, v1 migration, browser data preserved | Verified | scheduling.test.ts golden v0.1 plans and migration; library.test.ts; e2e v0.1 storage |
+| R-21 | Four views, themes, tablet widths | Verified | e2e visits 3 themes x 3 widths x 4 views; screenshots of 4 views x light and dark x 1440, 1280, 1024, 820 px inspected 2026-12-03; axe-core 0 violations |
+| R-22 | Schema v2, v1 migration, browser data preserved | Verified | scheduling.test.ts golden v0.1 plans and migration; library.test.ts; southeast.test.ts; e2e v0.1 storage keeps every site, item and vehicle |
+| R-23 | Selectable examples including Southeast Finland | Verified | southeast.test.ts; e2e load, plan, playback, analysis, comparison, sensitivity, export, import |
+| R-24 | Stored routes invalidated; live routing gated; notice visible | Verified | southeast.test.ts; e2e public host and notice at four sizes |
 
 R-06, R-07, R-09, R-10 and R-14 keep their evidence; the same tests pass with v2 types.

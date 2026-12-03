@@ -9,7 +9,7 @@ import { planScenario } from './scheduler';
  */
 
 /** Only what scheduling needs: no geometry. Pairs without an entry are estimated. */
-export type SnapshotLeg = ({ status: 'road'; distanceKm: number } | { status: 'unavailable' }) & { capturedAt: string };
+export type SnapshotLeg = ({ status: 'road'; distanceKm: number } | { status: 'unavailable' }) & { capturedAt: string; provider: string };
 export interface RouteSnapshot { legs: Record<string, SnapshotLeg> }
 export const emptySnapshot = (): RouteSnapshot => ({ legs: {} });
 
@@ -29,11 +29,11 @@ function pairs(s: Scenario): { siteId: string; out: [LatLon, LatLon]; back: [Lat
 }
 
 /** Adds the road and no-route legs of a calculated plan to a snapshot (returns a new snapshot). */
-export function captureRoutes(previous: RouteSnapshot, scenario: Scenario, legs: LegMap, capturedAt: string): RouteSnapshot {
+export function captureRoutes(previous: RouteSnapshot, scenario: Scenario, legs: LegMap, capturedAt: string, provider: string): RouteSnapshot {
   const out: Record<string, SnapshotLeg> = { ...previous.legs };
   const add = (a: LatLon, b: LatLon, leg: RouteLeg): void => {
     if (leg.status === 'estimate') return;
-    out[pairKey(a, b)] = leg.status === 'road' ? { status: 'road', distanceKm: leg.distanceKm, capturedAt } : { status: 'unavailable', capturedAt };
+    out[pairKey(a, b)] = leg.status === 'road' ? { status: 'road', distanceKm: leg.distanceKm, capturedAt, provider } : { status: 'unavailable', capturedAt, provider };
   };
   for (const p of pairs(scenario)) {
     const found = legs.get(p.siteId);
@@ -115,7 +115,9 @@ export interface Difference { absolute: number | null; percent: number | null }
 /** b - a. Percent only when the baseline is non-zero and both values exist. */
 export function difference(a: number | null, b: number | null): Difference {
   if (a === null || b === null) return { absolute: null, percent: null };
-  return { absolute: b - a, percent: a !== 0 ? ((b - a) / Math.abs(a)) * 100 : null };
+  // sums taken in another order differ in the last digits; that is not a difference
+  const d = Math.abs(b - a) <= 1e-9 * Math.max(1, Math.abs(a)) ? 0 : b - a;
+  return { absolute: d, percent: a !== 0 ? (d / Math.abs(a)) * 100 : null };
 }
 
 export interface Side { scenario: Scenario; routes: RouteSnapshot }
@@ -173,7 +175,9 @@ export function compareScenarios(a: Side, b: Side): Comparison {
       notes.push(`${label}: ${result.value.provenance.estimate} leg(s) have no stored road route and use straight-line estimates. Run Plan on that scenario and save it to store them.`);
     }
   }
-  if (baseline.ok && other.ok && !same(baseline.value.summary.delivered, other.value.summary.delivered)) {
+  // whole units per site and item: summed mass or volume would differ by rounding with trip order
+  const delivered = (s: Summary): unknown => s.sites.filter((x) => x.delivered > 0).map((x) => `${x.siteId}|${x.itemId}|${x.delivered}`).sort();
+  if (baseline.ok && other.ok && !same(delivered(baseline.value.summary), delivered(other.value.summary))) {
     notes.push('The two plans deliver different amounts, so times and distances are not like-for-like.');
   }
   return { baseline, other, notes };

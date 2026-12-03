@@ -112,10 +112,10 @@ h4 { font-size: 12px; font-weight: 600; margin: 8px 0 4px; color: var(--text-2);
 .toolbar { position: absolute; z-index: 1000; top: var(--gap); left: var(--gap); right: var(--gap); height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 10px 0 14px; border-radius: 26px; }
 .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .brand strong { font-size: 15px; letter-spacing: -0.01em; }
-.badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--glass-line); color: var(--text-2); white-space: nowrap; }
+.disclaimer { font-size: 11px; font-weight: 600; min-height: 26px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--glass-line); background: var(--control); color: var(--text-2); white-space: nowrap; cursor: pointer; }
 .logo { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--accent); color: var(--accent-text); }
-.scenario-name { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; padding-left: 8px; border-left: 1px solid var(--glass-line); margin-left: 4px; }
-.toolbar-mid { display: flex; align-items: center; gap: 10px; flex: 1; justify-content: center; min-width: 0; }
+.scenario-name { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; min-width: 0; padding-left: 8px; border-left: 1px solid var(--glass-line); margin-left: 4px; }
+.toolbar-mid { display: flex; align-items: center; gap: 10px; flex: 1 0 auto; justify-content: center; }
 .toolbar-end { display: flex; align-items: center; gap: 8px; }
 
 /* ---------- panels ---------- */
@@ -248,7 +248,7 @@ path.route-none { stroke: var(--none); }
 .leaflet-tooltip-top::before { border-top-color: var(--glass-solid); }
 .leaflet-bar a, .leaflet-bar a:hover { background: var(--glass-solid); color: var(--text); border-color: var(--glass-line); }
 .leaflet-control-attribution { background: var(--glass) !important; color: var(--text-2) !important; border-radius: 8px 0 0 0; backdrop-filter: blur(8px); }
-.leaflet-control-attribution a { color: var(--accent) !important; }
+.leaflet-control-attribution a { color: color-mix(in srgb, var(--accent) 75%, var(--text)) !important; }
 
 /* ---------- views ---------- */
 .views { position: absolute; z-index: 980; top: 72px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; padding: 3px; border-radius: 999px; }
@@ -320,7 +320,7 @@ svg.chart .cursor { stroke: var(--text-2); stroke-width: 1; }
   .panel-right { z-index: 910; }
   .playback { left: var(--gap); right: var(--gap); min-width: 0; }
   .leaflet-bottom.leaflet-right { margin-bottom: 96px; }
-  .scenario-name, .badge, .toolbar-mid .small { display: none; }
+  .scenario-name, .brand strong, .toolbar-mid .small { display: none; }
 }
 @media (max-width: 1250px) {
   :root { --panel-top: 118px; }

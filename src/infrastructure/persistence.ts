@@ -1,6 +1,7 @@
 import { snapshotFor, type RouteSnapshot, type SnapshotLeg } from '../domain/comparison';
 import { LIMITS, type Scenario } from '../domain/model';
 import { parseScenarioText, validateScenario, type ValidationResult } from '../domain/validation';
+import { OSRM_PROVIDER_ID } from './routing';
 
 const KEY = 'reliefflow.scenario.v2';
 /** Written by v0.1; read for migration and never modified or removed. */
@@ -62,10 +63,11 @@ function parseRoutes(scenario: Scenario, data: unknown): RouteSnapshot {
   if (!isRecord(data) || !isRecord(data.legs)) return { legs: {} };
   const legs: Record<string, SnapshotLeg> = {};
   for (const [k, v] of Object.entries(data.legs)) {
-    if (!isRecord(v)) continue;
+    // answers from another server or profile no longer apply
+    if (!isRecord(v) || v.provider !== OSRM_PROVIDER_ID) continue;
     const capturedAt = typeof v.capturedAt === 'string' ? v.capturedAt.slice(0, 40) : '';
-    if (v.status === 'unavailable') legs[k] = { status: 'unavailable', capturedAt };
-    else if (v.status === 'road' && typeof v.distanceKm === 'number' && Number.isFinite(v.distanceKm) && v.distanceKm >= 0) legs[k] = { status: 'road', distanceKm: v.distanceKm, capturedAt };
+    if (v.status === 'unavailable') legs[k] = { status: 'unavailable', capturedAt, provider: OSRM_PROVIDER_ID };
+    else if (v.status === 'road' && typeof v.distanceKm === 'number' && Number.isFinite(v.distanceKm) && v.distanceKm >= 0) legs[k] = { status: 'road', distanceKm: v.distanceKm, capturedAt, provider: OSRM_PROVIDER_ID };
   }
   return snapshotFor(scenario, { legs }); // drops anything not belonging to this scenario
 }

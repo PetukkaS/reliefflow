@@ -13,6 +13,7 @@ const load = (text: string): Scenario => {
   if (!r.ok) throw new Error(r.errors.join('; '));
   return r.scenario;
 };
+const southeast = readFileSync(new URL('../../public/examples/reliefflow-southeast-finland-exercise.json', import.meta.url), 'utf8');
 const geodesicLegs = (s: Scenario): LegMap => new Map(s.sites.map((x) => {
   const depot = s.depot as NonNullable<Scenario['depot']>;
   return [x.id, { outbound: estimateLeg(depot.location, x.location, 'fixture'), inbound: estimateLeg(x.location, depot.location, 'fixture') }];
@@ -43,9 +44,9 @@ function assertSound(s: Scenario, p: Plan): void {
 describe('v1 compatibility: zero handling and equal priorities reproduce the v0.1 planner', () => {
   // recorded by running the v0.1.0 planner on these v1 files before any v0.2 change
   const baseline = JSON.parse(fixture('baseline-v0.1-plans.json')) as Record<string, { trips: unknown[]; unallocated: unknown[]; makespanHours: number; totalDistanceKm: number }>;
-  for (const name of ['flood-relief-v1.json', 'synthetic-southeast-v1.json']) {
+  for (const [name, text] of [['flood-relief-v1.json', fixture('flood-relief-v1.json')], ['southeast-finland-v1', southeast]] as const) {
     it(name, () => {
-      const s = load(fixture(name));
+      const s = load(text);
       expect(s.schemaVersion).toBe(2);
       const p = planScenario(s, geodesicLegs(s), 1);
       expect({
@@ -130,7 +131,7 @@ describe('handling phases', () => {
     expect(none.metrics.finalDeliveryHours).toBeNull();
   });
   it('vehicles never overlap and the result is deterministic for several fleet sizes', () => {
-    const big = load(fixture('synthetic-southeast-v1.json'));
+    const big = load(southeast);
     const withHandling = { ...big, settings: handling(25, 20) };
     for (const count of [0, 1, 3, 12]) {
       const variant = { ...withHandling, fleet: withHandling.fleet.map((v) => ({ ...v, count })) };

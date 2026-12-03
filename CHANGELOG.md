@@ -9,7 +9,12 @@
 - Map overlays for site service levels, following the playback clock.
 - Planning, Playback, Analysis and Comparison views. The map re-centres when a different scenario is loaded.
 - Scenario format version 2. Version 1 files and v0.1 browser data are still read; v0.1 data is not modified. v0.1 cannot read version 2 files.
-- The bundled example now uses 20 min loading, 15 min unloading and some priorities, so its plan differs from 0.1.0. Results shows "Fleet completion" in place of "Makespan".
+- Example selector with two fictional scenarios, adding the Southeast Finland regional exercise. It replaces the Restore example button.
+- Live road routing is now available only when the app is served from the user's own machine; the public site plans with labelled straight-line estimates until permission to use the public routing server is established.
+- Stored road distances record the routing server and profile and are discarded if either changes.
+- The education-only notice is a toolbar button that stays visible at tablet widths. Map attribution contrast improved.
+- Export now states that stored road distances are not included.
+- The small example now uses 20 min loading, 15 min unloading and some priorities, so its plan differs from 0.1.0. Results shows "Fleet completion" in place of "Makespan".
 
 ## 0.1.0 - 2026-12-02 (preview)
 

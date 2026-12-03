@@ -108,7 +108,7 @@ describe('saved scenarios', () => {
   it('gives restored and new scenarios an id no saved scenario uses', () => {
     const app = createApp();
     app.saveCurrent('Base', 'copy');
-    for (const start of [() => app.resetExample(), () => app.newScenario()]) {
+    for (const start of [() => app.loadExample('flood'), () => app.newScenario()]) {
       start();
       expect(app.savedEntry(app.state.scenario.id)).toBeUndefined();
       app.saveCurrent('Next', 'copy');

@@ -106,7 +106,7 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
           button('Export', () => actions.exportScenario(s)), button('Delete', () => { void remove(s.id, s.name); }, 'danger')));
     });
     return h('section', { class: 'card' }, h('h3', {}, `Saved scenarios (${app.state.library.length}/${LIMITS.savedScenarios})`),
-      h('p', { class: 'muted small' }, 'Saved copies stay in this browser. Open one to edit it, then save it again. Exported files contain inputs only, no routes.'),
+      h('p', { class: 'muted small' }, 'Saved copies stay in this browser. Open one to edit it, then save it again. Exported files contain inputs only: stored road distances are not exported.'),
       h('div', { class: 'save-row' }, name,
         h('button', { type: 'button', class: 'btn primary', onclick: () => { void save(name.value); } }, 'Save current'),
         h('button', { type: 'button', class: 'btn', onclick: () => file.click() }, icon('upload', 16), 'Import to list'), file),

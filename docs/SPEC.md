@@ -59,6 +59,8 @@ Use one `RoutingProvider` interface with OSRM and geodesic adapters. Prefer an H
 
 For road routes, driveHours = road distance km / entered average speed km/h. For fallback, same formula is a lower-information hypothetical estimate; do not call it road drive time or guaranteed lower bound for actual duration. No OSRM duration used for schedule (may optionally expose separately clearly). Aggregate distance/time include known planned trips only, with explicit estimated/excluded counts. Handling time 0 in MVP; no breaks, refuelling, traffic or driver availability assumptions modelled. Makespan = max scheduled finish from t=0. Total drive hours = sum of all assigned trip hours, not makespan.
 
+**Amendment (owner decision, 2026-12-03):** while permission to use the public routing server from a website is unresolved, live road routing runs only when the app is served from the user's own machine (localhost). Elsewhere the road option is disabled and a road-mode scenario is planned with labelled estimates; no request is sent.
+
 ### 5.3 Animated plan playback (MVP)
 
 Playback is a deterministic visualisation of the immutable calculated plan, not a traffic simulator or live tracking. It must not alter allocation, routing, schedules, metrics or scenario inputs. The playback clock starts at t=0 and is bounded by the assigned-trip makespan; show no animation for a zero-duration/empty plan, but display its correct terminal progress. Do not autoplay. Provide play/pause, restart to t=0 (paused), seek across the entire interval, and selectable simulation speed (e.g. 1, 10, 60 and 300 simulated seconds per real second). Show elapsed simulated time and assigned-trip makespan. Respect reduced-motion preference, allow pause/seek via keyboard, and show text equivalents for marker states.
@@ -85,11 +87,13 @@ Map overlay (playback view), discrete site markers only: time to first delivery;
 
 Up to 20 named scenarios are saved as independent copies in browser storage: save, duplicate, open to edit, delete with confirmation, export, import. Comparison shows requested, delivered and unallocated mass, volume and pallet positions, per site and item units, trips, distance, driving and operating hours, final delivery, fleet completion, vehicle time utilisation (operating / (fleet completion x active vehicles)) and mass utilisation, with absolute differences and percentages where the baseline is non-zero. Differences in routing mode, geography, demand, cargo, fleet, handling, priorities, stored routes and delivered amount are stated.
 
-Comparison and fleet sensitivity (one vehicle type, at most 21 counts) never call a routing service. Road-mode scenarios reuse road distances and no-route answers captured from user-initiated Plans (stored without geometry, with capture date, deleted with the entry, never exported, never used to answer a Plan); other legs are labelled straight-line estimates. Both sides of a comparison use one merged set so identical connections have identical distances.
+Comparison and fleet sensitivity (one vehicle type, at most 21 counts) never call a routing service. Road-mode scenarios reuse road distances and no-route answers captured from user-initiated Plans (stored without geometry, with capture date and routing server and profile; ignored if the coordinates, server or profile no longer match; deleted with the entry, never exported, never used to answer a Plan); other legs are labelled straight-line estimates. Both sides of a comparison use one merged set so identical connections have identical distances.
 
 ### 5.7 v0.2 data contract and exclusions
 
 Scenario schema version 2 (`docs/schemas/scenario-v2.schema.json`) adds item and site `priority` and the two handling settings. Version 1 input stays accepted: it is validated against the unchanged v1 schema, then migrated with priority 2 and zero handling. Export writes version 2. Browser data written by v0.1 is read and never modified; v0.2 writes under new keys; unreadable values are kept aside.
+
+Two fictional examples are selectable: the small flood exercise (default) and the Southeast Finland regional exercise. The original version 1 file of the latter is kept unchanged as a compatibility fixture. The education-only notice stays reachable at all supported widths.
 
 Not in v0.2: multiple depots, finite inventory, multi-echelon distribution, road closures, alternative routing, geographical coverage grids (v0.3), cargo repacking, convoys, optimisation solvers, backend or accounts.
 
