@@ -14,6 +14,17 @@ export interface RoutingProvider {
 /** Public OSRM demo server: car profile, light non-commercial use only. See docs/REFERENCES.md. */
 export const DEFAULT_OSRM_URL = 'https://router.project-osrm.org';
 export const OSRM_TIMEOUT_MS = 8000;
+const providerId = (base: string): string => `osrm:${base}:driving`;
+/** Server and profile that answers come from; stored routes from any other are discarded. */
+export const OSRM_PROVIDER_ID = providerId(DEFAULT_OSRM_URL);
+
+/**
+ * Permission to call the demo server from a public website is unresolved (docs/REFERENCES.md),
+ * so live road routing runs only when the app is served from the user's own machine.
+ */
+export function roadRoutingAllowed(hostname: string | undefined = globalThis.location?.hostname): boolean {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+}
 const MAX_GEOMETRY_POINTS = 20000;
 
 type FetchFn = (url: string, init: { signal: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
@@ -47,7 +58,7 @@ export function parseOsrmBody(body: unknown): RouteResult {
 export function createOsrmProvider(baseUrl: string = DEFAULT_OSRM_URL, fetchFn: FetchFn = (u, i) => fetch(u, i), timeoutMs = OSRM_TIMEOUT_MS): RoutingProvider {
   const base = baseUrl.replace(/\/+$/, '');
   return {
-    id: `osrm:${base}:driving`,
+    id: providerId(base),
     async route(from, to, signal) {
       const url = `${base}/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson&steps=false`;
       const ctl = new AbortController();

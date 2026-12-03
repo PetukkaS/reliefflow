@@ -28,6 +28,22 @@ export function clear(el: Element): void {
   el.replaceChildren();
 }
 
+const FOCUSABLE = 'button, select, input, summary, [tabindex]';
+const focusName = (el: Element): string =>
+  `${el.tagName}|${el.getAttribute('aria-label') ?? el.closest('label')?.querySelector('span')?.textContent ?? (el.tagName === 'BUTTON' || el.tagName === 'SUMMARY' ? el.textContent : '')}`;
+
+/** Runs a rebuild of `root` and returns keyboard focus to the control that corresponds to the focused one. */
+export function keepFocus(root: Element, rebuild: () => void): void {
+  const active = document.activeElement;
+  if (!active || !root.contains(active)) return rebuild();
+  const name = focusName(active);
+  const named = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => focusName(el) === name);
+  const nth = named().indexOf(active as HTMLElement);
+  rebuild();
+  const found = named();
+  (found[nth] ?? found[0])?.focus({ preventScroll: true });
+}
+
 const ICONS: Record<string, string> = {
   play: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>',
   pause: '<path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor" stroke="none"/>',

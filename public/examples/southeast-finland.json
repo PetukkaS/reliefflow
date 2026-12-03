@@ -1,0 +1,512 @@
+{
+  "schemaVersion": 2,
+  "id": "southeast-finland-exercise",
+  "name": "Southeast Finland | Regional flood relief exercise",
+  "depot": {
+    "id": "depot-lahti",
+    "name": "Lahti | Regional relief warehouse",
+    "location": {
+      "lat": 60.96,
+      "lon": 25.65
+    }
+  },
+  "catalogue": [
+    {
+      "id": "water",
+      "name": "Drinking water",
+      "unit": "pallet",
+      "massKg": 750,
+      "volumeM3": 1.2,
+      "palletSlots": 1,
+      "priority": 1
+    },
+    {
+      "id": "food",
+      "name": "Packaged food",
+      "unit": "pallet",
+      "massKg": 500,
+      "volumeM3": 1.5,
+      "palletSlots": 1,
+      "priority": 2
+    },
+    {
+      "id": "tents",
+      "name": "Shelter tents",
+      "unit": "bundle",
+      "massKg": 80,
+      "volumeM3": 0.6,
+      "palletSlots": 0,
+      "priority": 2
+    },
+    {
+      "id": "medical",
+      "name": "Medical supplies",
+      "unit": "box",
+      "massKg": 25,
+      "volumeM3": 0.08,
+      "palletSlots": 0,
+      "priority": 1
+    },
+    {
+      "id": "generator",
+      "name": "Portable generator",
+      "unit": "unit",
+      "massKg": 160,
+      "volumeM3": 0.8,
+      "palletSlots": 0,
+      "priority": 2
+    },
+    {
+      "id": "hygiene",
+      "name": "Hygiene supplies",
+      "unit": "pallet",
+      "massKg": 300,
+      "volumeM3": 1.5,
+      "palletSlots": 1,
+      "priority": 3
+    },
+    {
+      "id": "blankets",
+      "name": "Blankets and bedding",
+      "unit": "bundle",
+      "massKg": 35,
+      "volumeM3": 0.25,
+      "palletSlots": 0,
+      "priority": 2
+    },
+    {
+      "id": "water-crate",
+      "name": "Drinking water (small package)",
+      "unit": "crate",
+      "massKg": 20,
+      "volumeM3": 0.04,
+      "palletSlots": 0,
+      "priority": 1
+    },
+    {
+      "id": "food-box",
+      "name": "Packaged food (small package)",
+      "unit": "box",
+      "massKg": 15,
+      "volumeM3": 0.06,
+      "palletSlots": 0,
+      "priority": 2
+    },
+    {
+      "id": "power-kit",
+      "name": "Lighting and charging kit",
+      "unit": "kit",
+      "massKg": 35,
+      "volumeM3": 0.2,
+      "palletSlots": 0,
+      "priority": 2
+    }
+  ],
+  "sites": [
+    {
+      "id": "dist-kouvola",
+      "name": "Kouvola | Distribution point",
+      "location": {
+        "lat": 60.87,
+        "lon": 26.7
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 42
+        },
+        {
+          "itemId": "food",
+          "quantity": 30
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 12
+        },
+        {
+          "itemId": "generator",
+          "quantity": 3
+        },
+        {
+          "itemId": "water-crate",
+          "quantity": 80
+        },
+        {
+          "itemId": "food-box",
+          "quantity": 80
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "dist-kotka",
+      "name": "Kotka | Distribution point",
+      "location": {
+        "lat": 60.5,
+        "lon": 26.92
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 36
+        },
+        {
+          "itemId": "food",
+          "quantity": 28
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 10
+        },
+        {
+          "itemId": "generator",
+          "quantity": 3
+        },
+        {
+          "itemId": "water-crate",
+          "quantity": 80
+        },
+        {
+          "itemId": "food-box",
+          "quantity": 80
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "dist-hamina",
+      "name": "Hamina | Distribution point",
+      "location": {
+        "lat": 60.57,
+        "lon": 27.18
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 24
+        },
+        {
+          "itemId": "food",
+          "quantity": 18
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 8
+        },
+        {
+          "itemId": "generator",
+          "quantity": 2
+        },
+        {
+          "itemId": "water-crate",
+          "quantity": 60
+        },
+        {
+          "itemId": "food-box",
+          "quantity": 60
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "dist-lappeenranta",
+      "name": "Lappeenranta | Distribution point",
+      "location": {
+        "lat": 61.06,
+        "lon": 28.17
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 44
+        },
+        {
+          "itemId": "food",
+          "quantity": 32
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 12
+        },
+        {
+          "itemId": "generator",
+          "quantity": 3
+        },
+        {
+          "itemId": "water-crate",
+          "quantity": 100
+        },
+        {
+          "itemId": "food-box",
+          "quantity": 100
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "clinic-kouvola",
+      "name": "Kouvola | Temporary clinic",
+      "location": {
+        "lat": 60.89,
+        "lon": 26.68
+      },
+      "demand": [
+        {
+          "itemId": "medical",
+          "quantity": 80
+        },
+        {
+          "itemId": "water",
+          "quantity": 6
+        },
+        {
+          "itemId": "generator",
+          "quantity": 2
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 35
+        },
+        {
+          "itemId": "power-kit",
+          "quantity": 8
+        },
+        {
+          "itemId": "water-crate",
+          "quantity": 40
+        }
+      ],
+      "priority": 1
+    },
+    {
+      "id": "clinic-kotka",
+      "name": "Kotka | Temporary clinic",
+      "location": {
+        "lat": 60.48,
+        "lon": 26.91
+      },
+      "demand": [
+        {
+          "itemId": "medical",
+          "quantity": 65
+        },
+        {
+          "itemId": "water",
+          "quantity": 5
+        },
+        {
+          "itemId": "generator",
+          "quantity": 2
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 25
+        },
+        {
+          "itemId": "power-kit",
+          "quantity": 6
+        },
+        {
+          "itemId": "water-crate",
+          "quantity": 30
+        }
+      ],
+      "priority": 1
+    },
+    {
+      "id": "clinic-lappeenranta",
+      "name": "Lappeenranta | Temporary clinic",
+      "location": {
+        "lat": 61.05,
+        "lon": 28.21
+      },
+      "demand": [
+        {
+          "itemId": "medical",
+          "quantity": 90
+        },
+        {
+          "itemId": "water",
+          "quantity": 7
+        },
+        {
+          "itemId": "generator",
+          "quantity": 2
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 40
+        },
+        {
+          "itemId": "power-kit",
+          "quantity": 10
+        },
+        {
+          "itemId": "water-crate",
+          "quantity": 40
+        }
+      ],
+      "priority": 1
+    },
+    {
+      "id": "shelter-hollola",
+      "name": "Hollola | Reception shelter",
+      "location": {
+        "lat": 60.99,
+        "lon": 25.51
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 12
+        },
+        {
+          "itemId": "food",
+          "quantity": 10
+        },
+        {
+          "itemId": "tents",
+          "quantity": 18
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 110
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 4
+        },
+        {
+          "itemId": "generator",
+          "quantity": 2
+        },
+        {
+          "itemId": "power-kit",
+          "quantity": 8
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "shelter-nastola",
+      "name": "Nastola | Reception shelter",
+      "location": {
+        "lat": 60.95,
+        "lon": 25.93
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 16
+        },
+        {
+          "itemId": "food",
+          "quantity": 12
+        },
+        {
+          "itemId": "tents",
+          "quantity": 24
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 140
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 5
+        },
+        {
+          "itemId": "generator",
+          "quantity": 2
+        },
+        {
+          "itemId": "power-kit",
+          "quantity": 10
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "shelter-orimattila",
+      "name": "Orimattila | Reception shelter",
+      "location": {
+        "lat": 60.81,
+        "lon": 25.73
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 10
+        },
+        {
+          "itemId": "food",
+          "quantity": 8
+        },
+        {
+          "itemId": "tents",
+          "quantity": 15
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 90
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 4
+        },
+        {
+          "itemId": "generator",
+          "quantity": 1
+        },
+        {
+          "itemId": "power-kit",
+          "quantity": 6
+        }
+      ],
+      "priority": 2
+    }
+  ],
+  "fleet": [
+    {
+      "id": "heavy-truck",
+      "name": "Heavy rigid truck",
+      "count": 4,
+      "payloadKg": 12000,
+      "cargoVolumeM3": 48,
+      "palletSlots": 18,
+      "averageSpeedKmh": 65
+    },
+    {
+      "id": "medium-truck",
+      "name": "Medium truck",
+      "count": 5,
+      "payloadKg": 5000,
+      "cargoVolumeM3": 25,
+      "palletSlots": 10,
+      "averageSpeedKmh": 60
+    },
+    {
+      "id": "light-truck",
+      "name": "Light box truck",
+      "count": 3,
+      "payloadKg": 2500,
+      "cargoVolumeM3": 16,
+      "palletSlots": 5,
+      "averageSpeedKmh": 60
+    },
+    {
+      "id": "cargo-van",
+      "name": "Cargo van",
+      "count": 4,
+      "payloadKg": 1100,
+      "cargoVolumeM3": 9,
+      "palletSlots": 2,
+      "averageSpeedKmh": 65
+    }
+  ],
+  "settings": {
+    "routingMode": "estimate",
+    "loadMinutes": 30,
+    "unloadMinutes": 20
+  }
+}

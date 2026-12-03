@@ -1,11 +1,15 @@
 import './styles.css';
 import { createApp } from './application/app';
-import { DEFAULT_OSRM_URL } from './infrastructure/routing';
+import type { Scenario } from './domain/model';
+import { DEFAULT_OSRM_URL, roadRoutingAllowed } from './infrastructure/routing';
 import { exportJson } from './infrastructure/persistence';
 import { dialog, h, icon } from './ui/dom';
 import { createMap } from './ui/map';
 import { createPlayback } from './ui/playback-controller';
+import { createAnalysisView } from './ui/analysis-view';
+import { createCompareView } from './ui/compare-view';
 import { createResults } from './ui/results';
+import { createServicePanel } from './ui/service-panel';
 import { createEditor } from './ui/scenario-editor';
 import { createThemeSwitch } from './ui/theme';
 
@@ -25,10 +29,18 @@ async function confirmDiscard(what: string): Promise<boolean> {
     { label: 'Cancel', value: 'cancel' }, { label: 'Continue', value: 'ok', primary: true }])) === 'ok';
 }
 
-function exportFile(): void {
-  const blob = new Blob([exportJson(app.state.scenario)], { type: 'application/json' });
+function showDisclaimer(): void {
+  void dialog('Preview for planning and education only', [
+    h('p', {}, 'ReliefFlow is a preliminary planning and education tool, not a validated operational routing, dispatch or load-planning system. Do not use it for navigation, heavy-vehicle routing or safety-critical decisions.'),
+    h('p', {}, 'Example data is fictional. Straight-line estimates are not roads, and car road routes do not prove truck, bridge or flood-road access.'),
+    ...(roadRoutingAllowed() ? [] : [h('p', {}, 'Live road routing is disabled on this site because permission to use the public routing server is unresolved. Distances are straight-line estimates.')]),
+  ], [{ label: 'Close', value: 'close', primary: true }]);
+}
+
+function exportFile(scenario: Scenario = app.state.scenario): void {
+  const blob = new Blob([exportJson(scenario)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
-  const a = h('a', { href: url, download: `${app.state.scenario.id}.json` });
+  const a = h('a', { href: url, download: `${scenario.id}.json` });
   document.body.append(a);
   a.click();
   a.remove();
@@ -36,29 +48,32 @@ function exportFile(): void {
 }
 
 createEditor($('editor'), app, map, {
-  exportJson: exportFile,
-  restore: () => { void confirmDiscard('Restore the example scenario?').then((ok) => { if (ok) app.resetExample(); }); },
+  exportJson: () => exportFile(),
+  loadExample: (key) => { void confirmDiscard('Load the example scenario?').then((ok) => { if (ok) app.loadExample(key); }); },
   newScenario: () => { void confirmDiscard('Start a new scenario?').then((ok) => { if (ok) app.newScenario(); }); },
 });
 const results = createResults($('results'), app);
-createPlayback($('playback'), app, map, results);
+const service = createServicePanel($('service'), app, map);
+createPlayback($('playback'), app, map, (frame, time) => { results.updateLive(frame); service.update(time); });
+const analysis = createAnalysisView($('analysis'), app);
+const compare = createCompareView($('compare'), app, { exportScenario: exportFile, confirmDiscard });
 
 // ---- toolbar ----
 const planBtn = h('button', { type: 'button', class: 'btn primary big', id: 'plan-btn' }, icon('route', 18), 'Plan');
 const cancelBtn = h('button', { type: 'button', class: 'btn big', hidden: true }, 'Cancel');
 const modeSel = h('select', { id: 'mode', 'aria-label': 'Routing mode' },
-  h('option', { value: 'estimate' }, 'Estimate only (no requests)'), h('option', { value: 'road' }, 'Road routes (OSRM)'));
+  h('option', { value: 'estimate' }, 'Estimate only (no requests)'), h('option', { value: 'road', disabled: !roadRoutingAllowed() }, roadRoutingAllowed() ? 'Road routes (OSRM)' : 'Road routes (disabled on this site)'));
 const unavail = h('label', { class: 'check small', hidden: true }, h('input', { type: 'checkbox', id: 'unavail' }), 'If no road route, use hypothetical straight line');
 const nameEl = h('span', { class: 'scenario-name' });
 $('toolbar').append(
-  h('div', { class: 'brand' }, h('span', { class: 'logo', 'aria-hidden': 'true' }, icon('route', 18)), h('strong', {}, 'ReliefFlow'), h('span', { class: 'badge', title: 'Preview release. A preliminary planning and education tool, not a validated operational routing or dispatch system. Not for navigation, heavy-vehicle routing or safety-critical decisions.' }, 'Preview · education only'), nameEl),
+  h('div', { class: 'brand' }, h('span', { class: 'logo', 'aria-hidden': 'true' }, icon('route', 18)), h('strong', {}, 'ReliefFlow'), h('button', { type: 'button', class: 'disclaimer', 'aria-haspopup': 'dialog', onclick: showDisclaimer }, 'Education only'), nameEl),
   h('div', { class: 'toolbar-mid' }, h('label', { class: 'visually-hidden', for: 'mode' }, 'Routing mode'), modeSel, unavail),
   h('div', { class: 'toolbar-end' }, planBtn, cancelBtn, createThemeSwitch()));
 
 function syncToolbar(): void {
   nameEl.textContent = app.state.scenario.name;
   modeSel.value = app.state.scenario.settings.routingMode;
-  unavail.hidden = modeSel.value !== 'road';
+  unavail.hidden = modeSel.value !== 'road' || !roadRoutingAllowed();
   const busy = app.state.busy !== null;
   planBtn.disabled = busy;
   cancelBtn.hidden = !busy;
@@ -73,7 +88,7 @@ modeSel.addEventListener('change', () => {
 cancelBtn.addEventListener('click', () => app.cancelPlan());
 
 planBtn.addEventListener('click', () => {
-  if (app.state.scenario.settings.routingMode === 'road' && !app.state.roadAcknowledged) {
+  if (app.state.scenario.settings.routingMode === 'road' && roadRoutingAllowed() && !app.state.roadAcknowledged) {
     void dialog('Send coordinates to a routing service?', [
       h('p', {}, `Road routing sends the depot and site coordinates (not names or cargo) to the public routing server at ${DEFAULT_OSRM_URL}. Requests are throttled and limited to 20 per plan; the demo server is for light, non-commercial use and uses a car profile, which does not prove truck access.`),
       h('p', {}, 'Do not use real or sensitive locations unless you accept this. Estimate-only mode sends nothing.')],
@@ -85,6 +100,26 @@ planBtn.addEventListener('click', () => {
   }
   void app.plan();
 });
+
+// ---- views ----
+const VIEWS = [['plan', 'Planning'], ['playback', 'Playback'], ['analysis', 'Analysis'], ['compare', 'Comparison']] as const;
+type View = (typeof VIEWS)[number][0];
+const viewButtons = VIEWS.map(([id, label]) => [id, h('button', { type: 'button', class: 'tab', onclick: () => setView(id) }, label)] as const);
+$('views').append(...viewButtons.map(([, b]) => b));
+
+function setView(view: View): void {
+  $('app').dataset.view = view;
+  for (const [id, b] of viewButtons) b.setAttribute('aria-current', id === view ? 'page' : 'false');
+  $('results').hidden = view === 'playback';
+  $('service').hidden = view !== 'playback';
+  $('sheet').hidden = view !== 'analysis' && view !== 'compare';
+  $('analysis').hidden = view !== 'analysis';
+  $('compare').hidden = view !== 'compare';
+  service.setActive(view === 'playback');
+  analysis.setActive(view === 'analysis');
+  compare.setActive(view === 'compare');
+}
+setView('plan');
 
 // ---- panels ----
 function panelToggle(panel: HTMLElement, name: 'panelLeft' | 'panelRight', label: string, startCollapsed: boolean): HTMLButtonElement {

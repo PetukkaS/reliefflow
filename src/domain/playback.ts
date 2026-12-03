@@ -5,7 +5,7 @@ import type { LatLon, Plan, RouteLeg } from './model';
 
 export interface PathIndex { points: LatLon[]; cum: number[]; total: number }
 export interface TripPlayback {
-  tripId: string; siteId: string; start: number; arrive: number; end: number;
+  tripId: string; siteId: string; start: number; depart: number; arrive: number; delivered: number; end: number;
   outbound: PathIndex | null; inbound: PathIndex | null;
 }
 export interface VehiclePlayback { id: string; typeId: string; trips: TripPlayback[] }
@@ -14,7 +14,7 @@ export interface PlaybackModel {
   endSeconds: number; depot: LatLon; vehicles: VehiclePlayback[]; deliveries: DeliveryEvent[]; tripCount: number; unusableLegs: number;
 }
 
-export type VehicleStatus = 'idle' | 'waiting' | 'outbound' | 'delivering' | 'returning' | 'finished' | 'no-geometry';
+export type VehicleStatus = 'idle' | 'waiting' | 'loading' | 'outbound' | 'delivering' | 'returning' | 'finished' | 'no-geometry';
 export interface VehicleState { id: string; typeId: string; status: VehicleStatus; tripId: string | null; siteId: string | null; position: LatLon | null }
 export interface PlaybackFrame {
   timeSeconds: number; vehicles: VehicleState[]; deliveredBySite: Map<string, number>; deliveredTrips: number;
@@ -64,14 +64,15 @@ export function buildPlayback(plan: Plan, depot: LatLon, vehicles: readonly { id
   for (const t of plan.trips) {
     const start = t.startHours * 3600;
     const tripEnd = t.endHours * 3600;
-    // clamp: separate float derivations of arrive and end may differ by an ulp when the return leg is 0 km
-    const arrive = Math.min(start + (t.outboundLeg.distanceKm / t.speedKmh) * 3600, tripEnd);
+    const depart = t.phases.load.endHours * 3600;
+    const arrive = t.phases.outbound.endHours * 3600;
+    const delivered = t.phases.unload.endHours * 3600;
     const outbound = legPath(t.outboundLeg);
     const inbound = legPath(t.returnLeg);
     if (!outbound) unusable++;
     if (!inbound) unusable++;
-    byVehicle.get(t.vehicleInstanceId)?.push({ tripId: t.id, siteId: t.siteId, start, arrive, end: tripEnd, outbound, inbound });
-    for (const l of t.load) deliveries.push({ t: arrive, tripId: t.id, siteId: t.siteId, itemId: l.itemId, quantity: l.quantity });
+    byVehicle.get(t.vehicleInstanceId)?.push({ tripId: t.id, siteId: t.siteId, start, depart, arrive, delivered, end: tripEnd, outbound, inbound });
+    for (const l of t.load) deliveries.push({ t: delivered, tripId: t.id, siteId: t.siteId, itemId: l.itemId, quantity: l.quantity });
     end = Math.max(end, tripEnd);
   }
   deliveries.sort((a, b) => a.t - b.t || (a.tripId < b.tripId ? -1 : a.tripId > b.tripId ? 1 : 0));
@@ -92,16 +93,17 @@ function vehicleState(v: VehiclePlayback, t: number, depot: LatLon): VehicleStat
     const trip = v.trips[i] as TripPlayback;
     const ref = { tripId: trip.tripId, siteId: trip.siteId };
     if (t < trip.start) return { ...base, status: 'waiting', tripId: null, siteId: null, position: depot };
+    if (t < trip.depart) return { ...base, ...ref, status: 'loading', position: depot };
     if (t < trip.arrive) {
-      const position = trip.outbound ? pointAt(trip.outbound, fraction(t, trip.start, trip.arrive)) : null;
+      const position = trip.outbound ? pointAt(trip.outbound, fraction(t, trip.depart, trip.arrive)) : null;
       return { ...base, ...ref, status: trip.outbound ? 'outbound' : 'no-geometry', position };
     }
-    if (t === trip.arrive) {
-      // inclusive arrival instant: cargo is counted as delivered here
+    if (t < trip.delivered || t === trip.delivered) {
+      // unloading; cargo counts as delivered at the (inclusive) unload completion instant
       return { ...base, ...ref, status: 'delivering', position: trip.outbound ? pointAt(trip.outbound, 1) : null };
     }
     if (t < trip.end) {
-      const position = trip.inbound ? pointAt(trip.inbound, fraction(t, trip.arrive, trip.end)) : null;
+      const position = trip.inbound ? pointAt(trip.inbound, fraction(t, trip.delivered, trip.end)) : null;
       return { ...base, ...ref, status: trip.inbound ? 'returning' : 'no-geometry', position };
     }
     const next = v.trips[i + 1];
@@ -116,7 +118,7 @@ export function evaluate(model: PlaybackModel, timeSeconds: number): PlaybackFra
   const deliveredBySite = new Map<string, number>();
   let trips = 0;
   let lastTrip = '';
-  // events are sorted by time (then trip id); stop at the first future event (inclusive arrival)
+  // events are sorted by time (then trip id); stop at the first future event (inclusive completion)
   for (const e of model.deliveries) {
     if (e.t > t) break;
     deliveredBySite.set(e.siteId, (deliveredBySite.get(e.siteId) ?? 0) + e.quantity);

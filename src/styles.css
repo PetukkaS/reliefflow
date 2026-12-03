@@ -8,6 +8,7 @@
   --ease: cubic-bezier(0.22, 0.8, 0.3, 1);
   --panel-w: 372px;
   --panel-top: 72px;
+  --sheet-top: 118px;
   --panel-bottom: 104px;
 
   --text: #14181f;
@@ -31,6 +32,10 @@
   --none: #c4261d;
   --vehicle: #111827;
   --vehicle-text: #ffffff;
+  --s1: #257de0;
+  --s2: #f47230;
+  --s3: #00b894;
+  --s4: #f2a600;
   color-scheme: light;
 }
 
@@ -56,6 +61,10 @@
   --none: #ff7b72;
   --vehicle: #f3f4f6;
   --vehicle-text: #111827;
+  --s1: #338ced;
+  --s2: #e76624;
+  --s3: #00a888;
+  --s4: #d28e05;
   color-scheme: dark;
 }
 
@@ -103,10 +112,10 @@ h4 { font-size: 12px; font-weight: 600; margin: 8px 0 4px; color: var(--text-2);
 .toolbar { position: absolute; z-index: 1000; top: var(--gap); left: var(--gap); right: var(--gap); height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 10px 0 14px; border-radius: 26px; }
 .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .brand strong { font-size: 15px; letter-spacing: -0.01em; }
-.badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--glass-line); color: var(--text-2); white-space: nowrap; }
+.disclaimer { font-size: 11px; font-weight: 600; min-height: 26px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--glass-line); background: var(--control); color: var(--text-2); white-space: nowrap; cursor: pointer; }
 .logo { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--accent); color: var(--accent-text); }
-.scenario-name { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; padding-left: 8px; border-left: 1px solid var(--glass-line); margin-left: 4px; }
-.toolbar-mid { display: flex; align-items: center; gap: 10px; flex: 1; justify-content: center; min-width: 0; }
+.scenario-name { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; min-width: 0; padding-left: 8px; border-left: 1px solid var(--glass-line); margin-left: 4px; }
+.toolbar-mid { display: flex; align-items: center; gap: 10px; flex: 1 0 auto; justify-content: center; }
 .toolbar-end { display: flex; align-items: center; gap: 8px; }
 
 /* ---------- panels ---------- */
@@ -214,7 +223,7 @@ td { font-variant-numeric: tabular-nums; }
 .pb-status { font-size: 12px; color: var(--text-2); padding: 0 6px 2px; min-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- toast + dialog ---------- */
-.toast { position: absolute; z-index: 1100; top: 74px; left: 50%; transform: translate(-50%, -14px); opacity: 0; pointer-events: none; padding: 8px 8px 8px 16px; border-radius: 22px; display: flex; align-items: center; gap: 10px; max-width: min(640px, calc(100vw - 32px)); transition: opacity 0.2s var(--ease), transform 0.25s var(--ease); }
+.toast { position: absolute; z-index: 1100; top: calc(var(--panel-top) + 48px); left: 50%; transform: translate(-50%, -14px); opacity: 0; pointer-events: none; padding: 8px 8px 8px 16px; border-radius: 22px; display: flex; align-items: center; gap: 10px; max-width: min(640px, calc(100vw - 32px)); transition: opacity 0.2s var(--ease), transform 0.25s var(--ease); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toast.error { border-color: var(--danger); }
 .dialog { color: var(--text); max-width: 460px; padding: 20px; background: var(--glass-solid); }
@@ -239,7 +248,67 @@ path.route-none { stroke: var(--none); }
 .leaflet-tooltip-top::before { border-top-color: var(--glass-solid); }
 .leaflet-bar a, .leaflet-bar a:hover { background: var(--glass-solid); color: var(--text); border-color: var(--glass-line); }
 .leaflet-control-attribution { background: var(--glass) !important; color: var(--text-2) !important; border-radius: 8px 0 0 0; backdrop-filter: blur(8px); }
-.leaflet-control-attribution a { color: var(--accent) !important; }
+.leaflet-control-attribution a { color: color-mix(in srgb, var(--accent) 75%, var(--text)) !important; }
+
+/* ---------- views ---------- */
+.views { position: absolute; z-index: 980; top: 72px; left: 50%; transform: translateX(-50%); display: flex; gap: 2px; padding: 3px; border-radius: 999px; }
+.views .tab { flex: none; padding: 6px 14px; }
+.views .tab[aria-current="page"] { background: var(--accent); color: var(--accent-text); }
+#app[data-view="playback"] .panel-left, #app[data-view="analysis"] .panel, #app[data-view="compare"] .panel { display: none; }
+#app[data-view="compare"] .playback { display: none; }
+#app[data-view="playback"] .playback, #app[data-view="analysis"] .playback { left: var(--gap); }
+.sheet { position: absolute; z-index: 920; top: var(--sheet-top); bottom: var(--panel-bottom); left: 50%; transform: translateX(-50%); width: min(1100px, calc(100% - var(--gap) * 2)); display: flex; flex-direction: column; overflow: hidden; background: color-mix(in srgb, var(--glass-solid) 88%, transparent); }
+#app[data-view="compare"] .sheet { bottom: 28px; } /* keeps map attribution visible */
+#analysis > * + *, #compare > * + * { margin-top: 10px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.filters .field { margin-top: 0; flex: 1 1 150px; max-width: 280px; }
+.field > span { font-size: 12px; font-weight: 550; color: var(--text-2); }
+.kpis.wide { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.save-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.save-row input { flex: 1 1 200px; width: auto; }
+.saved-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.saved { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--glass-line); border-radius: 12px; }
+.saved .btn-row { margin-top: 0; }
+
+/* ---------- charts ---------- */
+.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0 8px; padding: 0; font-size: 12px; color: var(--text-2); }
+.legend li { display: inline-flex; align-items: center; gap: 5px; }
+.swatch { width: 14px; height: 10px; border-radius: 3px; display: inline-block; }
+.phase-load { background: repeating-linear-gradient(45deg, var(--s1) 0 4px, color-mix(in srgb, var(--s1) 55%, transparent) 4px 7px); }
+.phase-outbound { background: var(--s2); }
+.phase-unload { background: repeating-linear-gradient(-45deg, var(--s3) 0 4px, color-mix(in srgb, var(--s3) 55%, transparent) 4px 7px); }
+.phase-return { background: repeating-linear-gradient(90deg, var(--s4) 0 3px, color-mix(in srgb, var(--s4) 55%, transparent) 3px 5px); }
+.swatch.delivered { background: var(--s1); height: 3px; }
+.swatch.remaining { background: var(--s2); height: 3px; }
+.gantt { display: flex; flex-direction: column; gap: 4px; max-height: 360px; overflow-y: auto; }
+.gantt-row { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 8px; }
+.gantt-label { font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gantt-track { position: relative; height: 18px; background: var(--control); border-radius: 4px; }
+.seg { position: absolute; top: 0; bottom: 0; border-right: 1px solid var(--glass-solid); min-width: 1px; }
+.gantt-axis { position: relative; height: 18px; font-size: 11px; color: var(--text-2); margin-right: 4px; }
+.gantt-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.gantt-axis span:first-child { transform: none; }
+.gantt-axis span:last-child { transform: translateX(-100%); }
+svg.chart { width: 100%; max-width: 760px; height: auto; touch-action: pan-y; }
+svg.chart text { fill: var(--text-2); font-size: 11px; }
+svg.chart .grid { stroke: var(--glass-line); stroke-width: 1; }
+svg.chart .line { fill: none; stroke-width: 2; }
+svg.chart .delivered { stroke: var(--s1); }
+svg.chart .remaining { stroke: var(--s2); stroke-dasharray: 6 4; }
+svg.chart .cursor { stroke: var(--text-2); stroke-width: 1; }
+
+/* ---------- map service overlay (one-hue ramp: darker = later or less) ---------- */
+.ov { display: inline-flex; align-items: center; gap: 4px; min-width: 84px; height: 28px; justify-content: center; padding: 0 6px; border-radius: 14px; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.ov b { display: grid; place-items: center; min-width: 18px; height: 18px; border-radius: 9px; background: rgba(255, 255, 255, 0.9); color: #111; font-size: 11px; }
+.ov.selected { outline: 3px solid #ff9f0a; outline-offset: 1px; }
+.bin-0 { background: #cce3fd; color: #0b1b33; }
+.bin-1 { background: #9dc8f7; color: #0b1b33; }
+.bin-2 { background: #519ced; color: #06101f; }
+.bin-3 { background: #1b64be; color: #fff; }
+.bin-4 { background: #0e3d7e; color: #fff; }
+.bin-none { background: #d5d9e0; color: #111; }
+.ov.incomplete, .swatch.incomplete { border: 2px dashed #d03b3b; }
+.ov.incomplete::after { content: "!"; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 8px; background: #d03b3b; color: #fff; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1280px) {
@@ -247,15 +316,19 @@ path.route-none { stroke: var(--none); }
   .playback { left: calc(var(--panel-w) + var(--gap) * 2 + 8px); right: calc(var(--panel-w) + var(--gap) * 2 + 8px); min-width: 0; }
 }
 @media (max-width: 1000px) {
-  :root { --panel-w: min(360px, calc(100vw - 24px)); --panel-bottom: 96px; }
+  :root { --panel-w: min(360px, calc(100vw - 24px)); --panel-bottom: 124px; }
   .panel-right { z-index: 910; }
   .playback { left: var(--gap); right: var(--gap); min-width: 0; }
-  .leaflet-bottom.leaflet-right { margin-bottom: 84px; }
-  .scenario-name, .badge, .toolbar-mid .small { display: none; }
+  .leaflet-bottom.leaflet-right { margin-bottom: 96px; }
+  .scenario-name, .brand strong, .toolbar-mid .small { display: none; }
+}
+@media (max-width: 1250px) {
+  :root { --panel-top: 118px; }
 }
 @media (max-width: 720px) {
   .toolbar { height: auto; flex-wrap: wrap; padding: 8px 10px; border-radius: 22px; }
-  :root { --panel-top: 116px; }
+  :root { --panel-top: 168px; --sheet-top: 168px; }
+  .views { top: 118px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

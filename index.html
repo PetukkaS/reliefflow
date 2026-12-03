@@ -15,13 +15,21 @@
 
       <header id="toolbar" class="toolbar glass"></header>
 
+      <nav id="views" class="views glass" aria-label="Views"></nav>
+
       <aside id="panel-left" class="panel panel-left glass" aria-label="Scenario">
         <div id="editor" class="panel-scroll"></div>
       </aside>
 
-      <aside id="panel-right" class="panel panel-right glass" aria-label="Plan results">
+      <aside id="panel-right" class="panel panel-right glass" aria-label="Plan results and map overlays">
         <div id="results" class="panel-scroll"></div>
+        <div id="service" class="panel-scroll" hidden></div>
       </aside>
+
+      <section id="sheet" class="sheet glass" aria-label="Analysis and comparison" hidden>
+        <div id="analysis" class="panel-scroll" hidden></div>
+        <div id="compare" class="panel-scroll" hidden></div>
+      </section>
 
       <section id="playback" class="playback glass" aria-label="Plan playback"></section>
       <div id="toast" class="toast glass" role="status" aria-live="polite"></div>

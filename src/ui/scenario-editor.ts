@@ -1,7 +1,9 @@
 import type { App } from '../application/app';
-import { LIMITS, type CatalogueItem, type Site, type VehicleType } from '../domain/model';
+import { EXAMPLES, type ExampleKey } from '../application/examples';
+import { LIMITS, type CatalogueItem, type Priority, type Site, type VehicleType } from '../domain/model';
 import { clear, h, icon, iconButton } from './dom';
 import type { MapView } from './map';
+import { PRIORITY_OPTIONS, select } from './widgets';
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; msg: string };
 let uid = 0;
@@ -45,7 +47,7 @@ const req = (p: (raw: string) => Parsed<number | null>) => (raw: string): Parsed
   return r.ok ? { ok: true, value: r.value as number } : r;
 };
 
-export interface EditorActions { exportJson(): void; restore(): void; newScenario(): void }
+export interface EditorActions { exportJson(): void; loadExample(key: ExampleKey): void; newScenario(): void }
 
 export function createEditor(root: HTMLElement, app: App, map: MapView, actions: EditorActions): void {
   type Tab = 'sites' | 'cargo' | 'fleet' | 'scenario';
@@ -58,6 +60,10 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
     return h('div', { class: 'row2' },
       field({ label: 'Latitude', type: 'number', step: 'any', value: loc.lat, parse: req(num(-90, 90)), apply: (v) => { loc.lat = v; onChange(); } }, app),
       field({ label: 'Longitude', type: 'number', step: 'any', value: loc.lon, parse: req(num(-180, 180)), apply: (v) => { loc.lon = v; onChange(); } }, app));
+  }
+
+  function priorityField(label: string, target: { priority: Priority }): HTMLElement {
+    return select(label, PRIORITY_OPTIONS, String(target.priority), (v) => { target.priority = Number(v) as Priority; app.edited('values'); });
   }
 
   function sitesTab(): HTMLElement {
@@ -99,7 +105,7 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
     const items = app.state.scenario.catalogue;
     const card = h('section', { class: 'card' }, h('h3', {}, 'Selected site'),
       field({ label: 'Name', value: site.name, parse: text(), apply: (v) => { site.name = v; } }, app),
-      coordFields(site.location, () => {}), h('h4', {}, 'Demand (whole units)'));
+      coordFields(site.location, () => {}), priorityField('Site priority', site), h('h4', {}, 'Demand (whole units)'));
     for (const line of site.demand) {
       const id = `dl${++uid}`;
       const sel = h('select', { id, 'aria-label': 'Item' });
@@ -135,12 +141,20 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
       h('div', { class: 'row3' },
         field({ label: 'Mass (kg)', type: 'number', step: 'any', value: it.massKg, parse: req(num(0, 100000, { exclusiveMin: true })), apply: (v) => { it.massKg = v; } }, app),
         field({ label: 'Volume (m³)', type: 'number', step: 'any', value: it.volumeM3, parse: req(num(0, 10000, { exclusiveMin: true })), apply: (v) => { it.volumeM3 = v; } }, app),
-        field({ label: 'Pallet positions', type: 'number', step: '1', value: it.palletSlots, parse: req(num(0, 1000, { int: true })), apply: (v) => { it.palletSlots = v; } }, app)));
+        field({ label: 'Pallet positions', type: 'number', step: '1', value: it.palletSlots, parse: req(num(0, 1000, { int: true })), apply: (v) => { it.palletSlots = v; } }, app)),
+      priorityField('Item priority', it));
   }
 
   function fleetTab(): HTMLElement {
     const box = h('div', { class: 'tab-body' });
     box.append(h('p', { class: 'muted' }, 'Weight capacity is required. Leave volume or pallet positions empty to mean “not modelled” (not zero). Count 0 = unavailable.'));
+    const settings = app.state.scenario.settings;
+    const minutes = req(num(0, LIMITS.handlingMinutes));
+    box.append(h('section', { class: 'card' }, h('h3', {}, 'Handling per trip'),
+      h('div', { class: 'row2' },
+        field({ label: 'Preparation and loading (min)', type: 'number', step: 'any', value: settings.loadMinutes, parse: minutes, apply: (x) => { settings.loadMinutes = x; } }, app),
+        field({ label: 'Unloading at site (min)', type: 'number', step: 'any', value: settings.unloadMinutes, parse: minutes, apply: (x) => { settings.unloadMinutes = x; } }, app)),
+      h('small', { class: 'hint' }, 'Applied once to every trip, whatever the load. 0 means no handling time.')));
     for (const v of app.state.scenario.fleet) box.append(vehicleCard(v));
     box.append(h('button', { type: 'button', class: 'btn primary', onclick: () => { app.addVehicle(); } }, icon('plus', 16), 'Add vehicle type'));
     return box;
@@ -160,6 +174,20 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
         field({ label: 'Pallet positions', type: 'number', step: '1', placeholder: 'not modelled', value: v.palletSlots, parse: num(0, 1000, { int: true, nullable: true }), apply: (x) => { v.palletSlots = x; } }, app)));
   }
 
+  let exampleKey: ExampleKey = 'flood';
+  function exampleCard(): HTMLElement {
+    const note = h('p', { class: 'muted small' });
+    const describe = (): void => {
+      const e = EXAMPLES.find((x) => x.key === exampleKey) ?? EXAMPLES[0];
+      note.textContent = `${e.description} ${e.data.sites.length} sites, ${e.data.catalogue.length} cargo items, ${e.data.fleet.reduce((n, v) => n + v.count, 0)} vehicles. All fictional.`;
+    };
+    describe();
+    return h('section', { class: 'card' }, h('h3', {}, 'Example scenarios'),
+      select('Example', EXAMPLES.map((e) => [e.key, e.name] as [string, string]), exampleKey, (v) => { exampleKey = v as ExampleKey; describe(); }),
+      note,
+      h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'btn', onclick: () => actions.loadExample(exampleKey) }, icon('refresh', 16), 'Load example')));
+  }
+
   function scenarioTab(): HTMLElement {
     const s = app.state.scenario;
     const fileInput = h('input', { type: 'file', accept: '.json,application/json', class: 'visually-hidden', 'aria-label': 'Import scenario JSON file' });
@@ -177,12 +205,13 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
       h('section', { class: 'card' }, h('h3', {}, 'Scenario'),
         field({ label: 'Scenario name', value: s.name, parse: text(), apply: (v) => { s.name = v; } }, app),
         h('p', { class: 'muted' }, 'Autosaved in this browser only. Export to keep a copy or share it; imports are validated before they replace anything.'),
+        h('p', { class: 'muted small' }, 'An exported file holds inputs only. Road distances stored in this browser are not included; after importing elsewhere, road legs are straight-line estimates until planned with road routing again.'),
         h('div', { class: 'btn-row' },
           h('button', { type: 'button', class: 'btn', onclick: () => actions.exportJson() }, icon('download', 16), 'Export JSON'),
           h('button', { type: 'button', class: 'btn', onclick: () => fileInput.click() }, icon('upload', 16), 'Import JSON'), fileInput),
         h('div', { class: 'btn-row' },
-          h('button', { type: 'button', class: 'btn', onclick: () => actions.restore() }, icon('refresh', 16), 'Restore example'),
-          h('button', { type: 'button', class: 'btn', onclick: () => actions.newScenario() }, icon('plus', 16), 'New scenario'))));
+          h('button', { type: 'button', class: 'btn', onclick: () => actions.newScenario() }, icon('plus', 16), 'New scenario'))),
+      exampleCard());
   }
 
   function render(): void {

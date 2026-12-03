@@ -9,7 +9,7 @@ const SITE: LatLon = { lat: 60, lon: 26 };
 const leg = (geometry: LatLon[], km: number): RouteLeg => ({ status: 'road', geometry, distanceKm: km, source: 'osrm' });
 
 function model(legs: LegMap, fleetCount = 1, qty = 10) {
-  const s = scenario({ fleet: [truck('t', fleetCount, 1000, 100, 100, 50)], sites: [{ id: 's1', name: 'S1', location: SITE, demand: [{ itemId: 'a', quantity: qty }] }] });
+  const s = scenario({ fleet: [truck('t', fleetCount, 1000, 100, 100, 50)], sites: [{ id: 's1', name: 'S1', location: SITE, demand: [{ itemId: 'a', quantity: qty }], priority: 2 }] });
   const plan = planScenario(s, legs, 1);
   return { plan, m: buildPlayback(plan, DEPOT, expandVehicles(s.fleet)) };
 }

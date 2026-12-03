@@ -1,4 +1,4 @@
-﻿// Browser smoke test: edit -> Plan -> inspect -> play/seek/pause -> export -> import -> recalc.
+// Browser smoke test: edit -> Plan -> inspect -> play/seek/pause -> export -> import -> recalc.
 // Serves ./dist under /reliefflow/ (GitHub Pages style subpath). Tile and routing services are mocked; no live network.
 // Usage: npm run build && npm run e2e   (uses installed Microsoft Edge or Chrome via playwright-core)
 import { createServer } from 'node:http';
@@ -23,7 +23,7 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}${SUBPATH}`;
 
 const results = [];
-const check = (name, ok, detail = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' â€” ' + detail : ''}`); };
+const check = (name, ok, detail = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' - ' + detail : ''}`); };
 
 const channel = process.env.E2E_CHANNEL ?? 'msedge';
 const browser = await chromium.launch({ channel });
@@ -36,8 +36,14 @@ const PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4
 let tileRequests = 0;
 let osrmRequests = 0;
 const external = [];
+const PUBLIC_URL = `http://reliefflow.test${SUBPATH}`; // stands in for a public host
 await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async (route) => {
   const u = route.request().url();
+  if (u.startsWith(PUBLIC_URL)) {
+    const rel = normalize(u.slice(PUBLIC_URL.length).split('?')[0] || 'index.html').replace(/^(\.\.[/\\])+/, '');
+    try { return await route.fulfill({ status: 200, contentType: TYPES[extname(rel)], body: await readFile(join(DIST, rel)) }); }
+    catch { return route.fulfill({ status: 404, body: 'not found' }); }
+  }
   if (u.includes('tile.openstreetmap.org')) { tileRequests++; return route.fulfill({ status: 200, contentType: 'image/png', body: PX }); }
   if (u.includes('router.project-osrm.org/route/v1/driving/')) {
     osrmRequests++;
@@ -49,6 +55,13 @@ await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, async (route) => {
   external.push(u);
   return route.abort();
 });
+
+const loadExample = async (key) => {
+  await page.getByLabel('Example', { exact: true }).selectOption(key);
+  await page.getByRole('button', { name: 'Load example' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.locator('dialog').waitFor({ state: 'detached' });
+};
 
 try {
   await page.goto(url);
@@ -71,8 +84,8 @@ try {
 
   // plan (estimate-only: no routing requests)
   await page.click('#plan-btn');
-  await page.waitForSelector('.kpis');
-  check('estimate plan produced with no OSRM requests', osrmRequests === 0 && (await page.locator('.kpi').count()) === 6);
+  await page.waitForSelector('#results .kpis');
+  check('estimate plan produced with no OSRM requests', osrmRequests === 0 && (await page.locator('#results .kpi').count()) === 8);
   check('estimate provenance visible', (await page.locator('.warnings li', { hasText: 'straight-line' }).count()) === 1);
 
   // inspect: select a trip highlights; edit makes plan stale
@@ -83,9 +96,9 @@ try {
   const slider = page.getByLabel('Elapsed simulated time');
   const clock = page.locator('.clock');
   check('playback is not autoplaying', ((await clock.textContent()) ?? '').startsWith('00:00:00'));
-  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.waitForTimeout(1200);
-  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
   const paused = await clock.textContent();
   await page.waitForTimeout(400);
   check('play advances time and pause holds it', !paused.startsWith('00:00:00') && (await clock.textContent()) === paused, paused);
@@ -112,7 +125,7 @@ try {
   const file = join(dir, 'export.json');
   await dl.saveAs(file);
   const exported = JSON.parse(await readFile(file, 'utf8'));
-  check('export is versioned JSON of inputs only', exported.schemaVersion === 1 && !('trips' in exported) && exported.fleet[0].count === 3);
+  check('export is versioned JSON of inputs only', exported.schemaVersion === 2 && !('trips' in exported) && exported.fleet[0].count === 3);
 
   // invalid import preserves state
   const bad2 = join(dir, 'bad.json');
@@ -121,11 +134,10 @@ try {
   await page.waitForSelector('.toast.show.error');
   check('invalid import rejected and current scenario kept', (await page.locator('.scenario-name').textContent()) === 'Fictional Finnish flood relief exercise');
 
-  // restore example, then import our export, recalc
-  await page.getByRole('button', { name: 'Restore example' }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
+  // reload an example, then import our export, recalc
+  await loadExample('flood');
   await page.getByRole('tab', { name: 'Sites' }).click();
-  check('restore example resets the edit', (await page.locator('.list-item', { hasText: '<b>shelter</b>' }).count()) === 0);
+  check('loading an example resets the edit', (await page.locator('.list-item', { hasText: '<b>shelter</b>' }).count()) === 0);
   await page.getByRole('tab', { name: 'Scenario' }).click();
   await page.setInputFiles('input[type=file]', file);
   await page.waitForSelector('.toast.show.info');
@@ -142,9 +154,9 @@ try {
   await page.waitForSelector('.kpis', { timeout: 30000 });
   check('road plan used service legs (3 sites x 2 directions)', osrmRequests === 6, `requests=${osrmRequests}`);
   const before = osrmRequests;
-  await page.getByRole('button', { name: 'Play' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
   await page.waitForTimeout(500);
-  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
   check('playback makes no routing requests', osrmRequests === before);
   check('road routes marked as road', (await page.locator('path.route-road').count()) > 0);
 
@@ -152,9 +164,304 @@ try {
   await page.getByRole('tab', { name: 'Fleet' }).click();
   const c2 = page.getByLabel('Count').first();
   await c2.fill('1'); await c2.press('Tab');
-  const outCount = await page.locator('.notice', { hasText: 'Out of date' }).count();
-  const playDisabled = await page.getByRole('button', { name: 'Play' }).isDisabled();
+  const outCount = await page.locator('#results .notice', { hasText: 'Out of date' }).count();
+  const playDisabled = await page.getByRole('button', { name: 'Play', exact: true }).isDisabled();
   check('editing marks results out of date and disables playback', outCount === 1 && playDisabled, `notices=${outCount} playDisabled=${playDisabled}`);
+
+  // ---------- v0.2 ----------
+  const view = (name) => page.locator('#views').getByRole('button', { name, exact: true }).click();
+  const text = async (sel) => (await page.locator(sel).first().textContent()) ?? '';
+  const shot = (name) => page.screenshot({ path: join(process.cwd(), '.local', `${name}.png`) });
+
+  // start from the bundled example (20 min loading, 15 min unloading), estimate mode
+  await page.getByRole('tab', { name: 'Scenario' }).click();
+  await loadExample('flood');
+  await page.selectOption('#mode', 'estimate');
+  const osrmAtStart = osrmRequests;
+  await page.click('#plan-btn');
+  await page.waitForSelector('#results .kpis');
+  await shot('planning-light');
+  check('playback starts in the loading phase', /loading/.test(await text('.pb-status')), await text('.pb-status'));
+
+  // playback view with map overlay, forwards and backwards
+  await view('Playback');
+  const overlayText = async () => (await page.locator('.ov span').allTextContents()).join('|');
+  const sl = page.getByLabel('Elapsed simulated time');
+  const end = Number(await sl.getAttribute('max'));
+  const atStart = await overlayText();
+  await sl.fill(String(end));
+  const atEnd = await overlayText();
+  await shot('playback-light');
+  await sl.fill('0');
+  check('map overlay follows seeking forwards and backwards', atStart.includes('0%') && atEnd.includes('100%') && (await overlayText()) === atStart, `${atStart} / ${atEnd}`);
+  check('overlay legend and site table shown', (await page.locator('#service .legend').count()) >= 1 && (await page.locator('#service tbody tr').count()) === 3);
+  await page.locator('#service').getByLabel('Overlay').selectOption('first');
+  check('first-delivery overlay shows scheduled times', /\d:\d\d/.test(await overlayText()), await overlayText());
+  await page.locator('#service').getByLabel('Overlay').selectOption('item');
+  check('item availability overlay shows counts', /\d+\/\d+/.test(await overlayText()), await overlayText());
+
+  // analysis
+  await view('Analysis');
+  check('overlay removed outside playback view', (await page.locator('.ov').count()) === 0);
+  check('Gantt has phase segments of all four kinds', (await Promise.all(['load', 'outbound', 'unload', 'return'].map((k) => page.locator(`.gantt .phase-${k}`).count()))).every((n) => n > 0));
+  check('cumulative and remaining lines drawn', (await page.locator('#analysis path.delivered').count()) === 1 && (await page.locator('#analysis path.remaining').count()) === 1);
+  await shot('analysis-light');
+  await page.locator('#analysis').getByLabel('Cargo item').selectOption('water');
+  await page.locator('#analysis').getByLabel('Measure').selectOption('units');
+  check('item filter allows a quantity measure', /pallet/.test(await text('#analysis .kpis')));
+  await page.locator('#analysis').getByLabel('Vehicle', { exact: true }).selectOption('van#1');
+  check('vehicle filter hides remaining demand', (await page.locator('#analysis path.remaining').count()) === 0);
+
+  // keyboard focus survives a view re-render
+  const siteFilter = page.locator('#analysis').getByLabel('Site', { exact: true });
+  await siteFilter.focus();
+  await siteFilter.selectOption({ index: 1 });
+  check('focus stays on the filter after re-render', await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Site'));
+
+  // scenarios: save, duplicate, open, edit, compare
+  await view('Comparison');
+  await page.getByRole('button', { name: 'Save current' }).click();
+  await page.getByRole('button', { name: /^Duplicate / }).first().click();
+  await page.getByRole('button', { name: /^Open .*\(copy\)$/ }).click();
+  await view('Planning');
+  await page.getByRole('tab', { name: 'Fleet' }).click();
+  const loadMin = page.getByLabel('Preparation and loading (min)');
+  await loadMin.fill('90'); await loadMin.press('Tab');
+  await view('Comparison');
+  await page.getByRole('button', { name: 'Save current' }).click();
+  await page.getByRole('button', { name: 'Update', exact: true }).click();
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  const cmp = page.locator('.card', { hasText: 'Compare two scenarios' });
+  const ids = await cmp.getByLabel('Baseline').locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+  await cmp.getByLabel('Baseline').selectOption(ids[0]);
+  await cmp.getByLabel('Comparison').selectOption(ids[1]);
+  const opRow = (await cmp.locator('tr', { hasText: 'Total operating time' }).textContent()) ?? '';
+  check('comparison shows a difference and names the changed assumption', /\+/.test(opRow) && /Handling times differ/.test(await cmp.textContent()), opRow);
+  const sens = page.locator('.card', { hasText: 'Fleet sensitivity' });
+  await sens.getByLabel('To count').fill('4'); await sens.getByLabel('To count').press('Tab');
+  await page.getByRole('button', { name: 'Run sensitivity' }).click();
+  check('sensitivity lists every vehicle count', (await sens.locator('tbody tr').count()) === 5);
+  await shot('comparison-light');
+  await page.getByRole('button', { name: /^Delete / }).first().click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).last().click();
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  const kept = await page.locator('.saved').count();
+  await page.getByRole('button', { name: /^Delete / }).first().click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  check('delete asks for confirmation', kept === 2 && (await page.locator('.saved').count()) === 1);
+  check('planning, comparison and sensitivity sent no routing requests', osrmRequests === osrmAtStart);
+
+  // v0.1 browser data and files
+  const v1 = join(process.cwd(), 'public', 'examples', 'reliefflow-southeast-finland-exercise.json');
+  await view('Planning');
+  await page.getByRole('tab', { name: 'Scenario' }).click();
+  await page.setInputFiles('#editor input[type=file]', v1);
+  await page.getByRole('tab', { name: 'Sites' }).click();
+  await page.click('#plan-btn');
+  await page.waitForSelector('#results .kpis');
+  check('Southeast Finland v1 file imports and plans', (await page.locator('#editor .list-item').count()) === 10 && osrmRequests === osrmAtStart);
+  await page.waitForTimeout(600); // map fit animation
+  const inView = await page.locator('.pin-site').evaluateAll((els) => els.filter((el) => { const r = el.getBoundingClientRect(); return r.right > 0 && r.left < window.innerWidth && r.bottom > 0 && r.top < window.innerHeight; }).length);
+  check('map re-centres on an imported network', inView === 10, `${inView}/10 sites in view`);
+  await view('Analysis');
+  await shot('analysis-large');
+  await view('Playback');
+  await page.locator('#service').getByLabel('Overlay').selectOption('complete');
+  await sl.fill(String(Number(await sl.getAttribute('max')) / 2 | 0));
+  await shot('playback-large');
+  const old = await context.newPage();
+  await old.addInitScript((raw) => { localStorage.clear(); localStorage.setItem('reliefflow.scenario.v1', raw); }, await readFile(v1, 'utf8'));
+  await old.goto(url);
+  await old.waitForSelector('#plan-btn');
+  check('v0.1 saved browser scenario is loaded', (await old.locator('.scenario-name').textContent()) === 'Southeast Finland | Regional flood relief exercise');
+  const loadMinutes = old.getByLabel('Preparation and loading (min)');
+  await old.getByRole('tab', { name: 'Fleet' }).click();
+  await loadMinutes.fill('5'); await loadMinutes.press('Tab');
+  const stored = await old.evaluate(() => [localStorage.getItem('reliefflow.scenario.v1'), localStorage.getItem('reliefflow.scenario.v2')]);
+  const was = JSON.parse(await readFile(v1, 'utf8'));
+  const now = JSON.parse(stored[1]);
+  const bare = (list) => list.map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'priority')));
+  check('migrated browser data keeps every site, item and vehicle; v0.1 data untouched', stored[0] === await readFile(v1, 'utf8')
+    && JSON.stringify([bare(now.sites), bare(now.catalogue), now.fleet, now.depot]) === JSON.stringify([was.sites, was.catalogue, was.fleet, was.depot]));
+  await old.close();
+
+  // themes and viewports: no horizontal overflow, view switcher reachable
+  for (const theme of ['Light', 'Dark', 'Follow system']) {
+    await page.getByRole('button', { name: theme }).click();
+    for (const [w, hgt] of [[1440, 860], [1024, 768], [820, 1180]]) {
+      await page.setViewportSize({ width: w, height: hgt });
+      for (const v of ['Planning', 'Playback', 'Analysis', 'Comparison']) {
+        await view(v);
+        await page.waitForTimeout(350);
+        if (theme === 'Dark' || (theme === 'Light' && w < 1440)) await shot(`${theme.toLowerCase()}-${w}-${v.toLowerCase()}`);
+        const over = await page.evaluate(() => {
+          const bad = [...document.querySelectorAll('.toolbar, .views, .sheet:not([hidden])')].filter((el) => { const r = el.getBoundingClientRect(); return r.left < -1 || r.right > window.innerWidth + 1; });
+          return bad.map((el) => el.className).join(',');
+        });
+        if (v === 'Planning' || v === 'Playback') {
+          const hidden = await page.evaluate(() => {
+            const r = document.querySelector('.leaflet-control-attribution').getBoundingClientRect();
+            const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return !top?.closest('.leaflet-control-attribution');
+          });
+          if (hidden) check(`${theme} ${w} ${v} keeps map attribution visible`, false);
+        }
+        if (over) check(`${theme} ${w} ${v} fits the viewport`, false, over);
+      }
+    }
+  }
+  check('themes and viewports visited', true);
+
+  // review corrections, in the real UI
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await view('Planning');
+  await page.click('#plan-btn');
+  await page.waitForSelector('#results .kpis');
+  await view('Playback');
+  await page.locator('#service').getByLabel('Overlay').selectOption('item');
+  await page.locator('#service').getByLabel('Cargo item').selectOption('medical');
+  await view('Planning');
+  await page.getByRole('tab', { name: 'Cargo' }).click();
+  await page.getByRole('tab', { name: 'Scenario' }).click();
+  await page.setInputFiles('#editor input[type=file]', { name: 'other.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({
+    schemaVersion: 1, id: 'other', name: 'Other cargo', depot: { id: 'd', name: 'D', location: { lat: 60, lon: 25 } },
+    catalogue: [{ id: 'blankets', name: 'Blankets', unit: 'bale', massKg: 20, volumeM3: 0.2, palletSlots: 0 }],
+    sites: [{ id: 's', name: 'S', location: { lat: 60.1, lon: 25.1 }, demand: [{ itemId: 'blankets', quantity: 5 }] }],
+    fleet: [{ id: 'v', name: 'V', count: 1, payloadKg: 1000, cargoVolumeM3: null, palletSlots: null, averageSpeedKmh: 50 }],
+    settings: { routingMode: 'estimate' } })) });
+  await page.click('#plan-btn');
+  await page.waitForSelector('#results .kpis');
+  await view('Playback');
+  check('overlay drops an item filter from a previous scenario', /\/5/.test((await page.locator('.ov span').allTextContents()).join('|')), (await page.locator('.ov span').allTextContents()).join('|'));
+
+  await view('Analysis');
+  const summary = page.locator('#analysis summary').first();
+  await summary.focus();
+  const clockBefore = await clock.textContent();
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(300);
+  check('space opens a focused disclosure without starting playback', (await page.locator('#analysis details').first().getAttribute('open')) !== null && (await clock.textContent()) === clockBefore);
+
+  await view('Planning');
+  await page.getByRole('tab', { name: 'Fleet' }).click();
+  const c3 = page.getByLabel('Count', { exact: true }).first();
+  await c3.fill('2'); await c3.press('Tab');
+  await view('Analysis');
+  check('stale analysis shows only the notice', (await page.locator('#analysis .notice', { hasText: 'Out of date' }).count()) === 1 && (await page.locator('#analysis table, #analysis .gantt').count()) === 0);
+
+  await view('Comparison');
+  const nameBox = page.getByLabel('Name for saved scenario');
+  await nameBox.fill('My typed name');
+  const cmpCard = page.locator('.card', { hasText: 'Compare two scenarios' });
+  await cmpCard.getByLabel('Baseline').selectOption({ index: 0 });
+  check('typed save name survives a re-render', (await nameBox.inputValue()) === 'My typed name');
+  const sensCard = page.locator('.card', { hasText: 'Fleet sensitivity' });
+  await page.getByRole('button', { name: 'Run sensitivity' }).click();
+  await sensCard.getByLabel('To count').fill('3'); await sensCard.getByLabel('To count').press('Tab');
+  check('changing the range removes the old sensitivity table', (await sensCard.locator('table').count()) === 0);
+
+  // Southeast Finland exercise through the selector: plan, analyse, overlay, duplicate, vary the fleet, compare, sweep, export, import
+  await page.evaluate(() => localStorage.removeItem('reliefflow.library.v1'));
+  await page.reload(); await page.waitForSelector('#plan-btn');
+  const osrmBeforeSe = osrmRequests;
+  await view('Planning');
+  await page.getByRole('tab', { name: 'Scenario' }).click();
+  await loadExample('southeast');
+  await page.click('#plan-btn');
+  await page.waitForSelector('#results .kpis');
+  const unallocated = await page.locator('#results .kpi', { hasText: 'Unallocated' }).textContent();
+  check('Southeast: plans with everything allocated', /0 units/.test(unallocated), unallocated);
+  await shot('se-planning');
+  await view('Playback');
+  const seEnd = Number(await sl.getAttribute('max'));
+  await page.locator('#service').getByLabel('Overlay').selectOption('fulfilled');
+  await sl.fill(String(seEnd));
+  check('Southeast: playback ends with every trip delivered and all sites at 100%', /Trips delivered (\d+)\/\1/.test(await text('.pb-status')) && (await page.locator('.ov span').allTextContents()).filter((t) => /(^|\s)100%$/.test(t)).length === 10);
+  await sl.fill(String(Math.round(seEnd / 3)));
+  await shot('se-playback');
+  await view('Analysis');
+  check('Southeast: timeline and series drawn', (await page.locator('.gantt-row').count()) >= 16 && (await page.locator('#analysis path.delivered').count()) === 1);
+  await shot('se-analysis');
+  await view('Comparison');
+  await page.getByRole('button', { name: 'Save current' }).click();
+  for (const [label, counts] of [['Reduced fleet', ['2', '2', '1', '2']], ['Expanded fleet', ['8', '10', '6', '8']]]) {
+    await view('Comparison');
+    await page.getByRole('button', { name: /^Duplicate Southeast Finland \| Regional flood relief exercise$/ }).first().click();
+    await page.getByRole('button', { name: /^Open .*\(copy\)$/ }).click();
+    const warn = page.getByRole('button', { name: 'Continue' });
+    if (await warn.count()) await warn.click();
+    await view('Planning');
+    await page.getByRole('tab', { name: 'Fleet' }).click();
+    for (let i = 0; i < counts.length; i++) {
+      const c = page.getByLabel('Count', { exact: true }).nth(i);
+      await c.fill(counts[i]); await c.press('Tab');
+    }
+    await view('Comparison');
+    await page.getByLabel('Name for saved scenario').fill(label);
+    await page.getByRole('button', { name: 'Save current' }).click();
+    await page.getByRole('button', { name: 'Update', exact: true }).click();
+    await page.locator('dialog').waitFor({ state: 'detached' });
+  }
+  check('Southeast: original and two variants saved', (await page.locator('.saved').count()) === 3);
+  const seCmp = page.locator('.card', { hasText: 'Compare two scenarios' });
+  const options = await seCmp.getByLabel('Baseline').locator('option').evaluateAll((os) => os.map((o) => [o.value, o.textContent]));
+  const idOf = (label) => options.find(([, t]) => t === `Saved: ${label}`)[0];
+  const baseId = idOf('Southeast Finland | Regional flood relief exercise');
+  await seCmp.getByLabel('Baseline').selectOption(baseId);
+  const minutes = (t) => { const h = /(\d+)\s*h/.exec(t); const m = /(\d+)\s*min/.exec(t); return (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0); };
+  for (const label of ['Reduced fleet', 'Expanded fleet']) {
+    await seCmp.getByLabel('Comparison').selectOption(idOf(label));
+    const row = async (name) => (await seCmp.locator('table').first().locator('tr', { hasText: name }).first().locator('td').allTextContents());
+    const trips = await row('Trips');
+    const diff = Number(trips[3].replace('−', '-'));
+    const completion = await row('Fleet completion');
+    const sign = completion[3].startsWith('−') ? -1 : 1;
+    const consistent = Number(trips[2]) - Number(trips[1]) === diff && Math.abs(minutes(completion[2]) - minutes(completion[1]) - sign * minutes(completion[3])) <= 1;
+    check(`Southeast: ${label.toLowerCase()} differences are consistent`, consistent && /Fleet differs/.test(await seCmp.textContent()), `trips ${trips.slice(1, 4).join(' / ')}; completion ${completion.slice(1).join(' / ')}`);
+  }
+  await shot('se-comparison');
+  await sens.getByLabel('Scenario').selectOption(baseId);
+  await sens.getByLabel('From count').fill('1'); await sens.getByLabel('From count').press('Tab');
+  await sens.getByLabel('To count').fill('8'); await sens.getByLabel('To count').press('Tab');
+  await page.getByRole('button', { name: 'Run sensitivity' }).click();
+  check('Southeast: sensitivity lists 8 counts', (await sens.locator('tbody tr').count()) === 8);
+  await sens.scrollIntoViewIfNeeded();
+  await shot('se-sensitivity');
+  const [seDl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /^Export Reduced fleet$/ }).click()]);
+  const seFile = join(dir, 'se.json');
+  await seDl.saveAs(seFile);
+  const seExport = JSON.parse(await readFile(seFile, 'utf8'));
+  check('Southeast: export holds inputs only', seExport.schemaVersion === 2 && seExport.fleet[0].count === 2 && !('routes' in seExport) && !('trips' in seExport));
+  await page.setInputFiles('#compare input[type=file]', seFile);
+  check('Southeast: exported file imports into the saved list', (await page.locator('.saved').count()) === 4);
+  check('Southeast: no routing requests', osrmRequests === osrmBeforeSe);
+
+  // disclaimer reachable at every supported size
+  for (const [w, hgt] of [[1440, 860], [1280, 720], [1024, 768], [820, 1180]]) {
+    await page.setViewportSize({ width: w, height: hgt });
+    const button = page.getByRole('button', { name: 'Education only' });
+    await button.click();
+    const said = await page.locator('dialog').textContent();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.locator('dialog').waitFor({ state: 'detached' });
+    check(`disclaimer accessible at ${w}x${hgt}`, /not a validated operational/.test(said));
+  }
+
+  // a public host: no live road routing, even for a road-mode scenario
+  await page.setViewportSize({ width: 1440, height: 860 });
+  const pub = await context.newPage();
+  pub.on('pageerror', (e) => errors.push(String(e)));
+  const osrmBeforePublic = osrmRequests;
+  await pub.addInitScript((raw) => localStorage.setItem('reliefflow.scenario.v1', raw.replace('"estimate"', '"road"')), await readFile(v1, 'utf8'));
+  await pub.goto(PUBLIC_URL);
+  await pub.waitForSelector('#plan-btn');
+  check('public host disables the road mode option', await pub.locator('#mode option[value=road]').evaluate((o) => o.disabled));
+  await pub.click('#plan-btn');
+  await pub.waitForSelector('#results .kpis');
+  check('public host plans a road-mode scenario with labelled estimates and no request', osrmRequests === osrmBeforePublic
+    && (await pub.locator('#results .notice', { hasText: 'disabled on this site' }).count()) === 1 && (await pub.locator('path.route-road').count()) === 0);
+  await pub.close();
 
   check('no unexpected external requests', external.length === 0, external.join(','));
   check('no uncaught page errors', errors.length === 0, errors.join(' | '));

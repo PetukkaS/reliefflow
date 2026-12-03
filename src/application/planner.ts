@@ -1,4 +1,4 @@
-import { haversineKm } from '../domain/geo';
+import { estimateLeg } from '../domain/geo';
 import { unitMisfit } from '../domain/load-planner';
 import type { LatLon, LegMap, Plan, RouteLeg, Scenario, SiteLegs } from '../domain/model';
 import { planScenario } from '../domain/scheduler';
@@ -23,7 +23,7 @@ export interface PlanOptions {
   onProgress?: (done: number, total: number) => void;
 }
 export interface RoutingStats { requests: number; cacheHits: number; roadLegs: number; estimateLegs: number; unavailableLegs: number; notes: string[] }
-export interface PlanOutcome { plan: Plan; stats: RoutingStats }
+export interface PlanOutcome { plan: Plan; stats: RoutingStats; legs: LegMap }
 
 const key = (p: RoutingProvider, a: LatLon, b: LatLon): string => `${p.id}|${a.lat.toFixed(6)},${a.lon.toFixed(6)}>${b.lat.toFixed(6)},${b.lon.toFixed(6)}`;
 
@@ -34,10 +34,6 @@ export function defaultSleep(ms: number, signal: AbortSignal): Promise<void> {
     const onAbort = (): void => { clearTimeout(t); reject(new DOMException('Planning cancelled', 'AbortError')); };
     signal.addEventListener('abort', onAbort, { once: true });
   });
-}
-
-export function estimateLeg(a: LatLon, b: LatLon, reason: string): RouteLeg {
-  return { status: 'estimate', geometry: [a, b], distanceKm: haversineKm(a, b), source: 'geodesic', reason };
 }
 
 /** Sites with at least one demand unit that some active vehicle type can physically carry. */
@@ -126,5 +122,5 @@ export async function resolveLegs(scenario: Scenario, opts: PlanOptions): Promis
 export async function runPlan(scenario: Scenario, revision: number, opts: PlanOptions): Promise<PlanOutcome> {
   const { legs, stats } = await resolveLegs(scenario, opts);
   const plan = planScenario(scenario, legs as LegMap, revision);
-  return { plan, stats };
+  return { plan, stats, legs };
 }

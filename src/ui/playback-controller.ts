@@ -4,19 +4,20 @@ import { buildPlayback, evaluate, type PlaybackFrame, type PlaybackModel, type V
 import { h, icon } from './dom';
 import { fmtClock } from './format';
 import type { MapView } from './map';
-import type { ResultsView } from './results';
 
 const SPEEDS = [1, 10, 60, 300, 1200];
 const TEXT_INTERVAL_MS = 100;
 const SUMMARY: Record<VehicleStatus, string> = {
-  idle: 'idle', waiting: 'waiting at depot', outbound: 'outbound', delivering: 'delivering', returning: 'returning', finished: 'finished', 'no-geometry': 'no geometry',
+  idle: 'idle', waiting: 'waiting at depot', loading: 'loading', outbound: 'outbound', delivering: 'unloading', returning: 'returning', finished: 'finished', 'no-geometry': 'no geometry',
 };
 
 /**
  * Browser playback: derives state from the pure evaluator using frame timestamps.
  * No routing requests, no scenario writes, no autoplay; the frame loop stops on pause/completion/stale plan.
  */
-export function createPlayback(root: HTMLElement, app: App, map: MapView, results: ResultsView): void {
+export type PlaybackListener = (frame: PlaybackFrame | null, timeSeconds: number) => void;
+
+export function createPlayback(root: HTMLElement, app: App, map: MapView, onUpdate: PlaybackListener): void {
   let model: PlaybackModel | null = null;
   let labels = new Map<string, string>();
   let time = 0;
@@ -46,7 +47,7 @@ export function createPlayback(root: HTMLElement, app: App, map: MapView, result
     if (!f || !model) return;
     map.setVehicles(f.vehicles, labels);
     if (announce) {
-      results.updateLive(f);
+      onUpdate(f, time);
       const counts = new Map<VehicleStatus, number>();
       for (const v of f.vehicles) counts.set(v.status, (counts.get(v.status) ?? 0) + 1);
       const parts = [...counts].map(([s, n]) => `${n} ${SUMMARY[s]}`).join(', ');
@@ -80,7 +81,7 @@ export function createPlayback(root: HTMLElement, app: App, map: MapView, result
     setPlaying(false);
     model = null; time = 0;
     map.clearVehicles();
-    results.updateLive(null);
+    onUpdate(null, 0);
     slider.max = '0'; slider.value = '0'; slider.disabled = true; playBtn.disabled = true; restartBtn.disabled = true; speedSel.disabled = true;
     clock.textContent = '00:00:00 / 00:00:00';
     status.textContent = msg;
@@ -108,7 +109,7 @@ export function createPlayback(root: HTMLElement, app: App, map: MapView, result
   document.addEventListener('visibilitychange', () => { if (document.hidden && playing) setPlaying(false); });
   document.addEventListener('keydown', (e) => {
     const t = e.target as HTMLElement;
-    if (e.code === 'Space' && model && !(t instanceof HTMLInputElement && t.type !== 'range') && !(t instanceof HTMLSelectElement) && !(t instanceof HTMLButtonElement) && !(t instanceof HTMLTextAreaElement)) {
+    if (e.code === 'Space' && model && !(t instanceof HTMLInputElement && t.type !== 'range') && !(t instanceof HTMLSelectElement) && !(t instanceof HTMLButtonElement) && !(t instanceof HTMLTextAreaElement) && !t.closest('summary, a')) {
       e.preventDefault(); playBtn.click();
     }
   });

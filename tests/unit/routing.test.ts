@@ -5,7 +5,7 @@ import { scenario, truck } from '../fixtures/helpers';
 import type { LatLon, Scenario } from '../../src/domain/model';
 
 const ok = (km: number): RouteResult => ({ kind: 'ok', geometry: [{ lat: 0, lon: 0 }, { lat: 1, lon: 1 }], distanceKm: km });
-const manySites = (n: number): Scenario => scenario({ sites: Array.from({ length: n }, (_, i) => ({ id: `s${String(i).padStart(2, '0')}`, name: 'x', location: { lat: 60 + (i + 1) / 100, lon: 25 + (i + 1) / 100 }, demand: [{ itemId: 'a', quantity: 1 }] })) });
+const manySites = (n: number): Scenario => scenario({ sites: Array.from({ length: n }, (_, i) => ({ id: `s${String(i).padStart(2, '0')}`, name: 'x', location: { lat: 60 + (i + 1) / 100, lon: 25 + (i + 1) / 100 }, demand: [{ itemId: 'a', quantity: 1 }], priority: 2 })) });
 
 function fake(results: (call: number, from: LatLon, to: LatLon) => RouteResult) {
   const calls: { from: LatLon; to: LatLon; at: number }[] = [];

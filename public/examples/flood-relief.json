@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "finland-flood-exercise",
   "name": "Fictional Finnish flood relief exercise",
   "depot": {
@@ -17,7 +17,8 @@
       "unit": "pallet",
       "massKg": 750,
       "volumeM3": 1.2,
-      "palletSlots": 1
+      "palletSlots": 1,
+      "priority": 1
     },
     {
       "id": "food",
@@ -25,7 +26,8 @@
       "unit": "pallet",
       "massKg": 500,
       "volumeM3": 1.5,
-      "palletSlots": 1
+      "palletSlots": 1,
+      "priority": 2
     },
     {
       "id": "tents",
@@ -33,7 +35,8 @@
       "unit": "bundle",
       "massKg": 80,
       "volumeM3": 0.6,
-      "palletSlots": 0
+      "palletSlots": 0,
+      "priority": 3
     },
     {
       "id": "medical",
@@ -41,7 +44,8 @@
       "unit": "box",
       "massKg": 25,
       "volumeM3": 0.08,
-      "palletSlots": 0
+      "palletSlots": 0,
+      "priority": 1
     },
     {
       "id": "generator",
@@ -49,7 +53,8 @@
       "unit": "unit",
       "massKg": 160,
       "volumeM3": 0.8,
-      "palletSlots": 0
+      "palletSlots": 0,
+      "priority": 2
     }
   ],
   "sites": [
@@ -73,7 +78,8 @@
           "itemId": "tents",
           "quantity": 10
         }
-      ]
+      ],
+      "priority": 2
     },
     {
       "id": "site-b",
@@ -95,7 +101,8 @@
           "itemId": "generator",
           "quantity": 2
         }
-      ]
+      ],
+      "priority": 2
     },
     {
       "id": "site-c",
@@ -117,7 +124,8 @@
           "itemId": "generator",
           "quantity": 1
         }
-      ]
+      ],
+      "priority": 1
     }
   ],
   "fleet": [
@@ -141,6 +149,8 @@
     }
   ],
   "settings": {
-    "routingMode": "estimate"
+    "routingMode": "estimate",
+    "loadMinutes": 20,
+    "unloadMinutes": 15
   }
 }
