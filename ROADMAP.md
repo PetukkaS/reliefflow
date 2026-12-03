@@ -1,12 +1,12 @@
 # Roadmap
 
-See SPEC §7 for acceptance criteria. Current target: v0.2.0 release candidate on `feature/v0.2-logistics-analysis`, awaiting owner approval.
+See SPEC §7 for acceptance criteria. Current release: v0.2.0 (preview). No later release is started or approved.
 
 - [x] 1A map and scenario
 - [x] 1B pure planner, estimate-only results and basic playback
 - [x] 1C road-route playback, routing, validated persistence, MVP verification
 - [x] 1D static deployment readiness and public v0.1.0 preview release
-- [ ] v0.2 handling phases, priorities, scenarios and sensitivity, analysis view, site service-level map (RF-GEO-01, actual service levels only); release candidate accepted; not merged or deployed
+- [ ] v0.2 handling phases, priorities, scenarios and sensitivity, analysis view, site service-level map (RF-GEO-01, actual service levels only); approved for release by the owner, 2026-12-03
 - [ ] v0.3 disruptions, multi-stop
 - [ ] v0.4 depots, inventory, objectives, convoy operation
 - [ ] v0.5 print, Finnish, divisible cargo
@@ -21,7 +21,6 @@ Detailed requirements: [docs/NETWORK_AND_COVERAGE_ROADMAP.md](docs/NETWORK_AND_C
 
 ## Open owner decisions
 
-- Copyright holder named in LICENSE.
 - Whether to seek permission for public road routing (docs/REFERENCES.md).
 
 ## Backlog from v0.2 review

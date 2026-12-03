@@ -1,7 +1,8 @@
 # Changelog
 
-## 0.2.0 - unreleased (release candidate)
+## 0.2.0 - 2026-12-03 (preview)
 
+- **Licence:** source-available under the PolyForm Noncommercial License 1.0.0, copyright Petri Suurnäkki. Replaces the provisional MIT licence file for 0.2.0 onwards; rights already granted for earlier copies are not revoked. The published site carries the licence and notices.
 - Trip phases: loading, driving out, unloading, driving back, with configurable loading and unloading minutes. Deliveries count when unloading ends. Driving, handling, operating, final delivery and fleet completion times are reported separately.
 - Site and cargo priorities (high, normal, low) in the greedy planner.
 - Saved scenarios, side-by-side comparison and fleet sensitivity, without extra routing requests.

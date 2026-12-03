@@ -2,7 +2,7 @@
 
 **Live preview:** https://petukkas.github.io/reliefflow/
 
-ReliefFlow is an independent, public, civilian humanitarian logistics playground. Edit a depot, delivery sites, cargo and fleet; press **Plan**; inspect loads, trips, times and utilisation; play the plan back on a map; analyse delivery performance and compare alternatives. All example data is fictional. The live preview may be older than this branch.
+ReliefFlow is an independent, public, civilian humanitarian logistics playground, source-available for noncommercial use (see [Licence](#licence)). Edit a depot, delivery sites, cargo and fleet; press **Plan**; inspect loads, trips, times and utilisation; play the plan back on a map; analyse delivery performance and compare alternatives. All example data is fictional.
 
 > **Preliminary planning and education tool only.** ReliefFlow is not a validated operational routing, dispatch or load-planning system. It does not do heavy-vehicle routing, navigation or safety-critical planning. Do not use its output for real-world operational decisions.
 
@@ -71,4 +71,8 @@ Data stays in your browser (localStorage keys `reliefflow.*`, including saved sc
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The licence file is still marked provisional: the owner has not yet confirmed the copyright holder ("ReliefFlow contributors"). Bundled third-party licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Map data © OpenStreetMap contributors.
+Starting with version 0.2.0, ReliefFlow is **source-available** under the [PolyForm Noncommercial License 1.0.0](LICENSE). It is not open-source software: use, changes and distribution are permitted for noncommercial purposes as that licence defines them, and it grants no rights for commercial purposes. Copyright © 2026 Petri Suurnäkki; see [NOTICE](NOTICE).
+
+Version 0.1.0, and development revisions published before this change, carried a provisional MIT licence file. Rights already granted for those copies are not revoked.
+
+Third-party components keep their own licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Map data © OpenStreetMap contributors.

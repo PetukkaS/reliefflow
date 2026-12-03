@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "description": "Independent humanitarian logistics playground",
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "author": "Petri Suurnäkki",
   "engines": {
     "node": ">=20"
   },
