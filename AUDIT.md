@@ -12,6 +12,7 @@ Architecture drift, dead code, duplicated sources of truth, dependency licences 
 - Variants: reduced fleet (7 vehicles) 63 trips, completion 28 h 38 min; expanded fleet (32 vehicles) 67 trips, completion 9 h 32 min. Heavy-truck sensitivity 1 to 8: completion 22 h 20 min down to 9 h 48 min. No routing requests.
 - `npm run check` passed (105 unit tests); `npm run e2e` 70/70; axe-core (wcag2a/aa, wcag21a/aa, best-practice) 64 passes, 0 violations. axe does not decide contrast over every translucent surface.
 - Screenshots of the four views in light and dark at 1440x860, 1280x720, 1024x768 and 820x1180 inspected.
+- Clean clone at b7f5f38: `npm ci` 0 vulnerabilities; `npm run check` 105 unit tests; `npm run e2e` 70/70.
 - Routing terms rechecked (docs/REFERENCES.md): unresolved. No live routing or tile requests were made.
 - Content check of newly published files: fictional scenario data at town-level coordinates; no credentials or personal data.
 - Test changes: the 12-site stand-in fixture was replaced by the real file; e2e uses the example selector instead of the removed button; one assertion gained the new provider field.
