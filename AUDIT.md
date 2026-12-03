@@ -6,6 +6,14 @@ Record verified commands, results, environment and requirement references for ea
 
 Architecture drift, dead code, duplicated sources of truth, dependency licences and vulnerabilities, function and module size, skipped or weakened tests, documentation drift (README commands still work), unbounded resource use, privacy (data leaving the browser), and simplification opportunities. Base findings on evidence; label suspicions as such.
 
+## v0.2.0 publication (2026-12-03)
+
+- PR #1 merged as f11f197; CI and Pages run 47090369762: check and deploy succeeded. Licence change head b990bea: `npm run check`, `npm run e2e` 70/70 and CI passed.
+- Production smoke test of https://petukkas.github.io/reliefflow/ (Edge, map tiles mocked), 30/30: bundle matches a local build of main; v0.1 browser data migrates, old key untouched; both examples plan (Southeast Finland: 62 trips, 15 h 38 min); loading minutes; road option disabled; playback; overlays; analysis; comparison with a reduced fleet (28 h 38 min); sensitivity; light and dark; JSON export and import; disclaimer; licence and notice files served.
+- No request to a routing service; no external host besides map tiles; no page or console errors.
+- Tag v0.2.0 on f11f197 and GitHub pre-release created; v0.1.0 unchanged.
+- Not verified on the deployed site: live map tiles, live OSRM, screen readers, touch devices, non-Chromium browsers.
+
 ## v0.2.0 release acceptance (2026-12-03, same machine and toolchain)
 
 - Southeast Finland file (public/examples/reliefflow-southeast-finland-exercise.json): imports as version 1; with zero handling it reproduces the v0.1.0 planner exactly (58 trips, nothing unallocated). The v2 example (30 min loading, 20 min unloading, priorities): 62 trips, 1,947 units and 281,435 kg delivered, nothing unallocated, final delivery 13 h 32 min, fleet completion 15 h 38 min, 9,432 km straight-line.
