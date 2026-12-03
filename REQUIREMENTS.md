@@ -14,7 +14,7 @@ Authoritative requirement text: `docs/SPEC.md` §2. Statuses: not started, in pr
 | R-08 | Verified (local only) | since v0.2 live routing is limited to localhost (SPEC §5.2 amendment): southeast.test.ts, e2e public host; mocked OSRM: tests/unit/routing.test.ts; live check on v0.1, 2026-12-02: 6 requests to the public demo server returned geometry and distance, road legs drawn, playback made no further requests |
 | R-09 | Implemented | e2e: stale, selection; unit metrics |
 | R-10 | Verified | validation tests and e2e import/export |
-| R-11 | Implemented | e2e serves dist under /reliefflow/; deployed to https://petukkas.github.io/reliefflow/ and checked live (assets 200, tiles, plan, playback, themes, import/export) |
+| R-11 | Implemented | e2e serves dist under /reliefflow/; deployed to https://petukkas.github.io/reliefflow/ and checked live (assets 200, tiles, plan, playback, themes, import/export); v0.2.0 deployed and smoke tested 2026-12-03 with mocked tiles (AUDIT.md) |
 | R-12 | Implemented | results panel text and road disclosure dialog |
 | R-13 | Implemented | labels, aria, keyboard; axe-core (WCAG 2 A/AA and best-practice rules) on the deployed app: 0 violations in light, dark and 1024 px; v0.2 build, 2026-12-03: axe-core, 64 passes over the views, dialogs and editor tabs in light and dark at four sizes: 0 violations; no assistive-technology testing |
 | R-14 | Verified | tests/unit/playback.test.ts and e2e |

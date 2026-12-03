@@ -6,7 +6,7 @@ See SPEC §7 for acceptance criteria. Current release: v0.2.0 (preview). No late
 - [x] 1B pure planner, estimate-only results and basic playback
 - [x] 1C road-route playback, routing, validated persistence, MVP verification
 - [x] 1D static deployment readiness and public v0.1.0 preview release
-- [ ] v0.2 handling phases, priorities, scenarios and sensitivity, analysis view, site service-level map (RF-GEO-01, actual service levels only); approved for release by the owner, 2026-12-03
+- [x] v0.2 handling phases, priorities, scenarios and sensitivity, analysis view, site service-level map (RF-GEO-01, actual service levels only); released as a preview, 2026-12-03
 - [ ] v0.3 disruptions, multi-stop
 - [ ] v0.4 depots, inventory, objectives, convoy operation
 - [ ] v0.5 print, Finnish, divisible cargo
