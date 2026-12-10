@@ -1,9 +1,11 @@
 import type { App } from '../application/app';
+import { builtInLegs, roadClosurePoints, usesBuiltInNetwork } from '../application/network';
+import { siteService } from '../domain/analysis';
 import {
   compareScenarios, difference, fleetSensitivity, MAX_SENSITIVITY_STEPS, oldestCapture,
-  type Evaluation, type SensitivityRow, type Summary,
+  type Evaluation, type SensitivityRow, type Side, type Summary,
 } from '../domain/comparison';
-import { LIMITS, PlanningError, type Scenario } from '../domain/model';
+import { LIMITS, PlanningError, type LegMap, type Scenario } from '../domain/model';
 import type { SavedScenario } from '../infrastructure/persistence';
 import { clear, dialog, h, icon, keepFocus } from './dom';
 import { fmtHours, fmtNum, fmtPct } from './format';
@@ -51,6 +53,79 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
   let shown = app.state.scenario;
 
   const side = (id: string): SavedScenario => app.savedEntry(id) ?? app.currentSide();
+  /** Built-in road legs per depot, sites and closures. 'pending' while calculating; a string is an error. */
+  const networkCache = new Map<string, LegMap | 'pending' | { error: string }>();
+
+  /** The side with its built-in road legs, or why it cannot be evaluated yet. */
+  function ready(s: SavedScenario): Side | string {
+    const scenario = s.scenario;
+    if (!usesBuiltInNetwork(scenario) || !scenario.depot) return s;
+    const fallback = app.state.unavailableAsEstimate;
+    const key = JSON.stringify([scenario.depot.location, scenario.sites.map((x) => [x.id, x.location]), roadClosurePoints(scenario), fallback]);
+    const found = networkCache.get(key);
+    if (found === undefined) {
+      if (networkCache.size >= 20) networkCache.clear();
+      networkCache.set(key, 'pending');
+      builtInLegs(app.network, structuredClone(scenario), roadClosurePoints(scenario), fallback).then(
+        (legs) => { networkCache.set(key, legs); render(); },
+        (e: unknown) => { networkCache.set(key, { error: e instanceof Error ? e.message : 'road network error' }); render(); });
+      return 'Calculating road routes…';
+    }
+    if (found === 'pending') return 'Calculating road routes…';
+    return 'error' in found ? found.error : { ...s, network: found };
+  }
+
+  /** A failed calculation is tried again the next time something changes or the view is opened. */
+  const forgetFailures = (): void => {
+    for (const [k, v] of networkCache) if (typeof v === 'object' && 'error' in v) networkCache.delete(k);
+  };
+
+  /** The editor's scenario with and without its closures. */
+  function disruptionCard(): HTMLElement | null {
+    const current = app.currentSide();
+    if (!current.scenario.closures?.length) return null;
+    const open = structuredClone(current.scenario);
+    delete open.closures;
+    const card = h('section', { class: 'card', id: 'disruption' }, h('h3', {}, 'Disruption impact: open network against current closures'),
+      h('details', {}, h('summary', {}, `${current.scenario.closures.length} closure(s) applied`),
+        h('ul', { class: 'warnings' }, ...current.scenario.closures.map((c) => h('li', {}, `✕ ${c.name}`)))));
+    const a = ready({ scenario: open, routes: current.routes });
+    const b = ready(current);
+    if (typeof a === 'string' || typeof b === 'string') {
+      card.append(h('div', { class: 'notice', role: 'status' }, typeof a === 'string' ? a : (b as string)));
+      return card;
+    }
+    const c = compareScenarios(a, b);
+    if (!c.baseline.ok || !c.other.ok) {
+      card.append(h('div', { class: 'notice warn' }, `Cannot be planned: ${!c.baseline.ok ? c.baseline.error : (c.other as { error: string }).error}`));
+      return card;
+    }
+    const before = c.baseline.value;
+    const after = c.other.value;
+    if (current.scenario.settings.routingMode !== 'road') card.append(h('div', { class: 'notice warn' }, 'Straight-line estimates ignore road closures; only closed site connections change these figures. Choose the road network to apply road closures.'));
+    const unreachable = (e: typeof before): number => new Set(e.plan.unallocated.map((u) => u.siteId)).size;
+    const rows: [string, Kind, number | null, number | null][] = [
+      ['Sites with unmet demand', 'count', unreachable(before), unreachable(after)],
+      ['Unallocated mass (kg)', 'amount', before.summary.unallocated.massKg, after.summary.unallocated.massKg],
+      ['Delivered mass (kg)', 'amount', before.summary.delivered.massKg, after.summary.delivered.massKg],
+      ['Total distance', 'km', before.summary.distanceKm, after.summary.distanceKm],
+      ['Total driving time', 'hours', before.summary.driveHours, after.summary.driveHours],
+      ['Final delivery', 'hours', before.summary.finalDeliveryHours, after.summary.finalDeliveryHours],
+      ['Fleet completion (returns)', 'hours', before.summary.fleetCompletionHours, after.summary.fleetCompletionHours],
+      ['Vehicle time utilisation', 'share', before.summary.vehicleUtilisation, after.summary.vehicleUtilisation],
+    ];
+    card.append(table(['Metric', 'Open network', 'With closures', 'Difference'], rows.map(([label, kind, x, y]) => [label, fmt(kind, x), fmt(kind, y), fmtDiff(kind, difference(x, y).absolute)])));
+
+    const times = (e: typeof before, scenario: Scenario): Map<string, [number | null, number | null]> =>
+      new Map(siteService(scenario, e.plan, { fraction: 1 }).map((s) => [s.siteId, [s.firstDeliveryHours, s.completionHours]]));
+    const was = times(before, a.scenario);
+    const now = times(after, b.scenario);
+    const when = (v: number | null | undefined): string => (v === null || v === undefined ? 'not delivered' : fmtHours(v));
+    card.append(h('h4', {}, 'Delivery times by site'), table(['Site', 'First delivery, open', 'First, closures', 'All delivered, open', 'All, closures'],
+      current.scenario.sites.map((s) => [s.name, when(was.get(s.id)?.[0]), when(now.get(s.id)?.[0]), when(was.get(s.id)?.[1]), when(now.get(s.id)?.[1])])),
+      h('p', { class: 'muted small' }, 'Both sides use the same demand, fleet, priorities and handling. A heuristic reassigns trips, so a site that is not behind a closure can also be served earlier or later.'));
+    return card;
+  }
   const options = (): [string, string][] => [
     [EDITOR, `Editor: ${app.state.scenario.name}`],
     ...app.state.library.map((e) => [e.scenario.id, `Saved: ${e.scenario.name}`] as [string, string]),
@@ -114,13 +189,17 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
   }
 
   function comparisonCard(): HTMLElement {
-    const a = side(baseId);
-    const b = side(otherId);
+    const a = ready(side(baseId));
+    const b = ready(side(otherId));
     const card = h('section', { class: 'card' }, h('h3', {}, 'Compare two scenarios'),
       h('div', { class: 'filters' },
         select('Baseline', options(), baseId, (v) => { baseId = v; render(); }),
         select('Comparison', options(), otherId, (v) => { otherId = v; render(); })),
-      h('p', { class: 'muted small' }, 'Calculated here from stored road distances or straight-line estimates. No routing requests are sent.'));
+      h('p', { class: 'muted small' }, 'Calculated here on the built-in road network, from stored road distances, or from straight-line estimates. No routing requests are sent.'));
+    if (typeof a === 'string' || typeof b === 'string') {
+      card.append(h('div', { class: 'notice', role: 'status' }, typeof a === 'string' ? a : (b as string)));
+      return card;
+    }
     const c = compareScenarios(a, b);
     if (c.notes.length) card.append(h('ul', { class: 'warnings', 'aria-label': 'Differences in assumptions' }, ...c.notes.map((n) => h('li', {}, `⚠ ${n}`))));
     if (!c.baseline.ok || !c.other.ok) {
@@ -156,6 +235,7 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
 
   function sensitivityCard(): HTMLElement {
     const chosen = side(sensId);
+    ready(chosen); // calculate road legs ahead of the first run
     const types = chosen.scenario.fleet.map((v) => [v.id, `${v.name} (now ${v.count})`] as [string, string]);
     if (!types.some(([id]) => id === sensType)) sensType = types[0]?.[0] ?? '';
     const number = (label: string, value: number, apply: (v: number) => void): HTMLElement => {
@@ -167,8 +247,10 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
     const run = (): void => {
       rows = null;
       sensError = '';
+      const withRoutes = ready(chosen);
+      if (typeof withRoutes === 'string') { sensError = `${withRoutes} Press Run sensitivity again.`; return render(); }
       try {
-        rows = fleetSensitivity(chosen.scenario, chosen.routes, sensType, from, to);
+        rows = fleetSensitivity(withRoutes.scenario, withRoutes.routes, sensType, from, to, withRoutes.network);
       } catch (e) {
         if (!(e instanceof PlanningError)) throw e;
         sensError = e.message;
@@ -209,12 +291,14 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
       if (id === sensId) sensId = EDITOR;
     }
     clear(root);
-    root.append(h('h2', { class: 'panel-title' }, 'Scenario comparison'), libraryCard(), comparisonCard(), sensitivityCard());
+    const disruption = disruptionCard();
+    root.append(h('h2', { class: 'panel-title' }, 'Scenario comparison'), ...(disruption ? [disruption] : []), libraryCard(), comparisonCard(), sensitivityCard());
   }
 
   app.subscribe((e) => {
     if (e === 'structure' || e === 'values' || e === 'library' || e === 'plan') {
       rows = null; // inputs or stored routes may have changed
+      forgetFailures();
       if (app.state.scenario !== shown) { shown = app.state.scenario; draftName = null; }
       render();
     }
@@ -222,6 +306,7 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
   return {
     setActive(on) {
       active = on;
+      forgetFailures();
       // sensible first selection: the first saved scenario against the editor
       if (on && baseId === EDITOR && otherId === EDITOR) baseId = app.state.library[0]?.scenario.id ?? EDITOR;
       render();

@@ -2,6 +2,13 @@
 
 Static TypeScript/Vite, vanilla DOM, Leaflet; no backend. See SPEC sections 4 to 6.
 
+## v0.3 road network
+
+- `domain/road-graph.ts`: pure graph validation, snapping, closures, shortest paths, accessibility distances.
+- `infrastructure/road-network.ts` and `road-network.worker.ts`: the worker owns the graph (`public/data/`, built offline by `tools/build_road_graph.py`); `createRoadNetworkProvider` exposes it as a `RoutingProvider`. Calls time out and a crashed worker is replaced. Tests call the same request handler directly.
+- A `local` provider has no throttle, budget or cache, and its failure stops planning. `application/network.ts` selects built-in graph or external server.
+- Closures are inputs in the scenario; road legs from the graph are recalculated, never stored in route snapshots. Comparison receives them as precomputed legs, so the domain still takes no provider.
+
 - `src/domain/`: pure functions. model, validation (Ajv plus semantic) and migration (v1 to v2), load-planner (candidate loads), scheduler (heuristic and invariants), metrics, playback (evaluator), analysis (service levels, series, overlay state), comparison (route snapshots, differences, sensitivity), geo. No DOM, network, storage or clock.
 - `src/application/`: `planner.ts` resolves directed legs (throttle, cache, request cap, fallback) then calls the domain; `app.ts` is the state/actions hub with a small event bus.
 - `src/infrastructure/`: OSRM provider, localStorage persistence (current scenario and saved scenario list).

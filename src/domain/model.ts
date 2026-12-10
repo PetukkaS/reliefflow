@@ -16,21 +16,33 @@ export type RoutingMode = 'road' | 'estimate';
 export const SCHEMA_VERSION = 2;
 /** Handling durations apply once per trip, whatever the load size. */
 export interface Settings { routingMode: RoutingMode; loadMinutes: number; unloadMinutes: number }
+/**
+ * A manual disruption. 'road' closes the road section at a point (road-network routing only);
+ * 'site' closes the connection to one delivery site in every routing mode.
+ */
+export type Closure =
+  | { id: string; name: string; kind: 'road'; location: LatLon }
+  | { id: string; name: string; kind: 'site'; siteId: string };
 export interface Scenario {
   schemaVersion: typeof SCHEMA_VERSION; id: string; name: string; depot: Depot | null;
   catalogue: CatalogueItem[]; sites: Site[]; fleet: VehicleType[]; settings: Settings;
+  closures?: Closure[];
 }
 
 export const LIMITS = {
   fileBytes: 1024 * 1024, sites: 50, catalogue: 100, fleet: 25, vehicles: 100,
-  totalUnits: 10000, trips: 10000, demandLines: 100, handlingMinutes: 1440, savedScenarios: 20,
+  totalUnits: 10000, trips: 10000, demandLines: 100, handlingMinutes: 1440, savedScenarios: 20, closures: 50,
 } as const;
 
 // ---- derived ----
+/** 'graph' = the built-in road graph; 'osrm' = an external OSRM server. */
+export type RouteSource = 'graph' | 'osrm';
 export type RouteLeg =
-  | { status: 'road'; geometry: LatLon[]; distanceKm: number; source: 'osrm' }
-  | { status: 'estimate'; geometry: LatLon[]; distanceKm: number; source: 'geodesic'; reason: string }
-  | { status: 'unavailable'; source: 'osrm'; reason: string };
+  /** accessKm: straight-line gap between the places and the nearest road, not included in distanceKm. */
+  | { status: 'road'; geometry: LatLon[]; distanceKm: number; source: RouteSource; accessKm?: number }
+  /** noRoute: the router reported no road route and the user chose a hypothetical straight line. */
+  | { status: 'estimate'; geometry: LatLon[]; distanceKm: number; source: 'geodesic'; reason: string; noRoute?: boolean }
+  | { status: 'unavailable'; source: RouteSource; reason: string };
 
 export interface SiteLegs { outbound: RouteLeg; inbound: RouteLeg }
 export type LegMap = ReadonlyMap<string, SiteLegs>;

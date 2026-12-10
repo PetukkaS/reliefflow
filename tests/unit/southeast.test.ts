@@ -13,7 +13,9 @@ import { legsFor } from '../fixtures/helpers';
 
 const v1Text = readFileSync(new URL('../../public/examples/reliefflow-southeast-finland-exercise.json', import.meta.url), 'utf8');
 const v1 = JSON.parse(v1Text) as { catalogue: object[]; sites: { id: string; demand: { quantity: number }[] }[]; fleet: object[] };
-const scenario = exampleScenario('southeast');
+const example = exampleScenario('southeast');
+/** The same exercise on straight-line estimates (tests/unit/road.test.ts covers the road network). */
+const scenario: Scenario = { ...example, settings: { ...example.settings, routingMode: 'estimate' } };
 const requestedUnits = v1.sites.flatMap((s) => s.demand).reduce((n, d) => n + d.quantity, 0);
 const withoutPriority = (x: object): object => Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'priority'));
 const plan = (s: Scenario = scenario): Plan => {
@@ -26,7 +28,7 @@ const withFleet = (s: Scenario, change: (count: number) => number): Scenario => 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Southeast Finland exercise', () => {
-  it('imports from v1 without losing data; the v2 example differs only in id, priorities and handling', () => {
+  it('imports from v1 without losing data; the v2 example differs only in id, priorities, handling and routing', () => {
     const migrated = parseScenarioText(v1Text);
     if (!migrated.ok) throw new Error(migrated.errors.join('; '));
     const strip = (s: Scenario): unknown => ({
@@ -35,7 +37,7 @@ describe('Southeast Finland exercise', () => {
     });
     expect(strip(migrated.scenario)).toEqual({ depot: (v1 as unknown as Scenario).depot, fleet: v1.fleet, sites: v1.sites, catalogue: v1.catalogue });
     expect(strip(scenario)).toEqual(strip(migrated.scenario));
-    expect(scenario.settings).toEqual({ routingMode: 'estimate', loadMinutes: 30, unloadMinutes: 20 });
+    expect(example.settings).toEqual({ routingMode: 'road', loadMinutes: 30, unloadMinutes: 20 });
   });
   it('conserves cargo, respects capacity and never overlaps a vehicle', () => {
     const p = plan();
@@ -150,18 +152,5 @@ describe('stored road routes and live routing availability', () => {
   it('allows live road routing only when served from the local machine', () => {
     expect(['localhost', '127.0.0.1', '[::1]'].every((x) => roadRoutingAllowed(x))).toBe(true);
     expect(['petukkas.github.io', 'localhost.example.com', '', undefined].some((x) => roadRoutingAllowed(x))).toBe(false);
-  });
-  it('on a public host a road-mode scenario plans with estimates and sends nothing', async () => {
-    const fetchSpy = vi.fn();
-    vi.stubGlobal('fetch', fetchSpy);
-    vi.stubGlobal('location', { hostname: 'petukkas.github.io' });
-    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined });
-    const app = createApp();
-    app.state.scenario.settings.routingMode = 'road';
-    app.state.roadAcknowledged = true;
-    await app.plan();
-    expect(fetchSpy).not.toHaveBeenCalled();
-    expect(app.state.plan?.metrics.roadTrips).toBe(0);
-    expect(app.state.stats?.notes.join()).toMatch(/disabled on this site/);
   });
 });

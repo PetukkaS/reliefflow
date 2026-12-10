@@ -2,7 +2,7 @@ import { buildCandidateLoad, limitOf, unitMisfit, type CandidateLoad } from './l
 import { computeMetrics } from './metrics';
 import {
   DEFAULT_PRIORITY, LIMITS, PHASE_KINDS, PlanningError,
-  type CatalogueItem, type LegMap, type Plan, type RouteLeg, type Scenario, type Site, type Trip, type Unallocated, type VehicleInstance, type VehicleType,
+  type CatalogueItem, type LegMap, type Plan, type Scenario, type Site, type Trip, type Unallocated, type VehicleInstance, type VehicleType,
 } from './model';
 import { planningReadiness, semanticErrors } from './validation';
 
@@ -15,10 +15,6 @@ export function expandVehicles(fleet: readonly VehicleType[]): VehicleInstance[]
     for (let i = 0; i < t.count; i++) out.push({ id: `${t.id}#${i + 1}`, typeId: t.id, index: i });
   }
   return out;
-}
-
-function legKm(leg: RouteLeg): number | null {
-  return leg.status === 'unavailable' ? null : leg.distanceKm;
 }
 
 /** Reason a unit cannot be carried by any active vehicle type, or null when some type fits it. */
@@ -68,6 +64,7 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
   if (active.some((v) => v.cargoVolumeM3 === null)) warnings.push('Cargo volume is not modelled for some vehicle types; volume was not checked for them.');
   if (active.some((v) => v.palletSlots === null)) warnings.push('Pallet slots are not modelled for some vehicle types; slots were not checked for them.');
 
+  const closedSites = new Set((scenario.closures ?? []).flatMap((c) => (c.kind === 'site' ? [c.siteId] : [])));
   const queue: Pending[] = [];
   for (const site of [...scenario.sites].sort((a, b) => cmp(a.id, b.id))) {
     const remaining = new Map<string, number>();
@@ -82,11 +79,12 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
     if (remaining.size === 0) continue;
 
     const siteLegs = legs.get(site.id);
-    if (!siteLegs) throw new PlanningError(`No route data for site ${site.id}`);
-    if (legKm(siteLegs.outbound) === null || legKm(siteLegs.inbound) === null) {
-      for (const [itemId, quantity] of remaining) {
-        unallocated.push({ siteId: site.id, itemId, quantity, reason: 'no road route (service reports no route)' });
-      }
+    const closed = closedSites.has(site.id);
+    if (!siteLegs && !closed) throw new PlanningError(`No route data for site ${site.id}`);
+    const blocked = siteLegs ? [siteLegs.outbound, siteLegs.inbound].find((l) => l.status === 'unavailable') : undefined;
+    if (closed || !siteLegs || blocked) {
+      const reason = closed ? 'connection to the site is closed (manual closure)' : `no road route (${blocked?.status === 'unavailable' ? blocked.reason : 'unavailable'})`;
+      for (const [itemId, quantity] of remaining) unallocated.push({ siteId: site.id, itemId, quantity, reason });
       continue;
     }
     queue.push({ site, remaining, out: siteLegs.outbound as Trip['outboundLeg'], back: siteLegs.inbound as Trip['returnLeg'] });
@@ -113,6 +111,9 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
       const instance = mine.reduce((p, c) => ((availability.get(c.id) ?? 0) < (availability.get(p.id) ?? 0) ? c : p));
       const start = availability.get(instance.id) ?? 0;
       const hours = driveKm / type.averageSpeedKmh;
+      if (!Number.isFinite((start + loadHours + hours + unloadHours) * 3600)) {
+        throw new PlanningError(`The driving time for vehicle type ${type.name} is too large to schedule; check its average speed.`);
+      }
       const carriesTop = load.lines.some((line) => catalogue.get(line.itemId)?.priority === top);
       const cand: Choice = { type, instance, load, start, finish: start + (loadHours + hours + unloadHours), hours, carriesTop };
       if (isBetter(cand, best)) best = cand;

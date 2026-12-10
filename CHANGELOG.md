@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 - 2026-12-10 (preview)
+
+- Built-in road routing for Southeast Finland from an OpenStreetMap extract, searched in a Web Worker; no key or requests, also on the public site. Passenger-car profile, shortest distance. Not truck routing.
+- Manual road and site-connection closures that change the plan; unreachable demand is reported, never replaced by a straight line.
+- Open-versus-closed comparison, routes changed by closures, accessibility view, guided fictional bridge-closure case study.
+- The Southeast Finland example now uses the road network, so its figures differ from 0.2.0. Saved or imported road-mode scenarios inside the area also use it.
+- Scenario files may contain `closures` (schema version 2). Version 0.2 rejects files that have them. Version 1 and 2 files are still read.
+- Road data is licensed ODbL 1.0.
+- Fixed: a plan could fail on borderline fractional loads; playback memory grew with trips times route points; editing could autosave an over-limit scenario that did not reload; a later "no route" answer left an older stored distance; an item filter could show a partly served site as complete.
+- Not included: multi-stop trips, configurable routing server.
+
 ## 0.2.0 - 2026-12-03 (preview)
 
 [GitHub pre-release](https://github.com/PetukkaS/reliefflow/releases/tag/v0.2.0).

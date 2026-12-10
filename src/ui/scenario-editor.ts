@@ -1,8 +1,10 @@
 import type { App } from '../application/app';
 import { EXAMPLES, type ExampleKey } from '../application/examples';
+import { unitRoom, vehicleRoom } from '../domain/validation';
 import { LIMITS, type CatalogueItem, type Priority, type Site, type VehicleType } from '../domain/model';
 import { clear, h, icon, iconButton } from './dom';
 import type { MapView } from './map';
+import { createNetworkTab } from './network-tab';
 import { PRIORITY_OPTIONS, select } from './widgets';
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; msg: string };
@@ -30,6 +32,15 @@ function field<T>(spec: FieldSpec<T>, app: App): HTMLElement {
   return h('div', { class: 'field' }, h('label', { for: id }, spec.label), input, spec.hint ? h('small', { class: 'hint' }, spec.hint) : null, err);
 }
 
+/** A required number that also keeps a scenario-wide total within its limit, so autosave stays loadable. */
+function within(parse: (raw: string) => Parsed<number | null>, room: () => number, what: string): (raw: string) => Parsed<number> {
+  const required = req(parse);
+  return (raw) => {
+    const r = required(raw);
+    return r.ok && r.value > room() ? { ok: false, msg: `At most ${room()} here: the scenario-wide limit of ${what} would be exceeded` } : r;
+  };
+}
+
 const text = (max = 120) => (raw: string): Parsed<string> => (raw.length === 0 ? { ok: false, msg: 'Required' } : raw.length > max ? { ok: false, msg: `At most ${max} characters` } : { ok: true, value: raw });
 function num(min: number, max: number, opts: { int?: boolean; exclusiveMin?: boolean; nullable?: boolean } = {}) {
   return (raw: string): Parsed<number | null> => {
@@ -47,14 +58,14 @@ const req = (p: (raw: string) => Parsed<number | null>) => (raw: string): Parsed
   return r.ok ? { ok: true, value: r.value as number } : r;
 };
 
-export interface EditorActions { exportJson(): void; loadExample(key: ExampleKey): void; newScenario(): void }
+export interface EditorActions { exportJson(): void; loadExample(key: ExampleKey): void; newScenario(): void; startCaseStudy(): void }
 
 export function createEditor(root: HTMLElement, app: App, map: MapView, actions: EditorActions): void {
-  type Tab = 'sites' | 'cargo' | 'fleet' | 'scenario';
+  type Tab = 'sites' | 'cargo' | 'fleet' | 'network' | 'scenario';
   let tab: Tab = 'sites';
   let focusAfter: string | null = null;
 
-  const tabs: [Tab, string][] = [['sites', 'Sites'], ['cargo', 'Cargo'], ['fleet', 'Fleet'], ['scenario', 'Scenario']];
+  const tabs: [Tab, string][] = [['sites', 'Sites'], ['cargo', 'Cargo'], ['fleet', 'Fleet'], ['network', 'Network'], ['scenario', 'Scenario']];
 
   function coordFields(loc: { lat: number; lon: number }, onChange: () => void): HTMLElement {
     return h('div', { class: 'row2' },
@@ -115,7 +126,7 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
         line.itemId = sel.value; app.edited('values');
       });
       card.append(h('div', { class: 'demand-row' }, sel,
-        field({ label: 'Quantity', type: 'number', step: '1', value: line.quantity, parse: req(num(0, 10000, { int: true })), apply: (v) => { line.quantity = v; } }, app),
+        field({ label: 'Quantity', type: 'number', step: '1', value: line.quantity, parse: within(num(0, LIMITS.totalUnits, { int: true }), () => unitRoom(app.state.scenario) + line.quantity, 'requested units'), apply: (v) => { line.quantity = v; } }, app),
         iconButton('trash', `Remove demand line`, () => app.removeDemand(site.id, line.itemId))));
     }
     card.append(h('div', { class: 'btn-row' },
@@ -165,7 +176,7 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
       h('div', { class: 'card-head' }, h('h3', { 'data-bind': `veh:${v.id}` }, v.name), iconButton('trash', `Delete ${v.name}`, () => app.deleteVehicle(v.id))),
       h('div', { class: 'row2' },
         field({ label: 'Name', value: v.name, parse: text(), apply: (x) => { v.name = x; } }, app),
-        field({ label: 'Count', type: 'number', step: '1', value: v.count, parse: req(num(0, 100, { int: true })), apply: (x) => { v.count = x; } }, app)),
+        field({ label: 'Count', type: 'number', step: '1', value: v.count, parse: within(num(0, LIMITS.vehicles, { int: true }), () => vehicleRoom(app.state.scenario) + v.count, 'vehicles'), apply: (x) => { v.count = x; } }, app)),
       h('div', { class: 'row2' },
         field({ label: 'Payload (kg)', type: 'number', step: 'any', value: v.payloadKg, parse: req(num(0, 100000, { exclusiveMin: true })), apply: (x) => { v.payloadKg = x; } }, app),
         field({ label: 'Average speed (km/h)', type: 'number', step: 'any', value: v.averageSpeedKmh, parse: req(num(0, 130, { exclusiveMin: true })), apply: (x) => { v.averageSpeedKmh = x; } }, app)),
@@ -214,6 +225,8 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
       exampleCard());
   }
 
+  const networkTab = createNetworkTab(app, map, () => render(), actions.startCaseStudy);
+
   function render(): void {
     clear(root);
     const tabBar = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Scenario sections' });
@@ -228,7 +241,7 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
           focusAfter = `tab-${tab}`; render();
         } }, label));
     }
-    const body = tab === 'sites' ? sitesTab() : tab === 'cargo' ? cargoTab() : tab === 'fleet' ? fleetTab() : scenarioTab();
+    const body = tab === 'sites' ? sitesTab() : tab === 'cargo' ? cargoTab() : tab === 'fleet' ? fleetTab() : tab === 'network' ? networkTab() : scenarioTab();
     body.id = 'editor-panel';
     body.setAttribute('role', 'tabpanel');
     body.setAttribute('aria-labelledby', `tab-${tab}`);

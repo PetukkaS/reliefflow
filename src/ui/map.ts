@@ -4,6 +4,7 @@ import type { App } from '../application/app';
 import type { LatLon, RouteLeg, Trip } from '../domain/model';
 import type { VehicleState } from '../domain/playback';
 import { h, icon } from './dom';
+import { createNetworkLayers, type AccessRequest } from './network-layers';
 
 const ll = (p: LatLon): L.LatLngTuple => [p.lat, p.lon];
 
@@ -20,6 +21,7 @@ export interface MapView {
   clearVehicles(): void;
   fit(): void;
   center(): LatLon;
+  showAccess(request: AccessRequest | null): void;
 }
 
 export function createMap(container: HTMLElement, app: App): MapView {
@@ -34,6 +36,7 @@ export function createMap(container: HTMLElement, app: App): MapView {
     if (++tileErrors === 3) app.say('info', 'Map tiles are not loading. Editing, planning and playback still work.');
   });
 
+  const network = createNetworkLayers(map, app);
   const siteLayer = L.layerGroup().addTo(map);
   const routeLayer = L.layerGroup().addTo(map);
   const vehicleLayer = L.layerGroup().addTo(map);
@@ -76,7 +79,7 @@ export function createMap(container: HTMLElement, app: App): MapView {
     return { className: 'route route-none', weight: 3, dashArray: '2 8' };
   };
   const legLabel = (leg: RouteLeg, dir: string): string =>
-    leg.status === 'road' ? `${dir}: road route, ${leg.distanceKm.toFixed(1)} km`
+    leg.status === 'road' ? `${dir}: road route, ${leg.distanceKm.toFixed(1)} km${leg.accessKm === undefined ? '' : `, ${leg.accessKm.toFixed(2)} km between places and road not included`}`
       : leg.status === 'estimate' ? `${dir}: straight-line estimate, ${leg.distanceKm.toFixed(1)} km (${leg.reason})`
       : `${dir}: no road route (${leg.reason})`;
 
@@ -119,6 +122,12 @@ export function createMap(container: HTMLElement, app: App): MapView {
     const p = { lat: e.latlng.lat, lon: e.latlng.lng };
     if (app.state.placing === 'site') { app.addSite(p); app.setPlacing(null); }
     else if (app.state.placing === 'depot') { app.setDepot(p); app.setPlacing(null); }
+    else if (app.state.placing === 'closure') {
+      // allow a dozen pixels of imprecision; the closure is stored on the road itself
+      const metresPerPixel = map.distance(e.latlng, map.containerPointToLatLng(e.containerPoint.add([10, 0]))) / 10;
+      app.setPlacing(null);
+      void app.closeRoad(p, Math.max(100, Math.min(1500, metresPerPixel * 12)));
+    }
   });
 
   let shown = app.state.scenario;
@@ -127,13 +136,16 @@ export function createMap(container: HTMLElement, app: App): MapView {
     if (e === 'structure' && app.state.scenario !== shown) { shown = app.state.scenario; fit(); }
     if (e === 'structure' || e === 'values' || e === 'selection') drawPins();
     if (e === 'plan' || e === 'selection' || e === 'structure') drawRoutes();
+    if (e !== 'status' && e !== 'library') network.draw();
     if (e === 'status') container.classList.toggle('placing', app.state.placing !== null);
   });
 
   drawPins();
   fit();
+  network.draw();
   const mapView: MapView = {
     vehicleLayer,
+    showAccess: (request) => network.showAccess(request),
     setOverlay(next) { if (next === null && overlay === null) return; overlay = next; drawPins(); },
     fit,
     center: () => { const c = map.getCenter(); return { lat: c.lat, lon: c.lng }; },

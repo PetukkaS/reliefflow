@@ -1,6 +1,6 @@
 # ReliefFlow: future network logistics and geographical analysis
 
-Status: **Proposed**. Nothing here is approved for implementation or implemented. Priorities and sequence are in [ROADMAP.md](../ROADMAP.md); implemented behaviour is specified in [SPEC.md](SPEC.md). Review scope and acceptance criteria before starting any item.
+Status: **Proposed**, except that v0.3.0 implemented the closure part of RF-NET-03 and a single-depot road accessibility view related to RF-GEO-01 mode A ([SPEC.md](SPEC.md) §5.8). Nothing else here is approved or implemented. Priorities and sequence are in [ROADMAP.md](../ROADMAP.md); implemented behaviour is specified in [SPEC.md](SPEC.md). Review scope and acceptance criteria before starting any item.
 
 ## RF-NET-01: Multi-depot and inventory model
 - Introduce a versioned scenario format supporting supply depots, intermediate distribution hubs, final delivery sites (including clinics and reception shelters), and explicit vehicle home nodes. Preserve v1 import through a documented migration that maps its depot to an unlimited-inventory supply node.

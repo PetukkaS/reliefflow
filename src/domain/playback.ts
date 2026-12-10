@@ -52,15 +52,20 @@ export function pointAt(path: PathIndex, f: number): LatLon {
   return { lat: a.lat + (b.lat - a.lat) * u, lon: a.lon + (b.lon - a.lon) * u };
 }
 
-function legPath(leg: RouteLeg): PathIndex | null {
-  return leg.status === 'unavailable' ? null : buildPath(leg.geometry);
-}
 
 export function buildPlayback(plan: Plan, depot: LatLon, vehicles: readonly { id: string; typeId: string }[]): PlaybackModel {
   const byVehicle = new Map<string, TripPlayback[]>(vehicles.map((v) => [v.id, []]));
   const deliveries: DeliveryEvent[] = [];
   let unusable = 0;
   let end = 0;
+  // trips to one site share a leg's geometry; index it once however many trips drive it
+  const paths = new Map<LatLon[], PathIndex | null>();
+  const legPath = (leg: RouteLeg): PathIndex | null => {
+    if (leg.status === 'unavailable') return null;
+    let path = paths.get(leg.geometry);
+    if (path === undefined) { path = buildPath(leg.geometry); paths.set(leg.geometry, path); }
+    return path;
+  };
   for (const t of plan.trips) {
     const start = t.startHours * 3600;
     const tripEnd = t.endHours * 3600;

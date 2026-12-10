@@ -154,8 +154,10 @@ export function overlayEntries(scenario: Scenario, plan: Plan, o: OverlayOptions
   const items = catalogueMap(scenario);
   const records = deliveryRecords(plan);
   const reached = (hours: number): boolean => hours * 3600 <= o.timeSeconds;
+  // "complete" is a statement about the whole site, so it ignores the item filter
+  const whole = new Map(siteService(scenario, plan, { fraction: 1 }).map((s) => [s.siteId, s]));
   return siteService(scenario, plan, { itemId, fraction: o.fraction }).map((s): OverlayEntry => {
-    const incomplete = s.items.some((i) => i.unallocated > 0);
+    const incomplete = (whole.get(s.siteId) ?? s).items.some((i) => i.unallocated > 0);
     const base = { siteId: s.siteId, incomplete };
     if (s.items.length === 0 || (o.mode === 'item' && !itemId)) return { ...base, state: 'no-demand', value: '–', detail: 'No demand for this selection', bin: null };
 
@@ -172,7 +174,7 @@ export function overlayEntries(scenario: Scenario, plan: Plan, o: OverlayOptions
     const note = incomplete ? ' Some demand is unallocated and will not be delivered.' : '';
 
     if (o.mode === 'first' || o.mode === 'fraction' || o.mode === 'complete') {
-      const hours = o.mode === 'first' ? s.firstDeliveryHours : o.mode === 'fraction' ? s.fractionHours : s.completionHours;
+      const hours = o.mode === 'first' ? s.firstDeliveryHours : o.mode === 'fraction' ? s.fractionHours : (whole.get(s.siteId) ?? s).completionHours;
       const what = o.mode === 'first' ? 'First delivery' : o.mode === 'fraction' ? `${Math.round(o.fraction * 100)} % of each item` : 'Complete';
       if (hours === null) return { ...base, state, value: 'never', detail: `${what}: not reached in this plan.${note}`, bin: TIME_BIN_HOURS.length };
       return { ...base, state, value: clockLabel(hours), detail: `${what} at ${clockLabel(hours)} (h:mm), ${reached(hours) ? 'reached' : 'not yet reached'}.${note}`, bin: timeBin(hours) };

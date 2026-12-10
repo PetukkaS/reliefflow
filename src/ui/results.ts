@@ -10,7 +10,7 @@ const STATUS_TEXT: Record<VehicleStatus, string> = {
   returning: 'Returning to depot', finished: 'Finished, at depot', 'no-geometry': 'No geometry for this leg',
 };
 
-const legText = (l: RouteLeg): string => (l.status === 'road' ? 'road' : l.status === 'estimate' ? 'estimate (straight line)' : 'unavailable');
+const legText = (l: RouteLeg): string => (l.status === 'road' ? (l.source === 'graph' ? 'road network' : 'road (OSRM)') : l.status === 'estimate' ? 'estimate (straight line)' : 'unavailable');
 
 export interface ResultsView { updateLive(frame: PlaybackFrame | null): void }
 
@@ -52,7 +52,13 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
         kpi('Unallocated', `${fmtNum(m.unallocatedUnits)} units`, m.unallocatedUnits > 0 ? 'see reasons below' : 'none')));
     if (stats && stats.notes.length > 0) for (const n of stats.notes) wrap.append(h('div', { class: 'notice warn' }, n));
     if (plan.warnings.length) wrap.append(h('ul', { class: 'warnings', 'aria-label': 'Warnings' }, ...plan.warnings.map((w) => h('li', {}, '⚠ ' + w))));
-    if (stats) wrap.append(h('p', { class: 'muted small' }, `Routing: ${stats.requests} service request(s), ${stats.cacheHits} cached, ${stats.roadLegs} road leg(s), ${stats.estimateLegs} estimated, ${stats.unavailableLegs} unavailable.${stats.roadLegs > 0 ? ' Road routes: OSRM demo server, data © OpenStreetMap contributors (ODbL).' : ''}`));
+    if (stats) {
+      const legs = `${stats.roadLegs} road leg(s), ${stats.estimateLegs} estimated, ${stats.unavailableLegs} unavailable.`;
+      wrap.append(h('p', { class: 'muted small' }, app.state.roadData
+        ? `Routing: built-in road network, no requests; ${legs} ${app.state.roadData}, data © OpenStreetMap contributors (ODbL). Not truck routing.`
+        : `Routing: ${stats.requests} service request(s), ${stats.cacheHits} cached, ${legs}${stats.roadLegs > 0 ? ' Road routes: OSRM demo server, data © OpenStreetMap contributors (ODbL).' : ''}`));
+    }
+    if (app.state.detours.size > 0) wrap.append(h('h3', {}, 'Routes changed by road closures'), detourTable(scenario, plan));
 
     wrap.append(h('h3', {}, 'Utilisation (aggregate)'),
       utilisationBar('Mass', m.utilisation.mass, 'kg'),
@@ -95,6 +101,14 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
     root.append(wrap, explain());
   }
 
+  function detourTable(scenario: Scenario, plan: Plan): HTMLElement {
+    const km = (legs: RouteLeg[]): string => (legs.some((l) => l.status === 'unavailable') ? 'unreachable' : fmtKm(legs.reduce((n, l) => n + (l.status === 'unavailable' ? 0 : l.distanceKm), 0)));
+    return table(['Site (round trip)', 'Open', 'Closed'], [...app.state.detours].map(([siteId, before]) => {
+      const trip = plan.trips.find((t) => t.siteId === siteId);
+      return [name.site(scenario, siteId), km([before.outbound, before.inbound]), trip ? km([trip.outboundLeg, trip.returnLeg]) : 'unreachable'];
+    }));
+  }
+
   function explain(): HTMLElement {
     return h('details', { class: 'explain' }, h('summary', {}, 'How planning works and its limits'),
       h('ul', {},
@@ -102,7 +116,7 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
         h('li', {}, 'Priorities set the order in which trips are assigned, not a guarantee: a lower-priority delivery can still finish first on a nearer site or a free vehicle. The result is not proven optimal.'),
         h('li', {}, 'Capacity is aggregate mass, volume and pallet positions only. It is not proof of dimensional fit, axle loads, stacking, handling or securement.'),
         h('li', {}, 'Time = distance ÷ your entered average speed. Estimate legs are straight lines, not roads, and not a lower bound. Loading and unloading take the configured time once per trip; cargo counts as delivered when unloading ends. Depot loading bays are unlimited. No breaks, traffic or driver limits.'),
-        h('li', {}, 'Road routes come from a public car-profile OSRM server; they do not establish truck, bridge or flood-road access. Playback is a visualisation of the plan, not live tracking.'),
+        h('li', {}, 'Road network routes are calculated in your browser on a passenger-car extract of OpenStreetMap (Southeast Finland): the shortest car route by distance, timed as distance ÷ your entered speed; speed limits and road class do not affect the choice. No vehicle size or weight limits, turn restrictions or traffic; this is not heavy-vehicle routing and does not establish truck, bridge or flood-road access. The gap between a place and its nearest road is not counted. Playback is a visualisation of the plan, not live tracking.'),
         h('li', {}, 'Fictional example data. Not for navigation, dispatch or safety-critical decisions.')));
   }
 

@@ -6,6 +6,16 @@ Record verified commands, results, environment and requirement references for ea
 
 Architecture drift, dead code, duplicated sources of truth, dependency licences and vulnerabilities, function and module size, skipped or weakened tests, documentation drift (README commands still work), unbounded resource use, privacy (data leaving the browser), and simplification opportunities. Base findings on evidence; label suspicions as such.
 
+## v0.3.0 candidate verification (2026-12-10, Windows 11, Node 26.14.0)
+
+- Baseline before changes (main at 2412684): `npm run check` passed; `npm run e2e` 70/70.
+- Candidate: `npm run check` passed (131 unit tests); `npm run e2e` 83/83 (Edge, mocked tiles and OSRM); `npm audit --omit=dev` 0 vulnerabilities. No new runtime dependency.
+- Road data: Finland extract MD5 matched Geofabrik's; two builds byte-identical. Licence terms rechecked (docs/REFERENCES.md).
+- Test changes: the Southeast tests pin estimate mode because the example now defaults to road mode; the public-host test now expects built-in road legs instead of estimates; the browser consent flow uses a scenario outside the road data area.
+- Fresh-context review: see REVIEW.md; all seven findings corrected.
+- Screenshots of the case study (1440 px) and tablet layout (820 px) inspected; map tiles replaced by a plain colour.
+- Not run: live map tiles, live OSRM, axe or other accessibility audit of the new controls, screen reader, touch devices, non-Chromium browsers, performance on mobile hardware, clean-clone install.
+
 ## v0.2.0 publication (2026-12-03)
 
 - PR #1 merged as f11f197; CI and Pages run 47090369762: check and deploy succeeded. Licence change head b990bea: `npm run check`, `npm run e2e` 70/70 and CI passed.

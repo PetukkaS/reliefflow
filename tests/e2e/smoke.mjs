@@ -145,8 +145,21 @@ try {
   check('import restores exported scenario', (await page.locator('.list-item', { hasText: '<b>shelter</b>' }).count()) === 1);
   check('results marked as no plan after import', (await page.locator('.empty').count()) === 1);
 
-  // road routing with disclosure, mocked service
+  // inside the built-in area, road mode needs no consent and sends nothing
   await page.selectOption('#mode', 'road');
+  await page.click('#plan-btn');
+  await page.waitForSelector('#results .kpis', { timeout: 30000 });
+  check('built-in road plan: road legs drawn, no requests, provenance shown', osrmRequests === 0 && (await page.locator('path.route-road').count()) > 0
+    && (await page.locator('#results', { hasText: 'built-in road network, no requests' }).count()) === 1);
+
+  // outside the built-in area on localhost: external server only after disclosure (mocked service)
+  await page.getByRole('tab', { name: 'Scenario' }).click();
+  await page.setInputFiles('#editor input[type=file]', { name: 'west.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({
+    schemaVersion: 1, id: 'west', name: 'Outside the area', depot: { id: 'd', name: 'D', location: { lat: 61.5, lon: 23.76 } },
+    catalogue: [{ id: 'blankets', name: 'Blankets', unit: 'bale', massKg: 20, volumeM3: 0.2, palletSlots: 0 }],
+    sites: [1, 2, 3].map((n) => ({ id: `w${n}`, name: `W${n}`, location: { lat: 61.5 + n / 20, lon: 23.76 + n / 20 }, demand: [{ itemId: 'blankets', quantity: 5 }] })),
+    fleet: [{ id: 'v', name: 'V', count: 3, payloadKg: 1000, cargoVolumeM3: null, palletSlots: null, averageSpeedKmh: 50 }],
+    settings: { routingMode: 'road' } })) });
   await page.click('#plan-btn');
   await page.getByRole('button', { name: 'Send and plan' }).waitFor();
   check('road mode requires disclosure before any request', osrmRequests === 0);
@@ -369,7 +382,8 @@ try {
   await page.getByRole('tab', { name: 'Scenario' }).click();
   await loadExample('southeast');
   await page.click('#plan-btn');
-  await page.waitForSelector('#results .kpis');
+  await page.waitForSelector('#results .kpis', { timeout: 30000 });
+  check('Southeast example is planned on the road network', (await page.locator('#results .kpi', { hasText: '0 estimated' }).count()) === 1);
   const unallocated = await page.locator('#results .kpi', { hasText: 'Unallocated' }).textContent();
   check('Southeast: plans with everything allocated', /0 units/.test(unallocated), unallocated);
   await shot('se-planning');
@@ -424,6 +438,7 @@ try {
   await sens.getByLabel('Scenario').selectOption(baseId);
   await sens.getByLabel('From count').fill('1'); await sens.getByLabel('From count').press('Tab');
   await sens.getByLabel('To count').fill('8'); await sens.getByLabel('To count').press('Tab');
+  await page.waitForTimeout(1500); // road legs for the chosen scenario are calculated in the worker
   await page.getByRole('button', { name: 'Run sensitivity' }).click();
   check('Southeast: sensitivity lists 8 counts', (await sens.locator('tbody tr').count()) === 8);
   await sens.scrollIntoViewIfNeeded();
@@ -456,11 +471,74 @@ try {
   await pub.addInitScript((raw) => localStorage.setItem('reliefflow.scenario.v1', raw.replace('"estimate"', '"road"')), await readFile(v1, 'utf8'));
   await pub.goto(PUBLIC_URL);
   await pub.waitForSelector('#plan-btn');
-  check('public host disables the road mode option', await pub.locator('#mode option[value=road]').evaluate((o) => o.disabled));
   await pub.click('#plan-btn');
-  await pub.waitForSelector('#results .kpis');
-  check('public host plans a road-mode scenario with labelled estimates and no request', osrmRequests === osrmBeforePublic
-    && (await pub.locator('#results .notice', { hasText: 'disabled on this site' }).count()) === 1 && (await pub.locator('path.route-road').count()) === 0);
+  await pub.waitForSelector('#results .kpis', { timeout: 30000 });
+  check('public host plans on the built-in road network with no routing request', osrmRequests === osrmBeforePublic && (await pub.locator('path.route-road').count()) > 0);
+
+  // ---------- v0.3, on the public host ----------
+  const tab = (name) => pub.getByRole('tab', { name }).click();
+  const kpiText = (label) => pub.locator('#results .kpi', { hasText: label }).textContent();
+  await tab('Network');
+  const distanceBefore = await kpiText('Distance');
+  await pub.getByText('Close a road by coordinates').click();
+  await pub.getByLabel('Closure latitude').fill('60.8734');
+  await pub.getByLabel('Closure longitude').fill('26.61407');
+  await pub.getByRole('button', { name: 'Close road at coordinates' }).click();
+  await pub.locator('.closure-pin').waitFor();
+  check('a bridge closure is named and drawn, and the old plan goes out of date', (await pub.locator('.saved', { hasText: 'Keltin silta' }).count()) === 1
+    && (await pub.locator('#results .notice', { hasText: 'Out of date' }).count()) === 1);
+  await pub.click('#plan-btn');
+  await pub.locator('#results h3', { hasText: 'Routes changed' }).waitFor();
+  check('the closure changes the planned distance and shows original routes', (await kpiText('Distance')) !== distanceBefore && (await pub.locator('path.route-original').count()) > 0, `${distanceBefore} -> ${await kpiText('Distance')}`);
+  await pub.getByLabel('Show drive time on the road network').check();
+  await pub.waitForSelector('#map canvas');
+  check('accessibility legend shown for the road network', (await pub.locator('.legend li', { hasText: 'longer drive because of closures' }).count()) === 1);
+  await pub.screenshot({ path: join(process.cwd(), '.local', 'v03-access.png') });
+  await pub.getByLabel('Show drive time on the road network').uncheck();
+  await pub.getByRole('button', { name: 'Remove all' }).click();
+  check('closures can be removed', (await pub.locator('.closure-pin').count()) === 0);
+
+  // closing by clicking the map, and the keyboard-reachable site connection closure
+  await pub.getByRole('button', { name: 'Close a road on the map' }).click();
+  const depot = await pub.locator('.pin-depot').boundingBox();
+  await pub.mouse.click(depot.x + depot.width / 2, depot.y + depot.height / 2 + 90);
+  await pub.locator('.closure-pin').waitFor();
+  check('clicking near a road closes it', true);
+  await pub.getByRole('button', { name: 'Remove all' }).click();
+  await pub.getByRole('button', { name: 'Close connection to site' }).click();
+  await pub.click('#plan-btn');
+  await pub.locator('#results li', { hasText: 'connection to the site is closed' }).first().waitFor();
+  check('a closed site connection is reported as unmet demand', true);
+  await pub.getByRole('button', { name: 'Remove all' }).click();
+
+  // the guided case study from start to finish
+  await pub.getByRole('button', { name: 'Start case study' }).click();
+  const card = pub.locator('.case');
+  const next = async (label, then) => {
+    await card.getByRole('button', { name: label }).click();
+    if (label === 'Load the example and plan') await pub.getByRole('button', { name: 'Continue' }).click();
+    await card.locator('h3', { hasText: then }).waitFor({ timeout: 30000 });
+  };
+  await next('Load the example and plan', 'The open network');
+  await pub.screenshot({ path: join(process.cwd(), '.local', 'v03-open.png') });
+  check('case study shows the drive-time legend', (await card.locator('.legend li').count()) === 7);
+  await next('Flood closes two bridges', 'Two bridges near Kouvola close');
+  await pub.screenshot({ path: join(process.cwd(), '.local', 'v03-kouvola.png') });
+  await next('Flood reaches Kotka', 'The bridges into central Kotka close');
+  const cut = await card.textContent();
+  check('case study: Kotka becomes unreachable and is reported', /Kotka \| Distribution point/.test(cut) && /Kotka \| Temporary clinic|clinic/i.test(cut) && !/Hamina/.test(cut), cut.slice(0, 200));
+  await pub.screenshot({ path: join(process.cwd(), '.local', 'v03-kotka.png') });
+  const clockSlider = pub.getByLabel('Elapsed simulated time');
+  await clockSlider.fill(String(Math.round(Number(await clockSlider.getAttribute('max')) / 8)));
+  check('case study: vehicles are drawn along the roads', (await pub.locator('.vehicle').count()) >= 1);
+  await next('Compare with the open network', 'What the closures cost');
+  await pub.locator('#disruption table').first().waitFor({ timeout: 30000 });
+  const unmet = await pub.locator('#disruption tr', { hasText: 'Sites with unmet demand' }).textContent();
+  check('disruption impact compares the open and closed network', /0\s*2\s*\+2/.test(unmet), unmet);
+  await pub.screenshot({ path: join(process.cwd(), '.local', 'v03-impact.png') });
+  await card.getByRole('button', { name: 'Remove closures and finish' }).click();
+  check('case study ends with the closures removed', await card.isHidden() && (await pub.locator('.closure-pin').count()) === 0);
+  check('v0.3 walkthrough sent no routing requests', osrmRequests === osrmBeforePublic);
   await pub.close();
 
   check('no unexpected external requests', external.length === 0, external.join(','));

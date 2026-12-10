@@ -1,13 +1,18 @@
-import type { LatLon } from '../domain/model';
+import type { LatLon, RouteSource } from '../domain/model';
 
 /** Outcome of one directed route request. 'no-route' is an authoritative answer; 'failure' is a service problem. */
 export type RouteResult =
-  | { kind: 'ok'; geometry: LatLon[]; distanceKm: number }
+  | { kind: 'ok'; geometry: LatLon[]; distanceKm: number; accessKm?: number }
   | { kind: 'no-route'; reason: string }
   | { kind: 'failure'; reason: string; rateLimited?: boolean };
 
 export interface RoutingProvider {
   readonly id: string;
+  readonly source?: RouteSource;
+  /** Calculated in this browser: no request throttle or budget, and a failure stops planning. */
+  readonly local?: boolean;
+  /** False when a user-chosen straight line must not replace a "no route" answer. */
+  readonly allowEstimate?: boolean;
   route(from: LatLon, to: LatLon, signal: AbortSignal): Promise<RouteResult>;
 }
 
@@ -59,6 +64,7 @@ export function createOsrmProvider(baseUrl: string = DEFAULT_OSRM_URL, fetchFn: 
   const base = baseUrl.replace(/\/+$/, '');
   return {
     id: providerId(base),
+    source: 'osrm',
     async route(from, to, signal) {
       const url = `${base}/route/v1/driving/${from.lon},${from.lat};${to.lon},${to.lat}?overview=full&geometries=geojson&steps=false`;
       const ctl = new AbortController();

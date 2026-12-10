@@ -21,6 +21,10 @@ function findDuplicates(ids: string[]): string[] {
   return [...dup];
 }
 
+/** Requested units and vehicles still available under the scenario-wide limits. */
+export const unitRoom = (s: Scenario): number => LIMITS.totalUnits - s.sites.reduce((n, x) => n + x.demand.reduce((m, d) => m + d.quantity, 0), 0);
+export const vehicleRoom = (s: Scenario): number => LIMITS.vehicles - s.fleet.reduce((n, v) => n + v.count, 0);
+
 /** Semantic checks beyond the JSON Schema: unique ids, references, safe totals, vehicle limit. */
 export function semanticErrors(s: Scenario): string[] {
   const errs: string[] = [];
@@ -32,6 +36,9 @@ export function semanticErrors(s: Scenario): string[] {
     for (const d of findDuplicates(ids)) errs.push(`Duplicate ${label} id: ${d}`);
   }
   if (s.depot && s.sites.some((x) => x.id === s.depot?.id)) errs.push(`Depot id clashes with a site id: ${s.depot.id}`);
+  const closures = s.closures ?? [];
+  for (const d of findDuplicates(closures.map((c) => c.id))) errs.push(`Duplicate closure id: ${d}`);
+  for (const c of closures) if (c.kind === 'site' && !s.sites.some((x) => x.id === c.siteId)) errs.push(`Closure ${c.id}: unknown site ${c.siteId}`);
   const items = new Set(s.catalogue.map((i) => i.id));
   let total = 0;
   for (const site of s.sites) {

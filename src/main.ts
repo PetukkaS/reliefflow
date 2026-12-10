@@ -1,12 +1,14 @@
 import './styles.css';
 import { createApp } from './application/app';
+import { roadClosurePoints, usesBuiltInNetwork } from './application/network';
 import type { Scenario } from './domain/model';
-import { DEFAULT_OSRM_URL, roadRoutingAllowed } from './infrastructure/routing';
+import { DEFAULT_OSRM_URL } from './infrastructure/routing';
 import { exportJson } from './infrastructure/persistence';
 import { dialog, h, icon } from './ui/dom';
 import { createMap } from './ui/map';
 import { createPlayback } from './ui/playback-controller';
 import { createAnalysisView } from './ui/analysis-view';
+import { createCaseStudy } from './ui/case-study';
 import { createCompareView } from './ui/compare-view';
 import { createResults } from './ui/results';
 import { createServicePanel } from './ui/service-panel';
@@ -33,7 +35,10 @@ function showDisclaimer(): void {
   void dialog('Preview for planning and education only', [
     h('p', {}, 'ReliefFlow is a preliminary planning and education tool, not a validated operational routing, dispatch or load-planning system. Do not use it for navigation, heavy-vehicle routing or safety-critical decisions.'),
     h('p', {}, 'Example data is fictional. Straight-line estimates are not roads, and car road routes do not prove truck, bridge or flood-road access.'),
-    ...(roadRoutingAllowed() ? [] : [h('p', {}, 'Live road routing is disabled on this site because permission to use the public routing server is unresolved. Distances are straight-line estimates.')]),
+    h('p', {}, 'The road network is a passenger-car extract of OpenStreetMap for Southeast Finland. It does not check vehicle size or weight, turn restrictions, traffic, or the real condition of any road. Closures are your own assumptions.'),
+    h('p', {}, 'Road data © OpenStreetMap contributors, ',
+      h('a', { href: 'https://opendatacommons.org/licenses/odbl/1-0/', target: '_blank', rel: 'noopener' }, 'Open Database License 1.0'), '. ',
+      h('a', { href: 'data/README.txt', target: '_blank', rel: 'noopener' }, 'About the data file'), '.'),
   ], [{ label: 'Close', value: 'close', primary: true }]);
 }
 
@@ -51,18 +56,20 @@ createEditor($('editor'), app, map, {
   exportJson: () => exportFile(),
   loadExample: (key) => { void confirmDiscard('Load the example scenario?').then((ok) => { if (ok) app.loadExample(key); }); },
   newScenario: () => { void confirmDiscard('Start a new scenario?').then((ok) => { if (ok) app.newScenario(); }); },
+  startCaseStudy: () => caseStudy.start(),
 });
 const results = createResults($('results'), app);
 const service = createServicePanel($('service'), app, map);
 createPlayback($('playback'), app, map, (frame, time) => { results.updateLive(frame); service.update(time); });
 const analysis = createAnalysisView($('analysis'), app);
 const compare = createCompareView($('compare'), app, { exportScenario: exportFile, confirmDiscard });
+const caseStudy = createCaseStudy($('app'), app, map, { setView: (v) => setView(v), confirmDiscard });
 
 // ---- toolbar ----
 const planBtn = h('button', { type: 'button', class: 'btn primary big', id: 'plan-btn' }, icon('route', 18), 'Plan');
 const cancelBtn = h('button', { type: 'button', class: 'btn big', hidden: true }, 'Cancel');
 const modeSel = h('select', { id: 'mode', 'aria-label': 'Routing mode' },
-  h('option', { value: 'estimate' }, 'Estimate only (no requests)'), h('option', { value: 'road', disabled: !roadRoutingAllowed() }, roadRoutingAllowed() ? 'Road routes (OSRM)' : 'Road routes (disabled on this site)'));
+  h('option', { value: 'estimate' }, 'Straight-line estimate'), h('option', { value: 'road' }, 'Road network'));
 const unavail = h('label', { class: 'check small', hidden: true }, h('input', { type: 'checkbox', id: 'unavail' }), 'If no road route, use hypothetical straight line');
 const nameEl = h('span', { class: 'scenario-name' });
 $('toolbar').append(
@@ -73,7 +80,8 @@ $('toolbar').append(
 function syncToolbar(): void {
   nameEl.textContent = app.state.scenario.name;
   modeSel.value = app.state.scenario.settings.routingMode;
-  unavail.hidden = modeSel.value !== 'road' || !roadRoutingAllowed();
+  // a hypothetical straight line may replace "no road route" only while nothing is closed
+  unavail.hidden = modeSel.value !== 'road' || roadClosurePoints(app.state.scenario).length > 0;
   const busy = app.state.busy !== null;
   planBtn.disabled = busy;
   cancelBtn.hidden = !busy;
@@ -88,8 +96,9 @@ modeSel.addEventListener('change', () => {
 cancelBtn.addEventListener('click', () => app.cancelPlan());
 
 planBtn.addEventListener('click', () => {
-  if (app.state.scenario.settings.routingMode === 'road' && roadRoutingAllowed() && !app.state.roadAcknowledged) {
+  if (app.state.scenario.settings.routingMode === 'road' && !usesBuiltInNetwork(app.state.scenario) && !app.state.roadAcknowledged) {
     void dialog('Send coordinates to a routing service?', [
+      h('p', {}, 'This scenario reaches outside the built-in Southeast Finland road data.'),
       h('p', {}, `Road routing sends the depot and site coordinates (not names or cargo) to the public routing server at ${DEFAULT_OSRM_URL}. Requests are throttled and limited to 20 per plan; the demo server is for light, non-commercial use and uses a car profile, which does not prove truck access.`),
       h('p', {}, 'Do not use real or sensitive locations unless you accept this. Estimate-only mode sends nothing.')],
     [{ label: 'Cancel', value: 'cancel' }, { label: 'Use estimate only', value: 'estimate' }, { label: 'Send and plan', value: 'ok', primary: true }]).then((v) => {

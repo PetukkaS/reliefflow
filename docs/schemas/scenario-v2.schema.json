@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://reliefflow.example/schema/scenario-v2.json",
   "title": "ReliefFlow scenario v2",
-  "description": "Structural contract. Adds per-trip handling times and site/item priorities to v1. Semantic validation also required; this schema identifier is illustrative, not a hosted dependency.",
+  "description": "Structural contract. Adds per-trip handling times and site/item priorities to v1. Semantic validation also required; this schema identifier is illustrative, not a hosted dependency. The optional closures list was added in application 0.3; 0.2 rejects files that contain it.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -48,6 +48,20 @@
     },
     "settings": {
       "$ref": "#/$defs/settings"
+    },
+    "closures": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/roadClosure"
+          },
+          {
+            "$ref": "#/$defs/siteClosure"
+          }
+        ]
+      }
     }
   },
   "required": [
@@ -300,6 +314,54 @@
       "type": "number",
       "minimum": 0,
       "maximum": 1440
+    },
+    "roadClosure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "kind": {
+          "const": "road"
+        },
+        "location": {
+          "$ref": "#/$defs/location"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "location"
+      ]
+    },
+    "siteClosure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "kind": {
+          "const": "site"
+        },
+        "siteId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "siteId"
+      ]
     }
   }
 }

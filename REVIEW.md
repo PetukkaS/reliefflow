@@ -15,6 +15,24 @@ Single-agent self-review followed by one fresh-context read-only review before a
 
 Record each finding with location, severity (Blocker, Major, Minor, Nit), consequence and smallest fix.
 
+## Release review, v0.3.0 candidate (2026-12-10)
+
+One fresh-context read-only review of the uncommitted diff against main. No Blocker. The reviewer ran `npm run check` and compared 150 random routes on the committed graph with a brute-force search (all matched). Not covered by it: the graph build against source data, browser behaviour, documentation.
+
+| # | Finding | Severity | Resolution |
+|---|---|---|---|
+| 1 | Help text claimed routes were chosen by road class and speed limit | Major | Text corrected |
+| 2 | Case-study road colours had no legend | Major | Legend in the case card |
+| 3 | Last case-study button could remove another scenario's closures | Major | Scenario checked first |
+| 4 | A failed road calculation stayed cached in Comparison | Minor | Retried on next change or view |
+| 5 | Failed closure drawing was not redrawn | Minor | Key reset |
+| 6 | Comparison ignored the chosen straight-line fallback | Minor | Passed through, with a note |
+| 7 | An edit removed the case-study colouring | Nit | Tab only acts when its view is on |
+
+Found during development and fixed before review: routing by car time could make a delivery shorter under a closure (now shortest distance); path reconstruction on one-way loop roads; case-study closures that left return directions open; layout covering the map and tables.
+
+Open: barrier nodes, conditional access and road ferries are not modelled; clicking an overpass may pick the crossing road; mobile performance unmeasured.
+
 ## Release review, v0.2.0 candidate (2026-12-02)
 
 One fresh-context read-only review of `git diff main...HEAD` against SPEC §5.4 to §5.7, one consolidated correction round, then targeted verification. No Blocker.

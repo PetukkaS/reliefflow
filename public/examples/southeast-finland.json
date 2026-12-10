@@ -505,7 +505,7 @@
     }
   ],
   "settings": {
-    "routingMode": "estimate",
+    "routingMode": "road",
     "loadMinutes": 30,
     "unloadMinutes": 20
   }

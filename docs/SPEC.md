@@ -1,6 +1,6 @@
 # ReliefFlow | Product specification
 
-Version 0.2.0 | 2026-12-02. §1 to §5.3 describe the v0.1 baseline; §5.4 to §5.7 are the approved v0.2 scope and take precedence where they differ (handling time, priorities, schema version, saved scenarios).
+Version 0.3.0 | 2026-12-10. §1 to §5.3 describe the v0.1 baseline; §5.4 to §5.7 are the approved v0.2 scope and §5.8 the approved v0.3 scope. Later sections take precedence where they differ.
 
 ## 1. Purpose and boundaries
 
@@ -96,6 +96,16 @@ Scenario schema version 2 (`docs/schemas/scenario-v2.schema.json`) adds item and
 Two fictional examples are selectable: the small flood exercise (default) and the Southeast Finland regional exercise. The original version 1 file of the latter is kept unchanged as a compatibility fixture. The education-only notice stays reachable at all supported widths.
 
 Not in v0.2: multiple depots, finite inventory, multi-echelon distribution, road closures, alternative routing, geographical coverage grids (v0.3), cargo repacking, convoys, optimisation solvers, backend or accounts.
+
+### 5.8 v0.3 road network and disruptions (owner request, 2026-12-10)
+
+- **Routing modes** stay `estimate` (straight lines) and `road`. Road mode uses the built-in passenger-car graph of Southeast Finland ([ROAD_DATA.md](ROAD_DATA.md)) in a Web Worker, on every host, without requests or keys. Only a scenario reaching outside that area, with no road closures, served from localhost, uses the external OSRM server of §5.2 with consent. This replaces the 2026-12-03 amendment's estimate fallback on public hosts.
+- Routes are the shortest car routes by distance. This is not truck routing. An unreachable place is reported unavailable and its cargo unallocated. A straight line replaces "no route" only if the user asks and nothing road-related is closed. If the road data cannot be loaded, planning fails.
+- **Closures** (optional `closures`, at most 50, in schema version 2; application 0.2 rejects files that contain them): a road closure cuts the road section nearest a point, and same-named carriageways beside it, in road mode only; a site closure makes a site's demand unallocated in every mode.
+- A plan made with road closures shows the routes the closures changed. Comparison shows the current scenario with and without its closures: unmet demand, distance, times, utilisation and per-site delivery times, on identical other inputs.
+- Accessibility view: road mode colours roads by one-way driving time from the depot at a chosen vehicle speed (§5.5 thresholds) and marks unreachable and closure-lengthened roads; estimate mode shows distance rings labelled as estimates. Independent hypothetical queries, not simultaneous promises.
+- A guided case study applies fictional bridge closures to the Southeast Finland example, which now defaults to road mode.
+- Deferred: multi-stop trips, a configurable routing server, drawn avoid polygons, manual waypoints, time-dependent closures, road data for other regions.
 
 ## 6. Architecture and technology
 

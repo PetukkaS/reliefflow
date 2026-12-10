@@ -32,7 +32,10 @@ function pairs(s: Scenario): { siteId: string; out: [LatLon, LatLon]; back: [Lat
 export function captureRoutes(previous: RouteSnapshot, scenario: Scenario, legs: LegMap, capturedAt: string, provider: string): RouteSnapshot {
   const out: Record<string, SnapshotLeg> = { ...previous.legs };
   const add = (a: LatLon, b: LatLon, leg: RouteLeg): void => {
-    if (leg.status === 'estimate') return;
+    // built-in graph routes are recalculated when needed, never stored
+    if (leg.status !== 'estimate' && leg.source === 'graph') return;
+    // a "no route" answer replaces an older distance even if the plan shows a hypothetical straight line
+    if (leg.status === 'estimate' && !leg.noRoute) return;
     out[pairKey(a, b)] = leg.status === 'road' ? { status: 'road', distanceKm: leg.distanceKm, capturedAt, provider } : { status: 'unavailable', capturedAt, provider };
   };
   for (const p of pairs(scenario)) {
@@ -59,9 +62,19 @@ export function snapshotFor(scenario: Scenario, snapshot: RouteSnapshot): RouteS
 
 export interface Provenance { road: number; estimate: number; unavailable: number }
 
-export function legsFromSnapshot(scenario: Scenario, snapshot: RouteSnapshot): { legs: LegMap; provenance: Provenance } {
+/** `network` holds legs already calculated on the built-in road graph; they take the place of stored routes. */
+export function legsFromSnapshot(scenario: Scenario, snapshot: RouteSnapshot, network?: LegMap): { legs: LegMap; provenance: Provenance } {
   const legs = new Map<string, SiteLegs>();
   const provenance: Provenance = { road: 0, estimate: 0, unavailable: 0 };
+  if (network && scenario.settings.routingMode === 'road') {
+    for (const p of pairs(scenario)) {
+      const found = network.get(p.siteId);
+      if (!found) continue;
+      legs.set(p.siteId, found);
+      for (const l of [found.outbound, found.inbound]) provenance[l.status]++;
+    }
+    return { legs, provenance };
+  }
   const useRoad = scenario.settings.routingMode === 'road';
   const leg = (a: LatLon, b: LatLon): RouteLeg => {
     const stored = useRoad ? snapshot.legs[pairKey(a, b)] : undefined;
@@ -120,13 +133,13 @@ export function difference(a: number | null, b: number | null): Difference {
   return { absolute: d, percent: a !== 0 ? (d / Math.abs(a)) * 100 : null };
 }
 
-export interface Side { scenario: Scenario; routes: RouteSnapshot }
+export interface Side { scenario: Scenario; routes: RouteSnapshot; network?: LegMap }
 export interface Evaluated { plan: Plan; summary: Summary; provenance: Provenance }
 export type Evaluation = { ok: true; value: Evaluated } | { ok: false; error: string };
 
-export function evaluateScenario(scenario: Scenario, routes: RouteSnapshot): Evaluation {
+export function evaluateScenario(scenario: Scenario, routes: RouteSnapshot, network?: LegMap): Evaluation {
   try {
-    const { legs, provenance } = legsFromSnapshot(scenario, routes);
+    const { legs, provenance } = legsFromSnapshot(scenario, routes, network);
     const plan = planScenario(scenario, legs, 0);
     return { ok: true, value: { plan, summary: summarise(scenario, plan), provenance } };
   } catch (e) {
@@ -154,6 +167,8 @@ function assumptionNotes(a: Scenario, b: Scenario): string[] {
   if (a.settings.loadMinutes !== b.settings.loadMinutes || a.settings.unloadMinutes !== b.settings.unloadMinutes) notes.push('Handling times differ.');
   const priorities = (s: Scenario): unknown => [byId(s.sites).map((x) => [x.id, x.priority]), byId(s.catalogue).map((i) => [i.id, i.priority])];
   if (!same(priorities(a), priorities(b))) notes.push('Priorities differ.');
+  const closures = (s: Scenario): unknown => (s.closures ?? []).map((c) => (c.kind === 'road' ? [c.kind, c.location] : [c.kind, c.siteId])).map((c) => JSON.stringify(c)).sort();
+  if (!same(closures(a), closures(b))) notes.push('Closures differ.');
   return notes;
 }
 
@@ -162,17 +177,19 @@ export interface Comparison { baseline: Evaluation; other: Evaluation; notes: st
 /** Both sides read one merged set of stored routes, so identical geography gets identical distances. */
 export function compareScenarios(a: Side, b: Side): Comparison {
   const merged: RouteSnapshot = { legs: { ...b.routes.legs, ...a.routes.legs } };
-  const baseline = evaluateScenario(a.scenario, merged);
-  const other = evaluateScenario(b.scenario, merged);
+  const baseline = evaluateScenario(a.scenario, merged, a.network);
+  const other = evaluateScenario(b.scenario, merged, b.network);
   const notes = assumptionNotes(a.scenario, b.scenario);
   const conflicting = Object.entries(a.routes.legs).filter(([k, leg]) => {
     const theirs = b.routes.legs[k];
     return theirs !== undefined && !sameRoute(leg, theirs);
   }).length;
   if (conflicting > 0) notes.push(`Stored road routes differ for ${conflicting} connection(s); the baseline's values are used for both.`);
-  for (const [label, scenario, result] of [['Baseline', a.scenario, baseline], ['Comparison', b.scenario, other]] as const) {
-    if (result.ok && scenario.settings.routingMode === 'road' && result.value.provenance.estimate > 0) {
-      notes.push(`${label}: ${result.value.provenance.estimate} leg(s) have no stored road route and use straight-line estimates. Run Plan on that scenario and save it to store them.`);
+  for (const [label, side, result] of [['Baseline', a, baseline], ['Comparison', b, other]] as const) {
+    if (result.ok && side.scenario.settings.routingMode === 'road' && result.value.provenance.estimate > 0) {
+      notes.push(side.network
+        ? `${label}: ${result.value.provenance.estimate} leg(s) have no road route and use the hypothetical straight line you chose.`
+        : `${label}: ${result.value.provenance.estimate} leg(s) have no stored road route and use straight-line estimates. Run Plan on that scenario and save it to store them.`);
     }
   }
   // whole units per site and item: summed mass or volume would differ by rounding with trip order
@@ -188,7 +205,7 @@ export const MAX_SENSITIVITY_STEPS = 21;
 export interface SensitivityRow { count: number; result: Evaluation }
 
 /** Replans with `from`..`to` vehicles of one type, using the same routes for every step. */
-export function fleetSensitivity(scenario: Scenario, routes: RouteSnapshot, typeId: string, from: number, to: number): SensitivityRow[] {
+export function fleetSensitivity(scenario: Scenario, routes: RouteSnapshot, typeId: string, from: number, to: number, network?: LegMap): SensitivityRow[] {
   const type = scenario.fleet.find((v) => v.id === typeId);
   if (!type) throw new PlanningError('Unknown vehicle type');
   if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from) throw new PlanningError('Enter a whole-number range with 0 ≤ from ≤ to.');
@@ -198,7 +215,7 @@ export function fleetSensitivity(scenario: Scenario, routes: RouteSnapshot, type
   const rows: SensitivityRow[] = [];
   for (let count = from; count <= to; count++) {
     const variant = { ...scenario, fleet: scenario.fleet.map((v) => (v.id === typeId ? { ...v, count } : v)) };
-    rows.push({ count, result: evaluateScenario(variant, routes) });
+    rows.push({ count, result: evaluateScenario(variant, routes, network) });
   }
   return rows;
 }

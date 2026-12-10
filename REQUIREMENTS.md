@@ -35,3 +35,14 @@ Authoritative requirement text: `docs/SPEC.md` §2. Statuses: not started, in pr
 | R-24 | Stored routes invalidated; live routing gated; notice visible | Verified | southeast.test.ts; e2e public host and notice at four sizes |
 
 R-06, R-07, R-09, R-10 and R-14 keep their evidence; the same tests pass with v2 types.
+
+## v0.3 (docs/SPEC.md §5.8)
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R-25 | Built-in road routing with provenance | Verified | tests/unit/road.test.ts (synthetic and committed graph, recorded routes); e2e public host, no requests |
+| R-26 | Closures change the plan; unreachable is explicit | Verified | road.test.ts "planning on the road graph"; e2e closures by coordinates, map click, site connection |
+| R-27 | Open versus closed comparison | Verified | road.test.ts compare; e2e disruption impact |
+| R-28 | Playback follows road geometry | Verified | road.test.ts playback |
+| R-29 | Accessibility view | Implemented | road.test.ts drive distances; e2e legend; screenshots inspected |
+| R-30 | Guided case study | Verified | road.test.ts closures on named bridges; e2e walkthrough |

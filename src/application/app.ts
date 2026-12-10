@@ -1,14 +1,16 @@
 import { captureRoutes, emptySnapshot, snapshotFor, type RouteSnapshot } from '../domain/comparison';
-import type { LatLon, Plan, Scenario } from '../domain/model';
+import type { Closure, LatLon, LegMap, Plan, Scenario, SiteLegs } from '../domain/model';
 import { DEFAULT_PRIORITY, LIMITS, PlanningError } from '../domain/model';
-import { parseScenarioText, planningReadiness, validateScenario } from '../domain/validation';
-import { createOsrmProvider, OSRM_PROVIDER_ID, roadRoutingAllowed } from '../infrastructure/routing';
+import { parseScenarioText, planningReadiness, unitRoom, validateScenario, vehicleRoom } from '../domain/validation';
+import { createRoadNetworkProvider, type NetworkCall } from '../infrastructure/road-network';
+import { createOsrmProvider, OSRM_PROVIDER_ID } from '../infrastructure/routing';
 import { loadLibrary, loadStored, onLibraryChange, saveLibrary, saveStored, type SavedScenario } from '../infrastructure/persistence';
 import { EXAMPLES, type ExampleKey } from './examples';
+import { browserRoadNetwork, builtInLegs, roadClosurePoints, usesBuiltInNetwork } from './network';
 import { newRouteCache, runPlan, type RoutingStats } from './planner';
 
 export type AppEvent = 'structure' | 'values' | 'plan' | 'selection' | 'status' | 'library';
-export type Placing = 'site' | 'depot' | null;
+export type Placing = 'site' | 'depot' | 'closure' | null;
 export interface Message { kind: 'info' | 'error'; text: string }
 
 export interface AppState {
@@ -28,6 +30,10 @@ export interface AppState {
   library: SavedScenario[];
   /** Road legs from plans made in this session or stored with saved scenarios. */
   routes: RouteSnapshot;
+  /** Built-in road legs without the road closures, for sites whose route the closures changed. */
+  detours: Map<string, SiteLegs>;
+  /** Which data the last plan's built-in road legs came from; null when it used none. */
+  roadData: string | null;
 }
 
 const clone = <T>(x: T): T => structuredClone(x);
@@ -61,14 +67,15 @@ function freshId(prefix: string, taken: Iterable<string>): string {
   throw new PlanningError('Could not allocate an id');
 }
 
-export function createApp() {
+export function createApp(options: { network?: NetworkCall } = {}) {
+  const network = options.network ?? browserRoadNetwork();
   const stored = loadStored();
   const library = loadLibrary();
   const initial = stored?.ok ? stored.scenario : exampleScenario();
   const state: AppState = {
     scenario: initial, revision: 1, plan: null, stats: null, busy: null, message: null,
     selectedSiteId: null, selectedTripId: null, placing: null, roadAcknowledged: false, unavailableAsEstimate: false, storageOk: true,
-    library: library.entries,
+    library: library.entries, detours: new Map(), roadData: null,
     routes: { legs: Object.assign({}, ...library.entries.map((e) => e.routes.legs)) as RouteSnapshot['legs'] },
   };
   if (stored && !stored.ok) state.message = { kind: 'error', text: 'Saved scenario was invalid and was ignored; the example was loaded.' };
@@ -106,6 +113,18 @@ export function createApp() {
   };
   const entryOf = (id: string): SavedScenario | undefined => state.library.find((e) => e.scenario.id === id);
   const takenIds = (): string[] => state.library.map((e) => e.scenario.id);
+  const closuresChanged = (list: Closure[]): void => {
+    if (list.length > 0) state.scenario.closures = list;
+    else delete state.scenario.closures;
+    invalidate('structure');
+  };
+  /** Adds a closure unless the limit is reached; returns whether it was added. */
+  const addClosure = (make: (id: string) => Closure): boolean => {
+    const list = state.scenario.closures ?? [];
+    if (list.length >= LIMITS.closures) { say('error', `At most ${LIMITS.closures} closures are supported.`); return false; }
+    closuresChanged([...list, make(freshId('closure', list.map((c) => c.id)))]);
+    return true;
+  };
   const addEntry = (scenario: Scenario, routes: RouteSnapshot): boolean => {
     if (state.library.length >= LIMITS.savedScenarios) { say('error', `At most ${LIMITS.savedScenarios} scenarios can be saved. Delete one first.`); return false; }
     return storeLibrary([...state.library, { scenario, routes }]);
@@ -122,6 +141,8 @@ export function createApp() {
 
   const app = {
     state,
+    /** The built-in road network (map drawing and accessibility). */
+    network,
     subscribe(fn: (e: AppEvent) => void): () => void { listeners.add(fn); return () => listeners.delete(fn); },
     say,
     clearMessage(): void { state.message = null; emit('status'); },
@@ -147,8 +168,34 @@ export function createApp() {
     deleteSite(id: string): void {
       state.scenario.sites = state.scenario.sites.filter((x) => x.id !== id);
       if (state.selectedSiteId === id) state.selectedSiteId = null;
-      invalidate('structure');
+      closuresChanged((state.scenario.closures ?? []).filter((c) => c.kind !== 'site' || c.siteId !== id));
     },
+
+    /** Closes the road nearest to `point` (no farther than `withinM`). Returns whether one was closed. */
+    async closeRoad(point: LatLon, withinM = 100): Promise<boolean> {
+      const scenario = state.scenario;
+      try {
+        const found = await network({ op: 'locate', point, withinM });
+        if (scenario !== state.scenario) return false;
+        if (!found) { say('error', 'No road of the built-in network is close enough. Zoom in and pick a road inside Southeast Finland.'); return false; }
+        const label = `${found.bridge ? 'Bridge' : 'Road'} closure${found.name ? `: ${found.name}` : ''}`.slice(0, 120);
+        const added = addClosure((id) => ({ id, name: label, kind: 'road', location: roundLoc(found.point) }));
+        if (added) say('info', `${label} added.${scenario.settings.routingMode === 'road' ? ' Press Plan.' : ' It only affects road network routing.'}`);
+        return added;
+      } catch (e) {
+        say('error', `The road network could not be loaded (${e instanceof Error ? e.message : 'error'}).`);
+        return false;
+      }
+    },
+    closeConnection(siteId: string): void {
+      const site = state.scenario.sites.find((x) => x.id === siteId);
+      if (!site || state.scenario.closures?.some((c) => c.kind === 'site' && c.siteId === siteId)) return;
+      addClosure((id) => ({ id, name: `Connection closed: ${site.name}`.slice(0, 120), kind: 'site', siteId }));
+    },
+    /** Replaces all closures (used by the case study). */
+    setClosures(list: readonly Closure[]): void { closuresChanged(structuredClone([...list])); },
+    removeClosure(id: string): void { closuresChanged((state.scenario.closures ?? []).filter((c) => c.id !== id)); },
+    clearClosures(): void { closuresChanged([]); },
     setDepot(loc: LatLon): void {
       const s = state.scenario;
       s.depot = s.depot ? { ...s.depot, location: roundLoc(loc) } : { id: 'depot-01', name: 'Depot', location: roundLoc(loc) };
@@ -172,7 +219,7 @@ export function createApp() {
     addVehicle(): void {
       const s = state.scenario;
       if (s.fleet.length >= LIMITS.fleet) return say('error', `At most ${LIMITS.fleet} fleet types are supported.`);
-      s.fleet.push({ id: freshId('vehicle', s.fleet.map((x) => x.id)), name: 'New vehicle type', count: 1, payloadKg: 1000, cargoVolumeM3: null, palletSlots: null, averageSpeedKmh: 50 });
+      s.fleet.push({ id: freshId('vehicle', s.fleet.map((x) => x.id)), name: 'New vehicle type', count: Math.min(1, vehicleRoom(s)), payloadKg: 1000, cargoVolumeM3: null, palletSlots: null, averageSpeedKmh: 50 });
       invalidate('structure');
     },
     deleteVehicle(id: string): void { state.scenario.fleet = state.scenario.fleet.filter((x) => x.id !== id); invalidate('structure'); },
@@ -182,7 +229,7 @@ export function createApp() {
       if (site.demand.length >= LIMITS.demandLines) return say('error', `At most ${LIMITS.demandLines} demand lines per site.`);
       const free = state.scenario.catalogue.find((i) => !site.demand.some((d) => d.itemId === i.id));
       if (!free) return say('error', 'Every catalogue item already has a demand line for this site.');
-      site.demand.push({ itemId: free.id, quantity: 1 });
+      site.demand.push({ itemId: free.id, quantity: Math.min(1, unitRoom(state.scenario)) });
       invalidate('structure');
     },
     removeDemand(siteId: string, itemId: string): void {
@@ -192,6 +239,7 @@ export function createApp() {
 
     replaceScenario(s: Scenario): void {
       state.scenario = s; state.selectedSiteId = null; state.selectedTripId = null; state.placing = null; state.plan = null; state.stats = null;
+      state.detours = new Map(); state.roadData = null;
       invalidate('structure');
       emit('plan');
     },
@@ -267,9 +315,9 @@ export function createApp() {
       if (state.busy) return;
       const problems = planningReadiness(state.scenario);
       if (problems.length > 0) return say('error', problems.join(' '));
-      const wantsRoad = state.scenario.settings.routingMode === 'road';
-      const road = wantsRoad && roadRoutingAllowed();
-      if (road && !state.roadAcknowledged) return say('error', 'Road routing requires acknowledging that coordinates are sent to the routing service.');
+      const builtIn = usesBuiltInNetwork(state.scenario);
+      const external = state.scenario.settings.routingMode === 'road' && !builtIn;
+      if (external && !state.roadAcknowledged) return say('error', 'Road routing requires acknowledging that coordinates are sent to the routing service.');
       const snapshot = clone(state.scenario);
       const revision = state.revision;
       const ctl = new AbortController();
@@ -277,13 +325,29 @@ export function createApp() {
       state.busy = { done: 0, total: 0 };
       emit('status');
       try {
+        const closures = roadClosurePoints(snapshot);
         const outcome = await runPlan(snapshot, revision, {
-          provider: road ? createOsrmProvider() : null, cache: routeCache, signal: ctl.signal, unavailableAsEstimate: state.unavailableAsEstimate,
+          provider: builtIn ? createRoadNetworkProvider(network, closures) : external ? createOsrmProvider() : null,
+          cache: routeCache, signal: ctl.signal, unavailableAsEstimate: state.unavailableAsEstimate,
           onProgress: (done, total) => { state.busy = { done, total }; emit('status'); },
         });
+        const detours = new Map<string, SiteLegs>();
+        let roadData: string | null = null;
+        if (builtIn) {
+          const meta = await network({ op: 'meta' });
+          roadData = `OpenStreetMap extract of ${meta.snapshot.slice(0, 10)}, passenger-car profile`;
+          if (closures.length > 0) {
+            for (const [siteId, legs] of changedLegs(await builtInLegs(network, snapshot, [], state.unavailableAsEstimate), outcome.legs)) detours.set(siteId, legs);
+            const shapes = await network({ op: 'closures', closures });
+            const unused = shapes.filter((x) => x.lines.length === 0).length;
+            if (unused > 0) outcome.stats.notes.push(`${unused} road closure(s) are not near any road of the network and have no effect.`);
+          }
+        } else if (closures.length > 0) {
+          outcome.stats.notes.push('Road closures are ignored by straight-line estimates. Choose the road network to apply them.');
+        }
         if (ctl.signal.aborted || revision !== state.revision) return;
-        if (wantsRoad && !road) outcome.stats.notes.push('Live road routing is disabled on this site. All legs are straight-line estimates.');
         state.plan = outcome.plan; state.stats = outcome.stats; state.selectedTripId = null;
+        state.detours = detours; state.roadData = roadData;
         state.routes = captureRoutes(state.routes, snapshot, outcome.legs, new Date().toISOString(), OSRM_PROVIDER_ID);
         state.message = { kind: 'info', text: `Plan ready: ${outcome.plan.trips.length} trips.` };
         emit('plan');
@@ -300,6 +364,15 @@ export function createApp() {
 }
 
 export type App = ReturnType<typeof createApp>;
+
+/** Legs of `before` for the sites whose distance or availability differs in `after`. */
+function changedLegs(before: LegMap, after: LegMap): [string, SiteLegs][] {
+  const km = (l: SiteLegs['outbound']): number => (l.status === 'unavailable' ? -1 : l.distanceKm);
+  return [...before].filter(([siteId, b]) => {
+    const a = after.get(siteId);
+    return a !== undefined && (Math.abs(km(a.outbound) - km(b.outbound)) > 0.05 || Math.abs(km(a.inbound) - km(b.inbound)) > 0.05);
+  });
+}
 
 function roundLoc(l: LatLon): LatLon {
   const r = (x: number): number => Math.round(x * 1e6) / 1e6;

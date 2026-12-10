@@ -1,6 +1,6 @@
 import { estimateLeg } from '../domain/geo';
 import { unitMisfit } from '../domain/load-planner';
-import type { LatLon, LegMap, Plan, RouteLeg, Scenario, SiteLegs } from '../domain/model';
+import { PlanningError, type LatLon, type LegMap, type Plan, type RouteLeg, type Scenario, type SiteLegs } from '../domain/model';
 import { planScenario } from '../domain/scheduler';
 import type { RouteResult, RoutingProvider } from '../infrastructure/routing';
 
@@ -21,6 +21,8 @@ export interface PlanOptions {
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   now?: () => number;
   onProgress?: (done: number, total: number) => void;
+  /** Resolve every site, not only those a current vehicle can serve (comparison and sensitivity). */
+  allSites?: boolean;
 }
 export interface RoutingStats { requests: number; cacheHits: number; roadLegs: number; estimateLegs: number; unavailableLegs: number; notes: string[] }
 export interface PlanOutcome { plan: Plan; stats: RoutingStats; legs: LegMap }
@@ -59,7 +61,7 @@ export async function resolveLegs(scenario: Scenario, opts: PlanOptions): Promis
   const now = opts.now ?? ((): number => Date.now());
   const max = opts.maxRequests ?? MAX_ROUTE_REQUESTS;
   const interval = opts.minIntervalMs ?? MIN_REQUEST_INTERVAL_MS;
-  const ids = sitesNeedingRoutes(scenario);
+  const ids = opts.allSites ? scenario.sites.map((x) => x.id).sort() : sitesNeedingRoutes(scenario);
   const total = ids.length * 2;
   let done = 0;
   let lastStart = -Infinity;
@@ -70,7 +72,11 @@ export async function resolveLegs(scenario: Scenario, opts: PlanOptions): Promis
   const leg = async (from: LatLon, to: LatLon): Promise<RouteLeg> => {
     let result: RouteResult | null = null;
     const p = opts.provider;
-    if (p) {
+    if (p?.local) {
+      result = await p.route(from, to, opts.signal);
+      // never plan a road scenario on straight lines because the road data failed to load
+      if (result.kind === 'failure') throw new PlanningError(`The road network could not be used (${result.reason}). Try again, or choose estimate-only.`);
+    } else if (p) {
       const k = key(p, from, to);
       const cached = opts.cache.entries.get(k);
       if (cached) { result = cached; stats.cacheHits++; }
@@ -99,14 +105,19 @@ export async function resolveLegs(scenario: Scenario, opts: PlanOptions): Promis
     done++;
     opts.onProgress?.(done, total);
     if (opts.signal.aborted) throw new DOMException('Planning cancelled', 'AbortError');
-    if (result?.kind === 'ok') { stats.roadLegs++; return { status: 'road', geometry: result.geometry, distanceKm: result.distanceKm, source: 'osrm' }; }
-    if (result?.kind === 'no-route' && !opts.unavailableAsEstimate) { stats.unavailableLegs++; return { status: 'unavailable', source: 'osrm', reason: result.reason }; }
+    const source = p?.source ?? 'osrm';
+    if (result?.kind === 'ok') {
+      stats.roadLegs++;
+      return { status: 'road', geometry: result.geometry, distanceKm: result.distanceKm, source, ...(result.accessKm === undefined ? {} : { accessKm: result.accessKm }) };
+    }
+    if (result?.kind === 'no-route' && !(opts.unavailableAsEstimate && p?.allowEstimate !== false)) { stats.unavailableLegs++; return { status: 'unavailable', source, reason: result.reason }; }
     stats.estimateLegs++;
     const reason = !p ? 'estimate-only mode'
       : result?.kind === 'no-route' ? 'no road route; hypothetical straight line chosen by user'
       : result?.kind === 'failure' ? `routing service failed (${result.reason}); straight line used`
       : `${halted ?? 'routing unavailable'}; straight line used`;
-    return estimateLeg(from, to, reason);
+    const estimate = estimateLeg(from, to, reason);
+    return result?.kind === 'no-route' && estimate.status === 'estimate' ? { ...estimate, noRoute: true } : estimate;
   };
 
   for (const id of ids) {

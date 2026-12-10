@@ -3,7 +3,12 @@ import type { CapacityLimit, CapacityUse, CatalogueItem, LoadLine, VehicleType }
 /** Relative tolerance for floating comparisons; far below any material overload. */
 export const TOLERANCE = 1e-9;
 const within = (used: number, cap: number): boolean => used <= cap * (1 + TOLERANCE);
-const wholeUnits = (x: number): number => Math.floor(x * (1 + TOLERANCE) + TOLERANCE);
+/** Largest whole count that keeps `used + n * each` within the same tolerated ceiling the invariant checks. */
+function wholeUnits(used: number, each: number, cap: number): number {
+  let n = Math.max(0, Math.floor((cap * (1 + TOLERANCE) - used) / each));
+  while (n > 0 && !within(used + n * each, cap)) n--;
+  return n;
+}
 
 export function limitOf(v: VehicleType): CapacityLimit {
   return { massKg: v.payloadKg, volumeM3: v.cargoVolumeM3, slots: v.palletSlots };
@@ -44,26 +49,20 @@ export function buildCandidateLoad(
   }
   items.sort((a, b) => a.priority - b.priority || dominantUse(b, v) - dominantUse(a, v) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
-  let massLeft = v.payloadKg;
-  let volLeft = v.cargoVolumeM3;
-  let slotsLeft = v.palletSlots;
   const use: CapacityUse = { massKg: 0, volumeM3: 0, slots: 0 };
   const lines: LoadLine[] = [];
   let units = 0;
   for (const item of items) {
     let q = remaining.get(item.id) ?? 0;
-    q = Math.min(q, wholeUnits(massLeft / item.massKg));
-    if (volLeft !== null) q = Math.min(q, wholeUnits(volLeft / item.volumeM3));
-    if (slotsLeft !== null && item.palletSlots > 0) q = Math.min(q, Math.floor(slotsLeft / item.palletSlots));
+    q = Math.min(q, wholeUnits(use.massKg, item.massKg, v.payloadKg));
+    if (v.cargoVolumeM3 !== null) q = Math.min(q, wholeUnits(use.volumeM3, item.volumeM3, v.cargoVolumeM3));
+    if (v.palletSlots !== null && item.palletSlots > 0) q = Math.min(q, Math.floor((v.palletSlots - use.slots) / item.palletSlots));
     if (q <= 0) continue;
     lines.push({ itemId: item.id, quantity: q });
     units += q;
-    massLeft -= q * item.massKg;
     use.massKg += q * item.massKg;
     use.volumeM3 += q * item.volumeM3;
     use.slots += q * item.palletSlots;
-    if (volLeft !== null) volLeft -= q * item.volumeM3;
-    if (slotsLeft !== null) slotsLeft -= q * item.palletSlots;
   }
   return units > 0 ? { lines, use, units } : null;
 }

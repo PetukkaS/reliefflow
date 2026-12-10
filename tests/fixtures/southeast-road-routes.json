@@ -1,0 +1,85 @@
+{
+ "snapshot": "2026-12-09T21:20:55Z",
+ "routes": {
+  "clinic-kotka out": {
+   "km": 107.174,
+   "points": 433
+  },
+  "clinic-kotka back": {
+   "km": 106.762,
+   "points": 434
+  },
+  "clinic-kouvola out": {
+   "km": 64.778,
+   "points": 269
+  },
+  "clinic-kouvola back": {
+   "km": 64.214,
+   "points": 268
+  },
+  "clinic-lappeenranta out": {
+   "km": 149.525,
+   "points": 413
+  },
+  "clinic-lappeenranta back": {
+   "km": 148.754,
+   "points": 411
+  },
+  "dist-hamina out": {
+   "km": 109.069,
+   "points": 459
+  },
+  "dist-hamina back": {
+   "km": 108.513,
+   "points": 459
+  },
+  "dist-kotka out": {
+   "km": 103.915,
+   "points": 407
+  },
+  "dist-kotka back": {
+   "km": 103.36,
+   "points": 400
+  },
+  "dist-kouvola out": {
+   "km": 62.513,
+   "points": 253
+  },
+  "dist-kouvola back": {
+   "km": 62.346,
+   "points": 258
+  },
+  "dist-lappeenranta out": {
+   "km": 148.521,
+   "points": 444
+  },
+  "dist-lappeenranta back": {
+   "km": 147.663,
+   "points": 424
+  },
+  "shelter-hollola out": {
+   "km": 10.251,
+   "points": 60
+  },
+  "shelter-hollola back": {
+   "km": 10.332,
+   "points": 54
+  },
+  "shelter-nastola out": {
+   "km": 18.995,
+   "points": 121
+  },
+  "shelter-nastola back": {
+   "km": 18.402,
+   "points": 103
+  },
+  "shelter-orimattila out": {
+   "km": 18.651,
+   "points": 82
+  },
+  "shelter-orimattila back": {
+   "km": 18.636,
+   "points": 72
+  }
+ }
+}
