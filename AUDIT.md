@@ -6,6 +6,14 @@ Record verified commands, results, environment and requirement references for ea
 
 Architecture drift, dead code, duplicated sources of truth, dependency licences and vulnerabilities, function and module size, skipped or weakened tests, documentation drift (README commands still work), unbounded resource use, privacy (data leaving the browser), and simplification opportunities. Base findings on evidence; label suspicions as such.
 
+## v0.3.0 publication (2026-12-10)
+
+- PR #3 published by fast-forwarding main to 0993e54, with the owner's approval. CI on the PR and the CI and Pages run 48635017854 (check and deploy) succeeded.
+- Production check of https://petukkas.github.io/reliefflow/ (Edge, map tiles mocked): road graph and its licence notice served; case study ran from loading the example to the disruption comparison (14 closures, 2 sites with unmet demand, 54,660 kg unallocated).
+- Hosts requested: petukkas.github.io and tile.openstreetmap.org only, so no routing service. No page or console errors, no failed responses.
+- No version tag or GitHub release created.
+- Not verified on the deployed site: live map tiles, screen readers, touch devices, non-Chromium browsers.
+
 ## v0.3.0 candidate verification (2026-12-10, Windows 11, Node 26.14.0)
 
 - Baseline before changes (main at 2412684): `npm run check` passed; `npm run e2e` 70/70.
