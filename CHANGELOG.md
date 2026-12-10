@@ -2,6 +2,8 @@
 
 ## 0.3.0 - 2026-12-10 (preview)
 
+[GitHub pre-release](https://github.com/PetukkaS/reliefflow/releases/tag/v0.3.0).
+
 - Built-in road routing for Southeast Finland from an OpenStreetMap extract, searched in a Web Worker; no key or requests, also on the public site. Passenger-car profile, shortest distance. Not truck routing.
 - Manual road and site-connection closures that change the plan; unreachable demand is reported, never replaced by a straight line.
 - Open-versus-closed comparison, routes changed by closures, accessibility view, guided fictional bridge-closure case study.
