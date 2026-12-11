@@ -20,7 +20,7 @@ Question: which hub and fleet setup keeps essential demand served when roads fai
 | v0.6 Hubs | Stocked hubs, vehicles with home bases and a drive-time limit, then truck resupply | Stock is conserved and vehicles return home | Implemented (in main) |
 | v0.6.1 Allocation | Source allocation policies, hub experiment, identity and Finnish scenario revision | Hubs beat no hubs under earliest completion, reproducibly | Implemented (branch, 2026-12-11) |
 | v0.7 Rounds | Multi-stop trips | Load is correct at every stop | Implemented (branch, 2026-12-11) |
-| v0.8 Uncertainty | Seeded random road failures | Setups compare across many runs | Proposed |
+| v0.8 Uncertainty | Seeded Monte Carlo disruption, resilience measures, critical links | Setups compare across many runs | Implemented (branch, 2026-12-11) |
 | v1.0 Portfolio | A case outside Finland and a short written study | A new reader understands the question and the result | Proposed |
 
 The waiting proxy is a simple indicator. It is not a deprivation cost or a measure of harm.

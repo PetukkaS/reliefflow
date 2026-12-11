@@ -205,7 +205,7 @@ Each disruption unit is drawn once per realization and holds for the whole plan.
 
 **Critical links** (`criticalLinks`): every candidate link is closed alone and screened by the change in the best driving time from the origins to each site (fastest active vehicle; sites with no road route left are "cut off"); the worst few (default 8, by units cut off, then unit-hours of delay) are then planned in full with only that closure. Screening is a proxy and says nothing about the schedule; the full plans are the evidence.
 
-**Execution.** Work is split into small tasks run by a pool of Web Workers (at most four, one core left for the page), each holding the road graph. Results are collected by realization index. Progress is reported per realization; cancelling terminates the workers that are running a task and discards that run. Limits: 500 realizations, 400 candidate links, 20 named links, 10 zones. Cost on the Southeast Finland exercise: about 0.45 s per realization in one thread (see CHANGELOG).
+**Execution.** Work is split into small tasks run by a pool of Web Workers (at most four, one core left for the page), each holding the road graph. Results are collected by realization index. Progress is reported per realization; cancelling terminates the workers that are running a task and discards that run. Limits: 500 realizations, 400 candidate links, 20 named links, 10 zones. Cost on the Southeast Finland exercise: about 0.5 s (depot only) to 1.5 s (hubs) per realization in one thread (see CHANGELOG).
 
 ## 6. Architecture and technology
 

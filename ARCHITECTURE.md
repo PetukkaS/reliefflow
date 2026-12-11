@@ -2,6 +2,10 @@
 
 Static TypeScript/Vite, vanilla DOM, Leaflet; no backend. See SPEC sections 4 to 6.
 
+## v0.8 simulation (implemented)
+
+`domain/stochastic.ts` (keyed random draws, realizations, metrics, statistics) and `domain/links.ts` (candidate links, screening) are pure. `application/simulation-task.ts` runs one task against a graph; `simulation.ts` splits work over a `Pool`; `simulation-pool.ts` and `simulation.worker.ts` provide Web Workers (each holds the road graph) and an in-thread pool for tests. UI: `ui/resilience-view.ts`.
+
 ## v0.7 delivery rounds (implemented)
 
 `domain/vrp.ts` holds pure route primitives (insertion, savings, 2-opt, relocate, exchange, exact references). `domain/scheduler.ts` builds a round with `extendRound`, commits it as chained trips sharing `Trip.round`, and optionally replans after `improveRoutes`. `infrastructure/road-network.ts` serves one-to-many routes (`routes` worker op); `application/planner.ts` prefetches per origin and draws geometry only for used legs. Layer rules unchanged.

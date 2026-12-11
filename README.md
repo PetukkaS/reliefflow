@@ -58,6 +58,10 @@ On Windows run npm from PowerShell or the VS Code tasks; a lowercase drive lette
 
 The road data is a static file from the same site; routing happens in your browser. Data stays in your browser (localStorage keys `reliefflow.*`, including saved scenarios and their road distances) unless you export it. No backend, account or analytics. Map tiles come from openstreetmap.org. Coordinates are sent to a routing server only in the localhost case above.
 
+## Disruption simulation (v0.8)
+
+The **Resilience** view plans a scenario undisturbed and under many seeded random disruptions (road and bridge failures, correlated zones, slowdowns, vehicle, hub and demand changes) in Web Workers, and reports distributions, probabilities of timely service, sites at risk and critical links. Two configurations can be compared on identical disruptions. On the Southeast Finland exercise (100 realizations) hubs with earliest-completion allocation finished a median 1.8 h earlier than depot only, while hubs with the shortest-travel-time rule were worse in every realization. Results describe the model you set up, not a forecast.
+
 ## Delivery rounds (v0.7)
 
 A vehicle can serve several sites in one round (**Fleet → Delivery rounds**: nearest-neighbour, Clarke-Wright savings, cheapest or priority-aware insertion, optional local search), with the load on board shown after every stop. These are heuristics; none is claimed optimal (SPEC 5.13). On the Southeast Finland exercise multi-stop rounds reduce driving by up to 5 % but, with the full fleet, finish 1.9 to 3.4 h later than single-stop trips; with a quarter fleet savings rounds finish 1.1 h earlier. One fictional scenario.

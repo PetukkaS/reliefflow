@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### v0.8.0 stochastic disruption and resilience
+
+- **Seeded Monte Carlo simulation** (SPEC 5.14), Resilience view: random road and bridge failures, named critical links, correlated circular zones, region-wide speed reduction, travel-time, handling and demand variation, vehicle loss, hub stock loss and facility outages. Two seeds (scenario structure, realizations); every draw is a keyed hash, so results are identical for any number of workers and matched across configurations. Stored as the optional `uncertainty` block of schema 5; it never makes a plan stale.
+- **Resilience measures:** distribution (mean, median, 90th and 95th percentile, worst, mean of worst 5 %), probability of 90 % delivered within the horizon, per-site risk, event association table, histogram, map circles for failure frequency. Failed realizations are listed and count as no service.
+- **Matched comparison** with paired differences and 95 % interval; **critical-link search** (screening of up to 400 links, full plans for the worst 8).
+- **Execution:** Web Worker pool (at most 4), progress, cancellation, limits (500 realizations).
+- **Measured, Southeast Finland, 100 realizations, same disruptions for all three configurations** (links 1 %, bridges 3 %, region-wide slowdown 20 % of runs at 0.6 to 0.9, travel-time spread 0.15, vehicles 10 % out, hubs 10 % out; 24 h horizon; 400 candidate links). Final delivery, undisturbed / median / 95th percentile: depot only 13.7 / 16.0 / 21.7 h; hubs with earliest completion 12.2 / 14.2 / 18.7 h; hubs with shortest travel time 33.3 / 42.4 / 62.5 h. 90 % delivered within 24 h: 100 %, 100 %, 5 % of realizations. Paired, hubs with earliest completion minus depot only: mean −2.1 h (95 % interval −2.4 to −1.8), better in 89 of 100 realizations. Hubs with the shortest-time rule were worse than depot only in all 100 (mean +28.8 h). The v0.6.1 finding therefore holds under disruption: the allocation rule, not the hubs, decides. One fictional scenario; the disruption model is an assumption, not a forecast.
+- **Cost:** 300 plans in 345 s in one thread (about 1.1 s each on average; depot only about 0.5 s). Candidate-link search 2.6 s.
+- Tests: 244 unit tests (keyed randomness, matching, statistics, worker-count independence, cancellation, critical links on the real graph), browser smoke test 114 checks including worker simulation, reproducibility, cancel and critical links.
+
 ### v0.7.0 multi-stop delivery rounds
 
 - **Rounds** (SPEC 5.13): strategies nearest-neighbour, Clarke-Wright savings, cheapest insertion, priority-aware insertion, plus optional local search (2-opt, relocate, exchange, inter-round moves). Limits: stops, round hours, round kilometres, capacity. Load on board is explicit after every stop; partial deliveries; conservation and capacity verified per stop by `checkInvariants`. Single-stop plans are unchanged (golden tests).
