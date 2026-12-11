@@ -134,6 +134,8 @@ This layout is illustrative, not a requirement to create empty files or prematur
 
 MVP implementation slices and runnable checkpoints. MVP exit: R-01 through R-15 verified, npm ci and npm run check (typecheck, lint, test, build) pass, browser smoke scenario from editing to import/export passes with fake routing, deployed subpath verified or actual deployment pending user approval explicitly documented. No external service called by CI. Manual public-provider smoke test is optional and only light, consented use. Never claim a test or deployment ran without evidence.
 
+Priorities changed on 2026-12-11: [ROADMAP.md](../ROADMAP.md) sets the content and order from v0.4 on. The v0.4 and v0.5 gates below are superseded and kept for their detail.
+
 ### v0.2 | logistics scheduling and analysis
 
 Scope: §5.4 to §5.7. Acceptance: v1 files import and plan; zero handling preserves baseline planning; phases appear in schedule and playback; no overlapping trips; conservation and capacity hold; deterministic; priorities follow §5.4; duplication does not mutate its source; differences are arithmetically correct; sensitivity makes no routing requests; progress and overlays follow recorded events in both seek directions; unmet demand never shows as complete; works under `/reliefflow/` in light, dark and system themes.

@@ -8,16 +8,27 @@ See SPEC §7 for acceptance criteria. Current release: v0.3.0 (preview). No late
 - [x] 1D static deployment readiness and public v0.1.0 preview release
 - [x] v0.2 handling phases, priorities, scenarios and sensitivity, analysis view, site service-level map (RF-GEO-01, actual service levels only); released as a preview, 2026-12-03
 - [x] v0.3 built-in road network, closures, disruption comparison, accessibility view, case study (SPEC §5.8)
-- [ ] v0.4 depots, inventory, objectives, convoy operation
-- [ ] v0.5 print, Finnish, divisible cargo
 
-## Proposed, not implemented (excluded from v0.2)
+## Next: humanitarian logistics portfolio (set 2026-12-11)
 
-Detailed requirements: [docs/NETWORK_AND_COVERAGE_ROADMAP.md](docs/NETWORK_AND_COVERAGE_ROADMAP.md). Scope must be approved before work starts.
+Question: which hub and fleet setup keeps essential demand served when roads fail? This replaces the earlier v0.4 and v0.5 content. v0.4 to v0.6 are approved for implementation; none is started.
 
-- Left from v0.3: multi-stop trips (SPEC §7), manual alternative waypoints, a configurable routing server, an accessibility grid from several stocked sources (RF-GEO-01 mode A beyond one depot), road data for other regions.
-- v0.4: multiple depots with inventories and vehicle home locations (RF-NET-01); intermediate hubs and two-echelon distribution (RF-NET-02).
-- Later or unscheduled: time-dependent disruptions, road-network heatmaps, cargo repacking, convoy synchronisation, automatic alternative road routing, optimisation solvers. Backend services and user accounts are outside the product boundaries.
+| Version | Content | Done when | Status |
+|---|---|---|---|
+| v0.4 Roads | Road speeds, routing by travel time, damaged and congested sections per direction, closures | Traffic in one direction slows only that direction | Approved |
+| v0.5 Measures | Waiting proxy (unmet units x hours), time to 90 % delivered, worst-served site, by priority | Two scenarios compare on all three | Approved |
+| v0.6 Hubs | Stocked hubs, vehicles with home bases and a drive-time limit, then truck resupply | Stock is conserved and vehicles return home | Approved |
+| v0.7 Rounds | Multi-stop trips | Load is correct at every stop | Proposed |
+| v0.8 Uncertainty | Seeded random road failures | Setups compare across many runs | Proposed |
+| v1.0 Portfolio | A case outside Finland and a short written study | A new reader understands the question and the result | Proposed |
+
+The waiting proxy is a simple indicator. It is not a deprivation cost or a measure of harm.
+
+## Later and parked
+
+- Later: hub location search, consumption over time, manual alternative waypoints, a configurable routing server, an accessibility grid ([docs/NETWORK_AND_COVERAGE_ROADMAP.md](docs/NETWORK_AND_COVERAGE_ROADMAP.md)).
+- Parked: convoy operation, printable load sheets, Finnish UI, divisible cargo, cargo repacking, time-dependent disruptions.
+- Outside the product boundaries: backend services and user accounts.
 
 ## Open owner decisions
 

@@ -1,6 +1,22 @@
 {
  "snapshot": "2026-12-09T21:20:55Z",
  "routes": {
+  "clinic-hamina out": {
+   "km": 109.247,
+   "points": 461
+  },
+  "clinic-hamina back": {
+   "km": 108.56,
+   "points": 457
+  },
+  "clinic-heinola out": {
+   "km": 36.2,
+   "points": 127
+  },
+  "clinic-heinola back": {
+   "km": 36.27,
+   "points": 127
+  },
   "clinic-kotka out": {
    "km": 107.174,
    "points": 433
@@ -33,6 +49,14 @@
    "km": 108.513,
    "points": 459
   },
+  "dist-imatra out": {
+   "km": 183.076,
+   "points": 477
+  },
+  "dist-imatra back": {
+   "km": 182.365,
+   "points": 487
+  },
   "dist-kotka out": {
    "km": 103.915,
    "points": 407
@@ -57,6 +81,22 @@
    "km": 147.663,
    "points": 424
   },
+  "dist-mikkeli out": {
+   "km": 129.564,
+   "points": 360
+  },
+  "dist-mikkeli back": {
+   "km": 129.788,
+   "points": 363
+  },
+  "dist-porvoo out": {
+   "km": 75.329,
+   "points": 337
+  },
+  "dist-porvoo back": {
+   "km": 75.33,
+   "points": 329
+  },
   "shelter-hollola out": {
    "km": 10.251,
    "points": 60
@@ -64,6 +104,30 @@
   "shelter-hollola back": {
    "km": 10.332,
    "points": 54
+  },
+  "shelter-kausala out": {
+   "km": 42.28,
+   "points": 164
+  },
+  "shelter-kausala back": {
+   "km": 41.746,
+   "points": 163
+  },
+  "shelter-loviisa out": {
+   "km": 76.641,
+   "points": 319
+  },
+  "shelter-loviisa back": {
+   "km": 76.686,
+   "points": 312
+  },
+  "shelter-luumaki out": {
+   "km": 110.186,
+   "points": 331
+  },
+  "shelter-luumaki back": {
+   "km": 109.87,
+   "points": 329
   },
   "shelter-nastola out": {
    "km": 18.995,
@@ -80,6 +144,22 @@
   "shelter-orimattila back": {
    "km": 18.636,
    "points": 72
+  },
+  "shelter-savitaipale out": {
+   "km": 133.372,
+   "points": 517
+  },
+  "shelter-savitaipale back": {
+   "km": 133.501,
+   "points": 523
+  },
+  "shelter-virolahti out": {
+   "km": 139.86,
+   "points": 558
+  },
+  "shelter-virolahti back": {
+   "km": 138.97,
+   "points": 560
   }
  }
 }

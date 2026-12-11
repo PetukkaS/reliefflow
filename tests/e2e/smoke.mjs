@@ -391,7 +391,7 @@ try {
   const seEnd = Number(await sl.getAttribute('max'));
   await page.locator('#service').getByLabel('Overlay').selectOption('fulfilled');
   await sl.fill(String(seEnd));
-  check('Southeast: playback ends with every trip delivered and all sites at 100%', /Trips delivered (\d+)\/\1/.test(await text('.pb-status')) && (await page.locator('.ov span').allTextContents()).filter((t) => /(^|\s)100%$/.test(t)).length === 10);
+  check('Southeast: playback ends with every trip delivered and all sites at 100%', /Trips delivered (\d+)\/\1/.test(await text('.pb-status')) && (await page.locator('.ov span').allTextContents()).filter((t) => /(^|\s)100%$/.test(t)).length === 20);
   await sl.fill(String(Math.round(seEnd / 3)));
   await shot('se-playback');
   await view('Analysis');

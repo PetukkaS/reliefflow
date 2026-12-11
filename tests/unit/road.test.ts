@@ -220,7 +220,7 @@ describe('committed Southeast Finland road data', () => {
     const requested = southeast.sites.flatMap((s) => s.demand).reduce((n, d) => n + d.quantity, 0);
     expect(plan.metrics.deliveredUnits + plan.metrics.unallocatedUnits).toBe(requested);
     expect(new Set(plan.unallocated.map((u) => u.siteId))).toEqual(new Set(['dist-kotka', 'clinic-kotka']));
-  });
+  }, 30_000); // 20 sites, several full routing passes
   it('plans identically every time', async () => {
     expect((await planOn(southeast)).plan).toEqual((await planOn(southeast)).plan);
   });

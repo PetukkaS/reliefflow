@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Southeast Finland example enlarged from 10 to 20 sites and from 16 to 28 vehicles. The original ten sites and the version 1 file are unchanged; figures differ from 0.3.0.
+- Roadmap redirected towards a humanitarian logistics portfolio.
+
 ## 0.3.0 - 2026-12-10 (preview)
 
 [GitHub pre-release](https://github.com/PetukkaS/reliefflow/releases/tag/v0.3.0).
