@@ -122,3 +122,13 @@ describe('road condition tool', () => {
     expect(app.state.stats?.notes.join(' ')).toMatch(/Road conditions are ignored by straight-line estimates/);
   });
 });
+
+describe('road network request checks', () => {
+  it('rejects a vehicle speed outside the supported range instead of routing with it', () => {
+    for (const speedKmh of [0, -5, Number.NaN, 141]) {
+      expect(() => answer(small, { op: 'route', from: A, to: C, speedKmh, closures: [], conditions: [] })).toThrow(/km\/h/);
+      expect(() => answer(small, { op: 'access', from: A, speedKmh, closures: [], conditions: [] })).toThrow(/km\/h/);
+    }
+    expect(answer(small, { op: 'route', from: A, to: C, speedKmh: 80, closures: [], conditions: [] })).toMatchObject({ kind: 'ok' });
+  });
+});

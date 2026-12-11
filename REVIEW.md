@@ -15,6 +15,23 @@ Single-agent self-review followed by one fresh-context read-only review before a
 
 Record each finding with location, severity (Blocker, Major, Minor, Nit), consequence and smallest fix.
 
+## Release review, v0.4 candidate (2026-12-11)
+
+One fresh-context read-only review of the branch diff against main (code reading only; it did not run tests, review the build tool or the generated data, and only skimmed the map and network UI). It found no defect in the routing core, direction matching, factor combination, migration or storage keys.
+
+| Finding | Severity | Resolution and verification |
+|---|---|---|
+| Comparison cache key ignored vehicle speeds and depot id, so a changed maximum speed reused legs that lacked the new speed ("Cannot be planned") | Med | Key now includes depot id and distinct speeds (compare-view.ts) |
+| Worker did not check `speedKmh`; 0, NaN or negative would break routing | Low | `answer()` rejects speeds outside 5 to 140; unit test in conditions.test.ts |
+| Every route request re-matched closures and conditions (a full edge scan each) | Low | Last match kept per graph and change set (road-network.ts); 40-leg plan still about 1 s |
+| Detours are computed at the lowest vehicle speed; the table was headed "closures" only | Low | Heading now says closures or road conditions. The lowest-speed basis is stated in the tooltip and kept: accepted, because one table cannot show every speed |
+| Provenance skipped a site if the lowest speed's legs were missing | Low | Counted once per site from the first speed present (comparison.ts) |
+| Open-network detours are also solved for vehicle types with count 0 | Low | Accepted: small cost, detours are shown for the lowest speed among active types only when computed; not changed |
+| Committed `__pycache__` file | Nit | Removed, ignored |
+| Bearing 0 for a zero-length first segment; exactly 90 degrees counts as aligned | Nit | Accepted: edge cases with no effect on routing, only on which direction a click on a perpendicular road gets |
+
+Found while testing, not by the review: a cancelled plan could show progress again and leave Plan disabled (fixed, e2e); the direction popup could open under a side panel (fixed, e2e).
+
 ## Release review, v0.3.0 candidate (2026-12-10)
 
 One fresh-context read-only review of the uncommitted diff against main. No Blocker. The reviewer ran `npm run check` and compared 150 random routes on the committed graph with a brute-force search (all matched). Not covered by it: the graph build against source data, browser behaviour, documentation.

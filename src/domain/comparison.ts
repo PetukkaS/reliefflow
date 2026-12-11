@@ -72,12 +72,14 @@ export function legsFromSnapshot(scenario: Scenario, snapshot: RouteSnapshot, ne
   const speeds = distinctSpeeds(scenario, true);
   if (network && scenario.settings.routingMode === 'road') {
     for (const p of pairs(scenario)) {
-      speeds.forEach((v, n) => {
+      let counted = false;
+      for (const v of speeds) {
         const found = network.get(legKey(depotId, p.siteId, v));
-        if (!found) return;
+        if (!found) continue;
         legs.set(legKey(depotId, p.siteId, v), found);
-        if (n === 0) for (const l of [found.outbound, found.inbound]) provenance[l.status]++;
-      });
+        if (!counted) for (const l of [found.outbound, found.inbound]) provenance[l.status]++;
+        counted = true;
+      }
     }
     return { legs, provenance };
   }

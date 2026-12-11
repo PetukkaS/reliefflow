@@ -58,7 +58,7 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
         ? `Routing: built-in road network, no requests; ${legs} ${app.state.roadData}, data © OpenStreetMap contributors (ODbL). Not truck routing.`
         : `Routing: ${stats.requests} service request(s), ${stats.cacheHits} cached, ${legs}${stats.roadLegs > 0 ? ' Road routes: OSRM demo server, data © OpenStreetMap contributors (ODbL).' : ''}`));
     }
-    if (app.state.detours.size > 0) wrap.append(h('h3', {}, 'Routes changed by road closures'), detourTable(scenario, plan));
+    if (app.state.detours.size > 0) wrap.append(h('h3', {}, 'Routes changed by closures or road conditions'), detourTable(scenario, plan));
 
     wrap.append(h('h3', {}, 'Utilisation (aggregate)'),
       utilisationBar('Mass', m.utilisation.mass, 'kg'),

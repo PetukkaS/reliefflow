@@ -5,7 +5,7 @@ import {
   compareScenarios, difference, fleetSensitivity, MAX_SENSITIVITY_STEPS, oldestCapture,
   type Evaluation, type SensitivityRow, type Side, type Summary,
 } from '../domain/comparison';
-import { LIMITS, PlanningError, type LegMap, type Scenario } from '../domain/model';
+import { distinctSpeeds, LIMITS, PlanningError, type LegMap, type Scenario } from '../domain/model';
 import type { SavedScenario } from '../infrastructure/persistence';
 import { clear, dialog, h, icon, keepFocus } from './dom';
 import { conditionText, fmtHours, fmtNum, fmtPct } from './format';
@@ -61,7 +61,7 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
     const scenario = s.scenario;
     if (!usesBuiltInNetwork(scenario) || !scenario.depot) return s;
     const fallback = app.state.unavailableAsEstimate;
-    const key = JSON.stringify([scenario.depot.location, scenario.sites.map((x) => [x.id, x.location]), roadChanges(scenario), fallback]);
+    const key = JSON.stringify([scenario.depot.id, scenario.depot.location, distinctSpeeds(scenario, true), scenario.sites.map((x) => [x.id, x.location]), roadChanges(scenario), fallback]);
     const found = networkCache.get(key);
     if (found === undefined) {
       if (networkCache.size >= 20) networkCache.clear();

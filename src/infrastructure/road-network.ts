@@ -1,4 +1,4 @@
-import { accessHours, GRAPH_MAX_BYTES, matchClosures, matchConditions, parseRoadGraph, route, snap, type ConditionPoint, type GraphRoute, type RoadGraph, type RoadGraphMeta, type RoadState } from '../domain/road-graph';
+import { accessHours, SPEED_RANGE, GRAPH_MAX_BYTES, matchClosures, matchConditions, parseRoadGraph, route, snap, type ConditionPoint, type GraphRoute, type RoadGraph, type RoadGraphMeta, type RoadState } from '../domain/road-graph';
 import type { LatLon } from '../domain/model';
 import type { RouteResult, RoutingProvider } from './routing';
 
@@ -36,14 +36,25 @@ interface Answers {
 
 /** Closures and conditions as the routing sees them. */
 export function roadState(graph: RoadGraph, changes: NetworkChanges): RoadState {
-  return { blocked: matchClosures(graph, changes.closures).blocked, factors: matchConditions(graph, changes.conditions).factors };
+  // one plan sends many requests with the same changes: matching them scans every edge, so keep the last result
+  const key = JSON.stringify([changes.closures, changes.conditions]);
+  if (lastState && lastState.graph === graph && lastState.key === key) return lastState.state;
+  const state = { blocked: matchClosures(graph, changes.closures).blocked, factors: matchConditions(graph, changes.conditions).factors };
+  lastState = { graph, key, state };
+  return state;
 }
+let lastState: { graph: RoadGraph; key: string; state: RoadState } | null = null;
+
+const validSpeed = (v: number): number => {
+  if (!(v >= SPEED_RANGE.min && v <= SPEED_RANGE.max)) throw new Error(`Vehicle speed must be ${SPEED_RANGE.min} to ${SPEED_RANGE.max} km/h.`);
+  return v;
+};
 
 /** Pure request handling, shared by the worker and the tests. */
 export function answer(graph: RoadGraph, req: NetworkRequest): Answers[NetworkRequest['op']] {
   switch (req.op) {
     case 'meta': return graph.meta;
-    case 'route': return route(graph, req.from, req.to, req.speedKmh, roadState(graph, req));
+    case 'route': return route(graph, req.from, req.to, validSpeed(req.speedKmh), roadState(graph, req));
     case 'closures': return matchClosures(graph, req.closures).matches.map((m) => ({ name: m.name, bridge: m.bridge, lines: m.edges.map((i) => graph.edges[i]?.line ?? []) }));
     case 'conditions': return matchConditions(graph, req.conditions).matches.map((m) => ({
       name: m.name, bridge: m.bridge, parts: m.edges.map((x) => ({ line: graph.edges[x.edge]?.line ?? [], forward: x.forward, backward: x.backward })),
@@ -55,7 +66,7 @@ export function answer(graph: RoadGraph, req: NetworkRequest): Answers[NetworkRe
     }
     case 'shapes': return graph.edges.map((e) => e.line);
     case 'access': {
-      const hours = accessHours(graph, req.from, req.speedKmh, roadState(graph, req));
+      const hours = accessHours(graph, req.from, validSpeed(req.speedKmh), roadState(graph, req));
       return hours && { hours: hours.map((x) => (Number.isFinite(x) ? x : null)) };
     }
   }
