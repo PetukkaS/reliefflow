@@ -20,10 +20,10 @@ describe('service measures, hand-calculated', () => {
 
   it('waiting proxy per priority and in total (unit-hours)', () => {
     // priority 1: 6x2 + 4x5 + 5x min(12,10) = 12 + 20 + 50 = 82 ; priority 2: 10x8 = 80 ; priority 3: 4 undelivered x 10 = 40
-    expect(m.proxy.byPriority[1]).toEqual({ requested: 15, unitHours: 82 });
-    expect(m.proxy.byPriority[2]).toEqual({ requested: 10, unitHours: 80 });
-    expect(m.proxy.byPriority[3]).toEqual({ requested: 4, unitHours: 40 });
-    expect(m.proxy.total).toEqual({ requested: 29, unitHours: 202 });
+    expect(m.proxy.byPriority[1]).toEqual({ requested: 15, delivered: 10, unitHours: 82 });
+    expect(m.proxy.byPriority[2]).toEqual({ requested: 10, delivered: 10, unitHours: 80 });
+    expect(m.proxy.byPriority[3]).toEqual({ requested: 4, delivered: 0, unitHours: 40 });
+    expect(m.proxy.total).toEqual({ requested: 29, delivered: 20, unitHours: 202 });
   });
   it('time to 90 percent is not reached when deliveries after the horizon are the only way to get there', () => {
     expect(m.time90.all).toEqual({ requested: 29, hours: null }); // 20 of 29 units inside the horizon
@@ -56,7 +56,7 @@ describe('service measures, hand-calculated', () => {
     const r = computeMeasures(none, [], 24);
     expect(r.worstSite).toBeNull();
     expect(r.time90.all).toEqual({ requested: 0, hours: null });
-    expect(r.proxy.total).toEqual({ requested: 0, unitHours: 0 });
+    expect(r.proxy.total).toEqual({ requested: 0, delivered: 0, unitHours: 0 });
   });
   it('is deterministic and does not depend on the order of the events', () => {
     expect(computeMeasures(s, [...deliveries].reverse(), 10)).toEqual(m);

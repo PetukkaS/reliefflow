@@ -2,17 +2,17 @@
 
 **Live preview:** https://petukkas.github.io/reliefflow/
 
-ReliefFlow is an independent, public, civilian humanitarian logistics playground, source-available for noncommercial use (see [Licence](#licence)). Edit a depot, delivery sites, cargo and fleet; close roads and see what changes; press **Plan**; inspect loads, trips, times and utilisation; play the plan back on a map; analyse delivery performance and compare alternatives. All example data is fictional.
+ReliefFlow is an independent, public, experimental humanitarian logistics planning and analysis application, source-available for noncommercial use (see [Licence](#licence)). Edit a depot, delivery sites, cargo and fleet; close roads and see what changes; press **Plan**; inspect loads, trips, times and utilisation; play the plan back on a map; analyse delivery performance and compare alternatives. All example scenarios are fictional.
 
 ## Direction
 
 ReliefFlow is being developed as a portfolio piece in humanitarian logistics, around one question: **which hub and fleet setup keeps essential demand served when roads fail?** Road closures, travel-time routing and damaged or congested roads work today. Service measures and stocked hubs are planned and not yet built: see [ROADMAP.md](ROADMAP.md).
 
-> **Preliminary planning and education tool only.** ReliefFlow is not a validated operational routing, dispatch or load-planning system. It does not do heavy-vehicle routing, navigation or safety-critical planning. Do not use its output for real-world operational decisions.
+> **Limitations.** The models and the fictional scenarios are not operationally validated. See [Known limitations](#known-limitations).
 
 Spec: [docs/SPEC.md](docs/SPEC.md) · Requirement status: [REQUIREMENTS.md](REQUIREMENTS.md) · Architecture: [ARCHITECTURE.md](ARCHITECTURE.md) · Provider terms: [docs/REFERENCES.md](docs/REFERENCES.md) · Changes: [CHANGELOG.md](CHANGELOG.md)
 
-**Try the disruption case study:** open the app, choose **Network → Start case study**. It plans a fictional relief run on real roads, closes bridges on the Kymijoki river and compares the result with the open network.
+**Try the disruption case study:** open the app, choose **Network → Start case study**. It plans a fictional winter-outage preparedness run on real roads, closes bridges on the Kymijoki river and compares the result with the open network.
 
 ![Road network plan with two closed bridges, drive times and the case study card](docs/images/road-network.png)
 
@@ -22,12 +22,12 @@ Spec: [docs/SPEC.md](docs/SPEC.md) · Requirement status: [REQUIREMENTS.md](REQU
 
 ## Using it
 
-1. Open the app; the small fictional flood exercise is loaded. **Planning → Scenario → Example scenarios** also offers the larger Southeast Finland regional exercise (20 sites, 10 cargo items, 28 vehicles). Its original version 1 file is kept at [public/examples/reliefflow-southeast-finland-exercise.json](public/examples/reliefflow-southeast-finland-exercise.json).
+1. Open the app; a small fictional preparedness exercise is loaded. **Planning → Scenario → Example scenarios** also offers the larger Southeast Finland regional exercise (20 sites, 10 cargo items, 28 vehicles). Its original version 1 file is kept as a compatibility fixture at [tests/fixtures/southeast-finland-v1.json](tests/fixtures/southeast-finland-v1.json).
 2. **Planning:** edit sites (with priority), cargo (with priority), fleet and loading/unloading minutes, then press **Plan**. Editing afterwards marks the plan out of date. Invalid values are refused with a message.
 3. **Playback:** play, pause and seek; choose a map overlay (time to first delivery, to a share of demand or to completion; fulfilled or remaining demand; availability of one item).
 4. **Analysis:** vehicle timeline, delivered and remaining over time, site progress and utilisation, filtered by vehicle, site or item.
 5. **Comparison:** save the scenario, duplicate it, open the copy, change it and save; pick a baseline and a comparison. Fleet sensitivity replans a range of vehicle counts. None of this sends routing requests. Saved scenarios keep their closures.
-6. Export or import a scenario as JSON. An export holds inputs only, never stored road distances. Choose a light, dark or system theme. **Education only** in the toolbar states the limits of the tool.
+6. Export or import a scenario as JSON. An export holds inputs only, never stored road distances. Choose a light, dark or system theme. **About** in the toolbar states the limits of the tool.
 
 ### How priorities work
 
@@ -58,13 +58,13 @@ On Windows run npm from PowerShell or the VS Code tasks; a lowercase drive lette
 
 The road data is a static file from the same site; routing happens in your browser. Data stays in your browser (localStorage keys `reliefflow.*`, including saved scenarios and their road distances) unless you export it. No backend, account or analytics. Map tiles come from openstreetmap.org. Coordinates are sent to a routing server only in the localhost case above.
 
-## Hubs (v0.6)
+## Hubs and source allocation (v0.6, v0.6.1)
 
-Hubs hold stock; vehicle types can be based at a hub and limited to a one-way drive time; trucks can resupply hubs from the depot. The source for a site is the one with the shortest one-way travel time. In the bundled Southeast Finland hub example this rule makes the hub variant slower than the no-hub variant (CHANGELOG v0.6); hubs are not shown to help.
+Hubs hold stock; vehicle types can be based at a hub and limited to a one-way drive time; trucks can resupply hubs from the depot. Which source serves a site is a planning parameter (**Fleet → Source allocation**): the v0.6 shortest-travel-time rule is kept as a reproducible baseline next to six alternatives (SPEC 5.12), and every trip explains why its source won. The **Comparison → Guided experiment** plans the Southeast Finland exercise without hubs, with hubs and the baseline rule, and with hubs and earliest completion, on the same demand, 28 vehicles and roads. In this build: 13.7 h, 33.3 h and 12.2 h to final delivery. The same hubs hurt or help depending on the allocation rule: network configuration and allocation policy have to be evaluated together. One fictional scenario, not a general result.
 
 ## Known limitations
 
-- This is **not heavy-vehicle routing**. The road data has no weight, height or width limits or turn restrictions, and no residential or service roads. Car routes do not prove access for trucks, bridges or flooded roads.
+- This is **not heavy-vehicle routing**. The road data has no weight, height or width limits or turn restrictions, and no residential or service roads. Car routes do not prove access for trucks or over bridges.
 - Road closures are manual assumptions, not live information. A closure cuts the whole road section between two junctions; a click at an overpass may pick the crossing road, so check the highlighted line.
 - Road data covers Southeast Finland only and is a dated snapshot.
 - Driving time is distance divided by your entered average speed; no breaks or traffic. Loading and unloading are flat per-trip times, with unlimited loading bays.

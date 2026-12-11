@@ -3,12 +3,12 @@ import { LIMITS, type Scenario } from '../domain/model';
 import { parseScenarioText, validateScenario, type ValidationResult } from '../domain/validation';
 import { OSRM_PROVIDER_ID } from './routing';
 
-const KEY = 'reliefflow.scenario.v4';
+const KEY = 'reliefflow.scenario.v5';
 /** Written by v0.2 and v0.3 (schema 2) and by v0.1 (schema 1); read for migration, never modified or removed. */
-const LEGACY_KEYS = ['reliefflow.scenario.v3', 'reliefflow.scenario.v2', 'reliefflow.scenario.v1'] as const;
-const LIBRARY_KEY = 'reliefflow.library.v3';
+const LEGACY_KEYS = ['reliefflow.scenario.v4', 'reliefflow.scenario.v3', 'reliefflow.scenario.v2', 'reliefflow.scenario.v1'] as const;
+const LIBRARY_KEY = 'reliefflow.library.v4';
 /** Saved list of v0.2 and v0.3; read for migration, never modified or removed. */
-const LEGACY_LIBRARY_KEYS = ['reliefflow.library.v2', 'reliefflow.library.v1'] as const;
+const LEGACY_LIBRARY_KEYS = ['reliefflow.library.v3', 'reliefflow.library.v2', 'reliefflow.library.v1'] as const;
 const THEME_KEY = 'reliefflow.theme';
 
 export type ThemePref = 'system' | 'light' | 'dark';

@@ -18,6 +18,8 @@ export type DeliveryEvent = Pick<DeliveryRecord, 'hours' | 'siteId' | 'itemId' |
 export interface WaitingProxy {
   /** Requested units of this priority (every unit counts, delivered or not). */
   requested: number;
+  /** Requested units of this priority delivered within the horizon. */
+  delivered: number;
   /** Sum over requested units of min(delivery time, horizon); an undelivered unit counts the horizon. Unit-hours. */
   unitHours: number;
 }
@@ -50,7 +52,7 @@ export function validHorizon(hours: number): boolean {
 }
 
 const unitPriority = (site: Priority, item: Priority): Priority => Math.min(site, item) as Priority;
-const emptyProxy = (): WaitingProxy => ({ requested: 0, unitHours: 0 });
+const emptyProxy = (): WaitingProxy => ({ requested: 0, delivered: 0, unitHours: 0 });
 
 /** Time at which `share` of `total` units had arrived, given arrivals sorted by time; null if never. */
 function timeToShare(arrivals: readonly { hours: number; quantity: number }[], total: number, horizon: number): TimeToShare {
@@ -93,6 +95,7 @@ export function computeMeasures(scenario: Scenario, deliveries: readonly Deliver
         const q = Math.min(e.quantity, left);
         left -= q;
         bucket.unitHours += q * Math.min(e.hours, horizonHours);
+        if (e.hours <= horizonHours) bucket.delivered += q;
         arrivalsAll.push({ hours: e.hours, quantity: q });
         if (priority === 1) arrivalsFirst.push({ hours: e.hours, quantity: q });
         if (e.hours <= horizonHours) { row.delivered += q; deliveredUnits += q; row.last = Math.max(row.last ?? 0, e.hours); }
@@ -112,7 +115,7 @@ export function computeMeasures(scenario: Scenario, deliveries: readonly Deliver
   }
 
   const total = emptyProxy();
-  for (const p of PRIORITIES) { total.requested += byPriority[p].requested; total.unitHours += byPriority[p].unitHours; }
+  for (const p of PRIORITIES) { total.requested += byPriority[p].requested; total.delivered += byPriority[p].delivered; total.unitHours += byPriority[p].unitHours; }
   arrivalsAll.sort((a, b) => a.hours - b.hours);
   arrivalsFirst.sort((a, b) => a.hours - b.hours);
   return {

@@ -4,7 +4,7 @@ Version 0.4 (in development) | 2026-12-11. §1 to §5.3 describe the v0.1 baseli
 
 ## 1. Purpose and boundaries
 
-ReliefFlow is an independent, public, browser-based humanitarian logistics playground for education and preliminary practical relief planning. It models civilian supplies delivered from warehouses to shelters, villages and distribution sites. It is not a navigation, certified vehicle-loading, dispatch, or safety-critical decision system. All example facilities and cargo values are fictional planning assumptions. Do not copy requirements, code, business data or terminology from other projects.
+ReliefFlow is an independent, public, browser-based, experimental humanitarian logistics planning and analysis application. It models civilian supplies delivered from warehouses to shelters, villages and distribution sites. It is not a navigation, certified vehicle-loading, dispatch, or safety-critical decision system. All example facilities and cargo values are fictional planning assumptions. Do not copy requirements, code, business data or terminology from other projects.
 
 The first release is usable without a manual: open the example, edit a site, fleet or cargo, click Plan, inspect the loads, routes and time, play back the planned deliveries on the map, and export the scenario. English first; Finnish later. Desktop first, usable on landscape tablets. No account, backend, database, analytics, tracking, paid dependency, API secret or server-side code. GitHub Pages static deployment. The user owns the data locally; routing and map services receive relevant requests. Show this limitation before routing real coordinates; offer estimate-only routing.
 
@@ -14,7 +14,7 @@ MVP requirements are authoritative. Later stages are not prerequisites for relea
 
 | ID | MVP requirement |
 |---|---|
-| R-01 | Show Leaflet map with OSM attribution and fictional Finnish flood-relief example loaded on first visit. Provide clear reset/example/new controls; recover if storage unavailable. |
+| R-01 | Show Leaflet map with OSM attribution and fictional Finnish preparedness example loaded on first visit. Provide clear reset/example/new controls; recover if storage unavailable. |
 | R-02 | Create, name, move and delete delivery sites and a single depot (click map or edit coordinates). Select site to inspect and edit its demand. A depot may be absent in an incomplete draft, but Plan requires exactly one. |
 | R-03 | Editable starter catalogue and custom cargo units with name, unit label, mass kg, volume m³, pallet positions per unit; positive finite mass and volume, nonnegative integer slots. No fractional quantities. Deletion of referenced items must be prevented or explicitly resolved. |
 | R-04 | Define fleet types, counts, payload kg, cargo volume m³, pallet positions and average speed km/h. Weight capacity required; volume and slot limits may be independently null (not modelled); zero slots means no slot-bearing cargo. Show omitted constraints. Count zero means unavailable. |
@@ -93,7 +93,7 @@ Comparison and fleet sensitivity (one vehicle type, at most 21 counts) never cal
 
 Scenario schema version 2 (`docs/schemas/scenario-v2.schema.json`) adds item and site `priority` and the two handling settings. Version 1 input stays accepted: it is validated against the unchanged v1 schema, then migrated with priority 2 and zero handling. Export writes version 2. Browser data written by v0.1 is read and never modified; v0.2 writes under new keys; unreadable values are kept aside.
 
-Two fictional examples are selectable: the small flood exercise (default) and the Southeast Finland regional exercise. The original version 1 file of the latter is kept unchanged as a compatibility fixture. The education-only notice stays reachable at all supported widths.
+Two fictional examples are selectable: the small introductory preparedness exercise (default) and the Southeast Finland regional exercise. The original version 1 file of the latter is kept unchanged as a compatibility fixture (`tests/fixtures/southeast-finland-v1.json`). An About dialog with a concise limitations statement stays reachable at all supported widths.
 
 Not in v0.2: multiple depots, finite inventory, multi-echelon distribution, road closures, alternative routing, geographical coverage grids (v0.3), cargo repacking, convoys, optimisation solvers, backend or accounts.
 
@@ -140,6 +140,24 @@ Acceptance: hand-calculated fixtures match all three (tests/unit/measures.test.t
 - Unmet reasons: no stock, no road route, beyond the drive-time limit, no vehicle with capacity.
 - Invariants checked after planning: stock never negative; per item, source + in transit + hubs + delivered is constant; every vehicle returns to its home. A scenario without hubs plans exactly as in v0.5.
 
+### 5.12 v0.6.1 source allocation policies (owner brief, 2026-12-11)
+
+Scenario schema 5 adds `settings.allocationPolicy`. Absent means `shortest-time`, the v0.6 rule, which stays the default so every earlier scenario plans exactly as before (golden tests). A policy decides which source (depot or hub) and which vehicle serve the site chosen by priority. Candidates already respect stock (ledger of arrivals and withdrawals), vehicle capacity, drive-time limits and vehicle availability (the earliest-free instance of each type), so no policy can reserve stock or vehicle time twice; `checkInvariants` still verifies every plan.
+
+| Policy | Ranking (lower is better) |
+|---|---|
+| `shortest-time` | One-way drive of the source; ties by source id, then the usual load preference |
+| `shortest-feasible` | As above, restricted to sources whose stock covers the whole remaining demand when any does |
+| `earliest-delivery` | Loading + one-way drive + unloading from time 0, ignoring queues and existing assignments |
+| `earliest-completion` | Time the vehicle is back, using its availability, stock timing, loading, both drives and unloading |
+| `capacity-aware` | Return time divided by kg carried |
+| `priority-weighted` | Return time divided by kg^a, a = 0, 0.5, 1 for site priority 1, 2, 3 |
+| `load-balanced` | Mean time the source's vehicles are busy until, plus the one-way drive |
+
+Except for the first three policies, candidates carrying the site's most urgent item rank first, as in v0.6. Each delivery trip records the policy, the chosen source, a reason and up to six rejected alternatives with reasons (`Trip.allocation`; plans are not persisted). Transfers use the baseline. All policies are greedy heuristics without an optimality guarantee.
+
+Acceptance: the Southeast Finland hub experiment (same demand, 28 vehicles, road conditions; no hubs, hubs with shortest-time, hubs with earliest-completion) is computed on demand, never stored (`application/experiment.ts`, Comparison view).
+
 ## 6. Architecture and technology
 
 TypeScript strict, vanilla HTML/CSS, Vite, Leaflet, npm, Vitest, JSON Schema validation (Ajv or a single small equivalent with schema as source of truth), ESLint, optional limited Playwright browser tests. No framework, store library, backend, Docker, WASM or solver in MVP. Current supported Node LTS compatible with chosen packages; commit package-lock.json and document exact major/minimum. Use relative/base-aware asset URLs including example JSON and Leaflet markers; test under repository path. No inline secret or CDN script dependency required. Domain has no DOM, browser storage, Leaflet, clock, fetch or global state dependencies; pass route data and inputs explicitly. Application orchestrates; infrastructure handles networking and persistence; UI renders and collects events. Pure algorithms are candidates for eventual Rust/WASM port, but no interop abstraction until warranted.
@@ -149,7 +167,7 @@ reliefflow/
   AGENTS.md CLAUDE.md README.md REQUIREMENTS.md ARCHITECTURE.md
   ROADMAP.md REVIEW.md AUDIT.md CHANGELOG.md LICENSE
   docs/SPEC.md docs/schemas/scenario.schema.json docs/REFERENCES.md
-  public/examples/flood-relief.json
+  public/examples/intro-preparedness.json
   src/main.ts
   src/domain/{model,validation,load-planner,scheduler,metrics,playback}.ts
   src/application/planner.ts

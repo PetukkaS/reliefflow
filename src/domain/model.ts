@@ -27,9 +27,16 @@ export interface VehicleType {
 /** Value given to vehicle types of files written before schema 3. An assumption, not a measurement. */
 export const MIGRATED_MAX_SPEED_KMH = 80;
 export type RoutingMode = 'road' | 'estimate';
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 /** Handling durations apply once per trip, whatever the load size. */
-export interface Settings { routingMode: RoutingMode; loadMinutes: number; unloadMinutes: number }
+/**
+ * How a site's source and vehicle are chosen (SPEC 5.12). 'shortest-time' is the v0.6 rule and stays the default
+ * so older scenarios plan as before.
+ */
+export const ALLOCATION_POLICIES = ['shortest-time', 'shortest-feasible', 'earliest-delivery', 'earliest-completion', 'capacity-aware', 'priority-weighted', 'load-balanced'] as const;
+export type AllocationPolicy = (typeof ALLOCATION_POLICIES)[number];
+export const DEFAULT_ALLOCATION_POLICY: AllocationPolicy = 'shortest-time';
+export interface Settings { routingMode: RoutingMode; loadMinutes: number; unloadMinutes: number; allocationPolicy?: AllocationPolicy }
 /**
  * A manual disruption. 'road' closes the road section at a point (road-network routing only);
  * 'site' closes the connection to one delivery site in every routing mode.
@@ -128,7 +135,11 @@ export interface Trip {
   capacityUsed: CapacityUse; capacityLimit: CapacityLimit;
   /** Effective average speed of the trip: driven distance / driving time. */
   speedKmh: number;
+  /** Why this source was chosen (deliveries only). */
+  allocation?: Allocation;
 }
+/** Why a delivery trip uses its source and vehicle under the allocation policy, and why up to six alternatives lost. */
+export interface Allocation { policy: AllocationPolicy; source: string; reason: string; alternatives: { source: string; reason: string }[] }
 export interface Unallocated { siteId: string; itemId: string; quantity: number; reason: string }
 
 export interface UtilisationMetric { used: number; capacity: number; ratio: number | null }

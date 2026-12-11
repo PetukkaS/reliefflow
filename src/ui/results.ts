@@ -99,14 +99,21 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
     wrap.append(table(['Vehicle', 'Trips', 'Drive', 'Handling', 'Back at depot', 'Playback'], vrows));
 
     wrap.append(h('h3', {}, 'Trips'));
+    const why = (t: Plan['trips'][number]): HTMLElement | string => {
+      const a = t.allocation;
+      if (!a) return '';
+      return h('details', {}, h('summary', {}, `${a.source}: ${a.reason}`),
+        a.alternatives.length ? h('ul', {}, ...a.alternatives.map((x) => h('li', {}, `${x.source}: ${x.reason}`))) : h('small', {}, 'No other source was possible.'));
+    };
     const trows = plan.trips.map((t) => [
       t.id, `${t.vehicleInstanceId}: ${name.site(scenario, t.originId ?? scenario.depot?.id ?? '')} → ${name.site(scenario, t.siteId)}${isTransfer(t) ? ' (transfer, not final delivery)' : ''}`,
       t.load.map((l) => `${l.quantity} × ${name.item(scenario, l.itemId)}`).join(', '),
       `${fmtKm(t.distanceKm)} · ${fmtHours(t.driveHours)}`, `load ${fmtHours(t.startHours)}, ${isTransfer(t) ? 'unloaded at hub' : 'delivered'} ${fmtHours(t.phases.unload.endHours)}, back ${fmtHours(t.endHours)}`,
       `out: ${legText(t.outboundLeg)}; back: ${legText(t.returnLeg)}`,
       `${fmtPct(t.capacityUsed.massKg / t.capacityLimit.massKg)} / ${fmtPct(t.capacityLimit.volumeM3 === null ? null : t.capacityUsed.volumeM3 / t.capacityLimit.volumeM3)} / ${t.capacityLimit.slots === null ? 'N/A' : fmtPct(t.capacityLimit.slots === 0 ? null : t.capacityUsed.slots / t.capacityLimit.slots)}`,
+      why(t),
     ]);
-    wrap.append(table(['Trip', 'Route', 'Load', 'Distance · time', 'Schedule', 'Legs', 'Mass / vol / slots'], trows, (i) => { const t = plan.trips[i]; if (t) app.select(t.siteId, t.id); },
+    wrap.append(table(['Trip', 'Route', 'Load', 'Distance · time', 'Schedule', 'Legs', 'Mass / vol / slots', 'Why this source'], trows, (i) => { const t = plan.trips[i]; if (t) app.select(t.siteId, t.id); },
       plan.trips.findIndex((t) => t.id === app.state.selectedTripId)));
     root.append(wrap, explain());
   }
@@ -127,7 +134,7 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
         h('li', {}, 'Priorities set the order in which trips are assigned, not a guarantee: a lower-priority delivery can still finish first on a nearer site or a free vehicle. The result is not proven optimal.'),
         h('li', {}, 'Capacity is aggregate mass, volume and pallet positions only. It is not proof of dimensional fit, axle loads, stacking, handling or securement.'),
         h('li', {}, 'Time on the road network = the sum over road sections of length ÷ (the section\'s speed, capped at the vehicle\'s maximum speed, times any road condition factor); the quickest route is used. Time on straight-line estimates and the external routing server = distance ÷ the entered average speed. Estimate legs are straight lines, not roads, and not a lower bound. Loading and unloading take the configured time once per trip; cargo counts as delivered when unloading ends. Depot loading bays are unlimited. No breaks, traffic or driver limits.'),
-        h('li', {}, 'Road network routes are calculated in your browser on a passenger-car extract of OpenStreetMap (Southeast Finland): the shortest car route by distance, timed as distance ÷ your entered speed; speed limits and road class do not affect the choice. No vehicle size or weight limits, turn restrictions or traffic; this is not heavy-vehicle routing and does not establish truck, bridge or flood-road access. The gap between a place and its nearest road is not counted. Playback is a visualisation of the plan, not live tracking.'),
+        h('li', {}, 'Road network routes are calculated in your browser on a passenger-car extract of OpenStreetMap (Southeast Finland): the quickest car route on road speeds (limits where tagged, otherwise class defaults), capped at the vehicle\'s maximum speed. No vehicle size or weight limits, turn restrictions or traffic; this is not heavy-vehicle routing and does not establish truck, bridge or road access. The gap between a place and its nearest road is not counted. Playback is a visualisation of the plan, not live tracking.'),
         h('li', {}, 'Fictional example data. Not for navigation, dispatch or safety-critical decisions.')));
   }
 

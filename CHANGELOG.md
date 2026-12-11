@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### v0.6.1 baseline, identity and allocation policies
+
+- **Repository reconciliation.** `feature/v0.4-roads`, `feature/v0.5-measures` and `feature/v0.6-hubs` are fully contained in main (0 commits ahead); main (5b90738) passed CI. The only discrepancy was stale text: `package.json` said 0.3.0 and ROADMAP and ARCHITECTURE called v0.4 and v0.5 unmerged. Fixed. Verified baseline before changes: `npm run check` 185 tests, build passed.
+- **Source allocation policies** (SPEC 5.12): shortest-time (the v0.6 baseline, default), shortest-feasible, earliest-delivery, earliest-completion (with vehicle availability), capacity-aware, priority-weighted and load-balanced. Chosen in Planning > Fleet > Source allocation, stored as `settings.allocationPolicy`. Every delivery trip explains its source and lists rejected alternatives ("Why this source" in the trip table). Plans without the setting are unchanged (golden tests).
+- **Hub experiment** (Comparison view, computed on demand): same demand, same 28 vehicles, same roads. Actual output of this build: depot only 13.7 h final delivery, 10.8 h to 90 %, waiting proxy 20,419 unit-hours; hubs with shortest-time 33.3 h, 90 % not reached within 24 h, 27,428; hubs with earliest-completion 12.2 h, 8.7 h, 16,660. The figures documented for v0.6 are reproduced exactly; nothing is stored or hard-coded. Across all policies on the hub scenario the final delivery ranges from 11.3 h (priority-weighted) to 33.3 h (shortest-time).
+- **Priority service levels**: the waiting-proxy rows now also carry the units delivered within the horizon, per priority.
+- **Product identity.** The "Education only" label and dialog are replaced by an unobtrusive **About** dialog with a concise limitations statement; descriptions, README and SPEC say "experimental humanitarian logistics planning and analysis application".
+- **Finnish examples without flood narratives.** Bundled scenarios, the guided case study ("Close two bridges", "Close the bridges into Kotka") and documentation now describe a fictional prolonged power outage in severe winter weather with closed bridges; the roads and bridges are real map data, outage, weather, closures and demand are fictional. Demand quantities are unchanged, so regression comparisons still hold. Example key `flood` is now `intro`; the introductory scenario id is `finland-intro-exercise`. The original v1 Southeast Finland file moved to `tests/fixtures/southeast-finland-v1.json` (unchanged bytes) as a compatibility fixture. Users can still make their own flood scenarios.
+- **Scenario schema version 5** (`docs/schemas/scenario-v5.schema.json`); 1 to 4 still read, migration v4 to v5 is a version bump. Browser data: `reliefflow.scenario.v5`, `reliefflow.library.v4`; older keys are read and never modified. Version 0.6 cannot read version 5 files.
+- Tests: 200 unit tests (policy behaviour, explanations, determinism, migration, hub experiment on the real graph); browser smoke test 105 checks (Chromium, mocked tiles).
+
 ### v0.6 hubs
 
 - **Pre-stocked hubs.** A hub holds stock per catalogue item; the main depot stays unlimited. Hubs are added on the Hubs tab or by clicking the map, and dragged to move. Each vehicle type has a home (depot or a hub) where its vehicles load and to which they return; a type is split in two entries to base it in two places. An optional longest one-way drive (hours, on current road conditions) limits where a type may go.

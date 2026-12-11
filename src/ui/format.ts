@@ -1,3 +1,4 @@
+import type { AllocationPolicy } from '../domain/model';
 export function fmtHours(hours: number): string {
   if (!Number.isFinite(hours)) return 'n/a';
   const totalMin = Math.round(hours * 60);
@@ -14,6 +15,15 @@ export function fmtClock(seconds: number): string {
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
 }
 
+export const POLICY_TEXT: Record<AllocationPolicy, { name: string; help: string }> = {
+  'shortest-time': { name: 'Shortest travel time (baseline)', help: 'The source with the shortest one-way drive among those that can serve the site now. Ignores queues and the size of the vehicles based there.' },
+  'shortest-feasible': { name: 'Shortest feasible travel time', help: 'Like the baseline, but only sources whose stock covers the whole remaining demand of the site, when any does.' },
+  'earliest-delivery': { name: 'Earliest estimated delivery', help: 'The candidate that would unload first if the vehicle started now. Ignores vehicle availability and existing assignments.' },
+  'earliest-completion': { name: 'Earliest completion with vehicle availability', help: 'The candidate whose vehicle is back first, counting when it is free, stock timing, loading, driving both ways and unloading.' },
+  'capacity-aware': { name: 'Capacity-aware', help: 'The candidate with the least time per kilogram carried, so small vehicles are not given large demands.' },
+  'priority-weighted': { name: 'Priority-weighted', help: 'High-priority sites use the earliest completion; lower priorities weigh the load carried more and more (time weight 1, 0.5, 0).' },
+  'load-balanced': { name: 'Load-balanced hubs', help: 'The source whose vehicles are on average least busy, plus its drive time, so work is spread over depots and hubs.' },
+};
 export const fmtKm = (km: number): string => `${km.toFixed(1)} km`;
 export const fmtPct = (ratio: number | null): string => (ratio === null ? 'N/A' : `${(ratio * 100).toFixed(0)} %`);
 export const fmtNum = (n: number, digits = 0): string => n.toLocaleString('en', { maximumFractionDigits: digits });

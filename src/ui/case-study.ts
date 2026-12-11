@@ -38,12 +38,12 @@ export function createCaseStudy(root: HTMLElement, app: App, map: MapView, actio
 
   const steps: Step[] = [
     {
-      title: 'A fictional regional relief run', button: 'Load the example and plan',
-      text: () => ['A warehouse in Lahti supplies twenty sites in Southeast Finland. You will plan the deliveries on the open road network, then let an invented flood close bridges on the Kymijoki river.', 'The bridges are real map features; the flood and the closures are not. This replaces the current scenario.'],
+      title: 'A fictional winter preparedness run', button: 'Load the example and plan',
+      text: () => ['A warehouse in Lahti supplies twenty sites in Southeast Finland. Imagine a prolonged power outage in severe winter weather. You will plan the deliveries on the open road network, then close bridges on the Kymijoki river in turn.', 'The roads and bridges are real map features; the outage, the weather, the closures and all demand are fictional. This replaces the current scenario.'],
       run: () => Promise.resolve(true),
     },
     {
-      title: 'The open network', button: 'Flood closes two bridges',
+      title: 'The open network', button: 'Close two bridges',
       text: () => [`All sites are served. ${outcome()}`, 'Roads are coloured by one-way drive time from the warehouse. Try the Playback view: vehicles follow the road geometry.'],
       run: async () => {
         if (!(await actions.confirmDiscard('Load the case study scenario?'))) return false;
@@ -55,7 +55,7 @@ export function createCaseStudy(root: HTMLElement, app: App, map: MapView, actio
       },
     },
     {
-      title: 'Two bridges near Kouvola close', button: 'Flood reaches Kotka',
+      title: 'Two bridges near Kouvola close', button: 'Close the bridges into Kotka',
       text: () => [`Vehicles now take another crossing. ${outcome()}`, `Before: ${open}`, 'Red crosses mark the closures; dotted lines show the routes that are no longer available. The results panel lists the detour per site. Fleet totals can move either way, because the planner reassigns trips among vehicles.'],
       run: () => plan(KOUVOLA_BRIDGES),
     },
@@ -69,7 +69,7 @@ export function createCaseStudy(root: HTMLElement, app: App, map: MapView, actio
     },
     {
       title: 'What the closures cost', button: 'Remove closures and finish',
-      text: () => ['The table compares the same demand and fleet with and without the closures. Note that a shorter total can simply mean that less is delivered.', 'Real flood decisions need current road authority information, vehicle limits and local knowledge. None of that is modelled here.'],
+      text: () => ['The table compares the same demand and fleet with and without the closures. Note that a shorter total can simply mean that less is delivered.', 'Real decisions need current road authority information, vehicle limits and local knowledge. None of that is modelled here.'],
       run: async () => { actions.setView('compare'); document.getElementById('disruption')?.scrollIntoView(); return true; },
     },
   ];

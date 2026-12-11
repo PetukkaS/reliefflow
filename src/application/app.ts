@@ -44,7 +44,7 @@ export interface AppState {
 
 const clone = <T>(x: T): T => structuredClone(x);
 
-export function exampleScenario(key: ExampleKey = 'flood'): Scenario {
+export function exampleScenario(key: ExampleKey = 'intro'): Scenario {
   const v = validateScenario(clone((EXAMPLES.find((e) => e.key === key) ?? EXAMPLES[0]).data));
   if (!v.ok) throw new PlanningError(`Bundled example is invalid: ${v.errors.join('; ')}`);
   return v.scenario;

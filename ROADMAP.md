@@ -1,6 +1,6 @@
 # Roadmap
 
-See SPEC §7 for acceptance criteria. Current release: v0.3.0 (preview). v0.4 is implemented on `feature/v0.4-roads` and awaits the owner's merge; v0.5 and v0.6 are approved; no later release is started.
+See SPEC §7 for acceptance criteria. Latest published release: v0.3.0 (preview). v0.4, v0.5 and v0.6 are merged into main (verified 2026-12-11); the campaign to v1.0.0 runs on the development branch `claude/vigilant-lamport-29i81c` and is not merged or published.
 
 - [x] 1A map and scenario
 - [x] 1B pure planner, estimate-only results and basic playback
@@ -15,9 +15,10 @@ Question: which hub and fleet setup keeps essential demand served when roads fai
 
 | Version | Content | Done when | Status |
 |---|---|---|---|
-| v0.4 Roads | Road speeds, routing by travel time, damaged and congested sections per direction, closures | Traffic in one direction slows only that direction | Implemented (unmerged, 2026-12-11) |
-| v0.5 Measures | Waiting proxy (unmet units x hours), time to 90 % delivered, worst-served site, by priority | Two scenarios compare on all three | Implemented (unmerged, 2026-12-11) |
-| v0.6 Hubs | Stocked hubs, vehicles with home bases and a drive-time limit, then truck resupply | Stock is conserved and vehicles return home | Implemented (2026-12-11) |
+| v0.4 Roads | Road speeds, routing by travel time, damaged and congested sections per direction, closures | Traffic in one direction slows only that direction | Implemented (in main) |
+| v0.5 Measures | Waiting proxy (unmet units x hours), time to 90 % delivered, worst-served site, by priority | Two scenarios compare on all three | Implemented (in main) |
+| v0.6 Hubs | Stocked hubs, vehicles with home bases and a drive-time limit, then truck resupply | Stock is conserved and vehicles return home | Implemented (in main) |
+| v0.6.1 Allocation | Source allocation policies, hub experiment, identity and Finnish scenario revision | Hubs beat no hubs under earliest completion, reproducibly | Implemented (branch, 2026-12-11) |
 | v0.7 Rounds | Multi-stop trips | Load is correct at every stop | Proposed |
 | v0.8 Uncertainty | Seeded random road failures | Setups compare across many runs | Proposed |
 | v1.0 Portfolio | A case outside Finland and a short written study | A new reader understands the question and the result | Proposed |

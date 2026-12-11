@@ -2,6 +2,10 @@
 
 Static TypeScript/Vite, vanilla DOM, Leaflet; no backend. See SPEC sections 4 to 6.
 
+## v0.6.1 allocation policies (implemented)
+
+`scheduler.ts` ranks candidates with `pick(choices, policy, sitePriority, skipped)`: source-level policies (shortest-time, shortest-feasible, load-balanced) pick a source and then the usual load; the others rank every candidate. The result carries an `Allocation` (policy, chosen source, reason, rejected alternatives) onto the trip. `application/experiment.ts` plans several configurations on the same road legs (used by the Comparison view's hub experiment). Schema 5 adds `settings.allocationPolicy`; schema 5 is the single schema through v1.0 and gains optional fields as milestones land (nothing is released as schema 5 before v1.0).
+
 ## v0.6 hubs (implemented)
 
 Domain: `Hub`, `Transfer`, vehicle `home` and `maxDriveHours` in `model.ts`; `scheduler.ts` plans transfers first, then deliveries from the eligible source with the shortest one-way time, checks stock invariants and exposes `stockReport`. Legs are keyed by origin, destination and speed (`legPairs`), so hub legs come from the same road provider. Application: `planner.ts` resolves hub legs; `access.ts` takes the earliest arrival from all sources for the accessibility view. UI: Hubs tab, hub pins, stock table. Schema 4; migration v3 to v4 is a version bump.

@@ -26,7 +26,7 @@ const results = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ' - ' + detail : ''}`); };
 
 const channel = process.env.E2E_CHANNEL ?? 'msedge';
-const browser = await chromium.launch({ channel });
+const browser = await chromium.launch(process.env.E2E_EXECUTABLE ? { executablePath: process.env.E2E_EXECUTABLE, args: ['--no-sandbox'] } : { channel });
 const context = await browser.newContext({ viewport: { width: 1440, height: 860 }, acceptDownloads: true });
 const page = await context.newPage();
 const errors = [];
@@ -125,17 +125,17 @@ try {
   const file = join(dir, 'export.json');
   await dl.saveAs(file);
   const exported = JSON.parse(await readFile(file, 'utf8'));
-  check('export is versioned JSON of inputs only', exported.schemaVersion === 4 && exported.fleet.every((v) => v.maxSpeedKmh === 80) && !('trips' in exported) && exported.fleet[0].count === 3);
+  check('export is versioned JSON of inputs only', exported.schemaVersion === 5 && exported.fleet.every((v) => v.maxSpeedKmh === 80) && !('trips' in exported) && exported.fleet[0].count === 3);
 
   // invalid import preserves state
   const bad2 = join(dir, 'bad.json');
   await writeFile(bad2, '{"schemaVersion":1,"id":"x"}');
   await page.setInputFiles('input[type=file]', bad2);
   await page.waitForSelector('.toast.show.error');
-  check('invalid import rejected and current scenario kept', (await page.locator('.scenario-name').textContent()) === 'Fictional Finnish flood relief exercise');
+  check('invalid import rejected and current scenario kept', (await page.locator('.scenario-name').textContent()) === 'Introductory preparedness exercise | Lahti region');
 
   // reload an example, then import our export, recalc
-  await loadExample('flood');
+  await loadExample('intro');
   await page.getByRole('tab', { name: 'Sites' }).click();
   check('loading an example resets the edit', (await page.locator('.list-item', { hasText: '<b>shelter</b>' }).count()) === 0);
   await page.getByRole('tab', { name: 'Scenario' }).click();
@@ -188,7 +188,7 @@ try {
 
   // start from the bundled example (20 min loading, 15 min unloading), estimate mode
   await page.getByRole('tab', { name: 'Scenario' }).click();
-  await loadExample('flood');
+  await loadExample('intro');
   await page.selectOption('#mode', 'estimate');
   const osrmAtStart = osrmRequests;
   await page.click('#plan-btn');
@@ -269,7 +269,7 @@ try {
   check('planning, comparison and sensitivity sent no routing requests', osrmRequests === osrmAtStart);
 
   // v0.1 browser data and files
-  const v1 = join(process.cwd(), 'public', 'examples', 'reliefflow-southeast-finland-exercise.json');
+  const v1 = join(process.cwd(), 'tests', 'fixtures', 'southeast-finland-v1.json');
   await view('Planning');
   await page.getByRole('tab', { name: 'Scenario' }).click();
   await page.setInputFiles('#editor input[type=file]', v1);
@@ -294,7 +294,7 @@ try {
   const loadMinutes = old.getByLabel('Preparation and loading (min)');
   await old.getByRole('tab', { name: 'Fleet' }).click();
   await loadMinutes.fill('5'); await loadMinutes.press('Tab');
-  const stored = await old.evaluate(() => [localStorage.getItem('reliefflow.scenario.v1'), localStorage.getItem('reliefflow.scenario.v4')]);
+  const stored = await old.evaluate(() => [localStorage.getItem('reliefflow.scenario.v1'), localStorage.getItem('reliefflow.scenario.v5')]);
   const was = JSON.parse(await readFile(v1, 'utf8'));
   const now = JSON.parse(stored[1]);
   const bare = (list) => list.map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'priority')));
@@ -416,7 +416,7 @@ try {
   await page.getByRole('button', { name: 'Save current' }).click();
   for (const [label, counts] of [['Reduced fleet', ['2', '2', '1', '2']], ['Expanded fleet', ['8', '10', '6', '8']]]) {
     await view('Comparison');
-    await page.getByRole('button', { name: /^Duplicate Southeast Finland \| Regional flood relief exercise$/ }).first().click();
+    await page.getByRole('button', { name: /^Duplicate Southeast Finland \| Regional preparedness exercise$/ }).first().click();
     await page.getByRole('button', { name: /^Open .*\(copy\)$/ }).click();
     const warn = page.getByRole('button', { name: 'Continue' });
     if (await warn.count()) await warn.click();
@@ -436,7 +436,7 @@ try {
   const seCmp = page.locator('.card', { hasText: 'Compare two scenarios' });
   const options = await seCmp.getByLabel('Baseline').locator('option').evaluateAll((os) => os.map((o) => [o.value, o.textContent]));
   const idOf = (label) => options.find(([, t]) => t === `Saved: ${label}`)[0];
-  const baseId = idOf('Southeast Finland | Regional flood relief exercise');
+  const baseId = idOf('Southeast Finland | Regional preparedness exercise');
   await seCmp.getByLabel('Baseline').selectOption(baseId);
   const minutes = (t) => { const h = /(\d+)\s*h/.exec(t); const m = /(\d+)\s*min/.exec(t); return (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0); };
   for (const label of ['Reduced fleet', 'Expanded fleet']) {
@@ -462,7 +462,7 @@ try {
   const seFile = join(dir, 'se.json');
   await seDl.saveAs(seFile);
   const seExport = JSON.parse(await readFile(seFile, 'utf8'));
-  check('Southeast: export holds inputs only', seExport.schemaVersion === 4 && seExport.fleet[0].count === 2 && !('routes' in seExport) && !('trips' in seExport));
+  check('Southeast: export holds inputs only', seExport.schemaVersion === 5 && seExport.fleet[0].count === 2 && !('routes' in seExport) && !('trips' in seExport));
   await page.setInputFiles('#compare input[type=file]', seFile);
   await page.waitForFunction(() => document.querySelectorAll('.saved').length === 4, null, { timeout: 5000 }).catch(() => undefined); // import reads the file asynchronously
   check('Southeast: exported file imports into the saved list', (await page.locator('.saved').count()) === 4);
@@ -478,18 +478,34 @@ try {
   await page.waitForSelector('#results .kpis', { timeout: 60000 });
   const resultsText = await page.locator('#results').textContent();
   check('results show hub stock and conserve it', /Hub stock/.test(resultsText) && /shortest one-way|nearest source|shortest/i.test(resultsText));
+  // v0.6.1: allocation policy is a planning parameter; trips explain their source
+  await page.getByRole('tab', { name: 'Fleet' }).click();
+  await page.getByLabel('Policy').selectOption('earliest-completion');
+  await page.click('#plan-btn');
+  await page.waitForSelector('#results details summary:has-text("back at")', { timeout: 60000 }); // the old plan's KPIs stay visible while planning
+  const whyText = await page.locator('#results details summary').first().textContent();
+  check('a delivery trip explains why its source was chosen', /back at/.test(whyText ?? ''), whyText ?? '');
+  await page.getByRole('tab', { name: 'Hubs' }).click();
   await page.getByRole('button', { name: 'Add hub at map centre' }).click();
   check('a hub is added from the Hubs tab', (await page.locator('#editor .hub-card').count()) === 3 && (await page.locator('.pin-hub').count()) === 3);
 
-  // disclaimer reachable at every supported size
+  // v0.6.1: guided hub experiment in the Comparison view
+  await view('Comparison');
+  await page.click('#run-hub-experiment');
+  await page.waitForSelector('#hub-experiment table', { timeout: 120000 });
+  const exp = await page.locator('#hub-experiment').textContent();
+  check('hub experiment compares three configurations and explains the result', /Centralized: depot only/.test(exp) && /Hubs, earliest completion/.test(exp) && /Fastest final delivery/.test(exp) && /Priority 1 delivered within/.test(exp));
+  await view('Planning');
+
+  // About dialog reachable at every supported size
   for (const [w, hgt] of [[1440, 860], [1280, 720], [1024, 768], [820, 1180]]) {
     await page.setViewportSize({ width: w, height: hgt });
-    const button = page.getByRole('button', { name: 'Education only' });
+    const button = page.getByRole('button', { name: 'About' });
     await button.click();
     const said = await page.locator('dialog').textContent();
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await page.locator('dialog').waitFor({ state: 'detached' });
-    check(`disclaimer accessible at ${w}x${hgt}`, /not a validated operational/.test(said));
+    check(`About dialog accessible at ${w}x${hgt}`, /not operationally validated/.test(said));
   }
 
   // a public host: no live road routing, even for a road-mode scenario
@@ -551,9 +567,9 @@ try {
   await next('Load the example and plan', 'The open network');
   await pub.screenshot({ path: join(process.cwd(), '.local', 'v03-open.png') });
   check('case study shows the drive-time legend', (await card.locator('.legend li').count()) === 7);
-  await next('Flood closes two bridges', 'Two bridges near Kouvola close');
+  await next('Close two bridges', 'Two bridges near Kouvola close');
   await pub.screenshot({ path: join(process.cwd(), '.local', 'v03-kouvola.png') });
-  await next('Flood reaches Kotka', 'The bridges into central Kotka close');
+  await next('Close the bridges into Kotka', 'The bridges into central Kotka close');
   const cut = await card.textContent();
   check('case study: Kotka becomes unreachable and is reported', /Kotka \| Distribution point/.test(cut) && /Kotka \| Temporary clinic|clinic/i.test(cut) && !/Hamina/.test(cut), cut.slice(0, 200));
   await pub.screenshot({ path: join(process.cwd(), '.local', 'v03-kotka.png') });

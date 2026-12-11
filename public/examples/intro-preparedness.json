@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
-  "id": "finland-flood-exercise",
-  "name": "Fictional Finnish flood relief exercise",
+  "id": "finland-intro-exercise",
+  "name": "Introductory preparedness exercise | Lahti region",
   "depot": {
     "id": "depot-01",
     "name": "Exercise warehouse",

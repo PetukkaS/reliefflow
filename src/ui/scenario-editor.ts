@@ -2,8 +2,9 @@ import type { App } from '../application/app';
 import { EXAMPLES, type ExampleKey } from '../application/examples';
 import { SPEED_RANGE } from '../domain/road-graph';
 import { unitRoom, vehicleRoom } from '../domain/validation';
-import { LIMITS, type CatalogueItem, type Hub, type Priority, type Site, type Transfer, type VehicleType } from '../domain/model';
+import { ALLOCATION_POLICIES, DEFAULT_ALLOCATION_POLICY, LIMITS, type AllocationPolicy, type CatalogueItem, type Hub, type Priority, type Site, type Transfer, type VehicleType } from '../domain/model';
 import { clear, h, icon, iconButton } from './dom';
+import { POLICY_TEXT } from './format';
 import type { MapView } from './map';
 import { createNetworkTab } from './network-tab';
 import { PRIORITY_OPTIONS, select } from './widgets';
@@ -167,6 +168,15 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
         field({ label: 'Preparation and loading (min)', type: 'number', step: 'any', value: settings.loadMinutes, parse: minutes, apply: (x) => { settings.loadMinutes = x; } }, app),
         field({ label: 'Unloading at site (min)', type: 'number', step: 'any', value: settings.unloadMinutes, parse: minutes, apply: (x) => { settings.unloadMinutes = x; } }, app)),
       h('small', { class: 'hint' }, 'Applied once to every trip, whatever the load. 0 means no handling time.')));
+    const policy = settings.allocationPolicy ?? DEFAULT_ALLOCATION_POLICY;
+    box.append(h('section', { class: 'card' }, h('h3', {}, 'Source allocation'),
+      select('Policy', ALLOCATION_POLICIES.map((p) => [p, POLICY_TEXT[p].name] as [string, string]), policy, (v) => {
+        const next = v as AllocationPolicy;
+        if (next === DEFAULT_ALLOCATION_POLICY) delete settings.allocationPolicy; else settings.allocationPolicy = next;
+        app.edited('values');
+      }),
+      h('small', { class: 'hint' }, POLICY_TEXT[policy].help),
+      h('small', { class: 'hint' }, 'Decides which depot or hub, and so which vehicle, serves each site. Stock and vehicles are never reserved twice. The baseline is kept so earlier results can be reproduced.')));
     for (const v of app.state.scenario.fleet) box.append(vehicleCard(v));
     box.append(h('button', { type: 'button', class: 'btn primary', onclick: () => { app.addVehicle(); } }, icon('plus', 16), 'Add vehicle type'));
     return box;
@@ -245,7 +255,7 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
       iconButton('trash', 'Remove transfer', () => app.removeTransfer(t.id)));
   }
 
-  let exampleKey: ExampleKey = 'flood';
+  let exampleKey: ExampleKey = 'intro';
   function exampleCard(): HTMLElement {
     const note = h('p', { class: 'muted small' });
     const describe = (): void => {

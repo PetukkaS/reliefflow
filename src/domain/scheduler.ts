@@ -1,8 +1,8 @@
 import { buildCandidateLoad, limitOf, unitMisfit, type CandidateLoad } from './load-planner';
 import { computeMetrics } from './metrics';
 import {
-  DEFAULT_PRIORITY, isTransfer, LIMITS, legHours, legKey, PHASE_KINDS, PlanningError,
-  type CatalogueItem, type LegMap, type Plan, type Scenario, type Site, type Trip, type Unallocated, type VehicleInstance, type VehicleType,
+  DEFAULT_ALLOCATION_POLICY, DEFAULT_PRIORITY, isTransfer, LIMITS, legHours, legKey, PHASE_KINDS, PlanningError,
+  type AllocationPolicy, type Allocation, type CatalogueItem, type LegMap, type Plan, type Scenario, type Site, type Trip, type Unallocated, type VehicleInstance, type VehicleType,
 } from './model';
 import { planningReadiness, semanticErrors } from './validation';
 
@@ -33,6 +33,8 @@ function infeasibleReason(item: CatalogueItem, active: readonly VehicleType[]): 
 interface Choice {
   type: VehicleType; instance: VehicleInstance; load: CandidateLoad; start: number; finish: number; hours: number; outHours: number; carriesTop: boolean;
   out: Trip['outboundLeg']; back: Trip['returnLeg']; source: string;
+  /** The source holds (or will hold) enough of every item the site still needs; always true for the depot. */
+  covers: boolean;
 }
 interface Pending { site: Site; remaining: Map<string, number> }
 
@@ -126,11 +128,12 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
     return { usable, blocked, tooFar };
   };
 
+  const policy: AllocationPolicy = scenario.settings.allocationPolicy ?? DEFAULT_ALLOCATION_POLICY;
   const loadHours = scenario.settings.loadMinutes / 60;
   const unloadHours = scenario.settings.unloadMinutes / 60;
 
   /** One candidate trip of `type` from `source`, loading `load` at the earliest time its stock and vehicle allow. */
-  const candidate = (type: VehicleType, source: string, load: CandidateLoad, out: Trip['outboundLeg'], back: Trip['returnLeg'], carriesTop: boolean): Choice | null => {
+  const candidate = (type: VehicleType, source: string, load: CandidateLoad, out: Trip['outboundLeg'], back: Trip['returnLeg'], carriesTop: boolean, covers = true): Choice | null => {
     // identical instances of a type: the earliest-free one (lowest index on ties) is always best
     const mine = instances.filter((i) => i.typeId === type.id);
     const instance = mine.reduce((p, c) => ((availability.get(c.id) ?? 0) < (availability.get(p.id) ?? 0) ? c : p));
@@ -147,23 +150,86 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
     if (!Number.isFinite((start + loadHours + hours + unloadHours) * 3600)) {
       throw new PlanningError(`The driving time for vehicle type ${type.name} is too large to schedule; check its speeds.`);
     }
-    return { type, instance, load, start, finish: start + (loadHours + hours + unloadHours), hours, outHours, carriesTop, out, back, source };
+    return { type, instance, load, start, finish: start + (loadHours + hours + unloadHours), hours, outHours, carriesTop, out, back, source, covers };
   };
 
-  /** The best candidate: the source with the shortest one-way drive first, then the usual preference within it. */
-  const pick = (choices: readonly Choice[]): Choice | null => {
+  /** Mean time at which the vehicles based at a source are free: how much work it has already been given. */
+  const busyOf = (source: string): number => {
+    const own = instances.filter((i) => homeOf(active.find((t) => t.id === i.typeId) as VehicleType) === source);
+    return own.length === 0 ? 0 : own.reduce((n, i) => n + (availability.get(i.id) ?? 0), 0) / own.length;
+  };
+  const fmtH = (x: number): string => `${x.toFixed(2)} h`;
+  /** Source-level policies pick the source first, then the usual load; the others rank every candidate. */
+  const SOURCE_LEVEL: ReadonlySet<AllocationPolicy> = new Set(['shortest-time', 'shortest-feasible', 'load-balanced']);
+  /** Ranking value (lower is better) and its description, per policy (SPEC 5.12). */
+  const keyOf = (c: Choice, policy: AllocationPolicy, sitePriority: number, sourceNearest: number): { key: number; text: string } => {
+    const staticHours = loadHours + c.outHours + unloadHours;
+    const mass = Math.max(c.load.use.massKg, 1e-9);
+    switch (policy) {
+      case 'shortest-time': case 'shortest-feasible': return { key: sourceNearest, text: `one-way drive ${fmtH(sourceNearest)}` };
+      case 'load-balanced': { const v = busyOf(c.source) + sourceNearest; return { key: v, text: `busy until ${fmtH(busyOf(c.source))} on average plus one-way drive ${fmtH(sourceNearest)}` }; }
+      case 'earliest-delivery': return { key: staticHours, text: `delivery ${fmtH(staticHours)} after loading starts, ignoring queues` };
+      case 'earliest-completion': return { key: c.finish, text: `vehicle back at ${fmtH(c.finish)}` };
+      case 'capacity-aware': return { key: c.finish / mass, text: `${fmtH(c.finish)} for ${Math.round(c.load.use.massKg)} kg` };
+      case 'priority-weighted': {
+        const alpha = (Math.min(Math.max(sitePriority, 1), 3) - 1) / 2; // priority 1: pure time; 3: time per kg
+        return { key: c.finish / mass ** alpha, text: `${fmtH(c.finish)} for ${Math.round(c.load.use.massKg)} kg (time weight ${(1 - alpha).toFixed(1)})` };
+      }
+    }
+  };
+  /**
+   * The best candidate under the allocation policy, with the reasons. The default policy is the v0.6 rule: the source
+   * with the shortest one-way drive first, then the usual preference within it. Candidates already respect stock,
+   * vehicle capacity, drive-time limits and (through `start`) vehicle availability, so none reserves a resource twice.
+   */
+  type Rank = { choice: Choice; key: number; text: string };
+  /** Source-level policies compare the key only (ties by source id, as in v0.6); the others prefer the most urgent item first. */
+  const beats = (a: Rank, b: Rank, policy: AllocationPolicy): boolean => {
+    if (!SOURCE_LEVEL.has(policy) && a.choice.carriesTop !== b.choice.carriesTop) return a.choice.carriesTop;
+    if (Math.abs(a.key - b.key) > EPS) return a.key < b.key;
+    return SOURCE_LEVEL.has(policy) ? false : isBetter(a.choice, b.choice);
+  };
+  const pick = (choices: readonly Choice[], policy: AllocationPolicy, sitePriority: number, skipped: readonly { source: string; reason: string }[] = []): { best: Choice; allocation: Allocation } | null => {
+    let pool = choices;
+    let note = '';
+    const dropped: { source: string; reason: string }[] = [];
+    if (policy === 'shortest-feasible') {
+      const covering = choices.filter((c) => c.covers);
+      if (covering.length > 0) {
+        pool = covering;
+        for (const c of choices) if (!c.covers && !dropped.some((x) => x.source === c.source)) dropped.push({ source: c.source, reason: 'its stock does not cover the whole remaining demand' });
+      } else note = ' (no source covers the whole demand; nearest source used)';
+    }
+    if (pool.length === 0) return null;
     const nearest = new Map<string, number>();
-    for (const c of choices) nearest.set(c.source, Math.min(nearest.get(c.source) ?? Infinity, c.outHours));
-    const sources = [...nearest.keys()].sort((a, b) => ((nearest.get(a) as number) - (nearest.get(b) as number)) || cmp(a, b));
-    const first = sources.find((x) => Math.abs((nearest.get(x) as number) - (nearest.get(sources[0] as string) as number)) <= EPS) as string | undefined;
-    if (first === undefined) return null;
-    let best: Choice | null = null;
-    for (const c of choices) if (c.source === first && isBetter(c, best)) best = c;
-    return best;
+    for (const c of pool) nearest.set(c.source, Math.min(nearest.get(c.source) ?? Infinity, c.outHours));
+    const ranked = new Map<string, Rank>(); // best candidate per source
+    if (SOURCE_LEVEL.has(policy)) {
+      const sources = [...nearest.keys()].sort((x, y) => cmp(x, y));
+      const keys = new Map(sources.map((x) => [x, keyOf(pool.find((c) => c.source === x) as Choice, policy, sitePriority, nearest.get(x) as number)]));
+      for (const x of sources) {
+        let best: Choice | null = null;
+        for (const c of pool) if (c.source === x && isBetter(c, best)) best = c;
+        ranked.set(x, { choice: best as Choice, ...(keys.get(x) as { key: number; text: string }) });
+      }
+    } else {
+      for (const c of pool) {
+        const k = keyOf(c, policy, sitePriority, nearest.get(c.source) as number);
+        const held = ranked.get(c.source);
+        if (!held || beats({ choice: c, ...k }, held, policy)) ranked.set(c.source, { choice: c, ...k });
+      }
+    }
+    const order = [...ranked.entries()].sort(([ax, a], [bx, b]) => (beats(a, b, policy) ? -1 : beats(b, a, policy) ? 1 : cmp(ax, bx)));
+    const [bestSource, bestRank] = order[0] as [string, Rank];
+    const alternatives = [
+      ...order.slice(1).map(([x, r]) => ({ source: nameOfSource(x), reason: r.choice.carriesTop !== bestRank.choice.carriesTop ? 'does not carry the most urgent item' : `${r.text}, against ${bestRank.text}` })),
+      ...[...dropped, ...skipped].map((x) => ({ source: nameOfSource(x.source), reason: x.reason })),
+    ].slice(0, 6);
+    return { best: bestRank.choice, allocation: { policy, source: nameOfSource(bestSource), reason: `${bestRank.text}${note}`, alternatives } };
   };
 
   /** Writes the trip and its stock movements. */
-  const commit = (best: Choice, siteId: string, kind: 'delivery' | 'transfer'): void => {
+  const commit = (best: Choice, siteId: string, kind: 'delivery' | 'transfer', allocation?: Allocation): void => {
     availability.set(best.instance.id, best.finish);
     const departs = best.start + loadHours;
     const { out, back } = best;
@@ -173,7 +239,7 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
     if (kind === 'transfer') for (const line of best.load.lines) ledger(siteId, line.itemId).events.push({ t: unloaded, q: line.quantity });
     trips.push({
       id: `trip-${trips.length + 1}`, vehicleInstanceId: best.instance.id, siteId, load: best.load.lines,
-      ...(best.source === depotOf.id ? {} : { originId: best.source }), ...(kind === 'transfer' ? { kind } : {}),
+      ...(best.source === depotOf.id ? {} : { originId: best.source }), ...(kind === 'transfer' ? { kind } : {}), ...(allocation ? { allocation } : {}),
       outboundLeg: out, returnLeg: back, distanceKm: out.distanceKm + back.distanceKm, driveHours: best.hours, handlingHours: loadHours + unloadHours,
       startHours: best.start, endHours: best.finish,
       phases: {
@@ -200,10 +266,10 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
         const c = load ? candidate(u.type, u.source, load, u.out, u.back, true) : null;
         if (c) choices.push(c);
       }
-      const best = pick(choices);
-      if (!best) break;
-      commit(best, hub.id, 'transfer');
-      left -= best.load.units;
+      const picked = pick(choices, 'shortest-time', 2);
+      if (!picked) break;
+      commit(picked.best, hub.id, 'transfer');
+      left -= picked.best.load.units;
     }
     if (left > 0) {
       const why = usable.length === 0 ? (blocked ? `no road route (${blocked})` : `beyond the drive-time limit of ${tooFar.join(', ')}`)
@@ -255,23 +321,26 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
     const { site, remaining } = next;
     const top = topPriority(next);
     const choices: Choice[] = [];
+    const skipped: { source: string; reason: string }[] = [];
     const { usable } = reach(site.id);
     for (const u of usable) {
       // a hub can give only what it holds or will receive; the rest of the demand waits for other sources
       let wanted: ReadonlyMap<string, number> = remaining;
+      let covers = true;
       if (u.source !== depotOf.id) {
         const capped = new Map<string, number>();
-        for (const [id, q] of remaining) { const have = Math.min(q, eventualStock(ledger(u.source, id))); if (have > 0) capped.set(id, have); }
+        for (const [id, q] of remaining) { const have = Math.min(q, eventualStock(ledger(u.source, id))); if (have > 0) capped.set(id, have); if (have < q) covers = false; }
         wanted = capped;
       }
       const load = buildCandidateLoad(catalogue, wanted, u.type);
-      if (!load) continue;
+      if (!load) { if (!skipped.some((x) => x.source === u.source)) skipped.push({ source: u.source, reason: wanted.size === 0 ? 'no stock of the requested items' : `${u.type.name} cannot carry a unit` }); continue; }
       const carriesTop = load.lines.some((line) => catalogue.get(line.itemId)?.priority === top);
-      const c = candidate(u.type, u.source, load, u.out, u.back, carriesTop);
+      const c = candidate(u.type, u.source, load, u.out, u.back, carriesTop, covers);
       if (c) choices.push(c);
     }
-    const best = pick(choices);
-    if (!best) {
+    const picked = pick(choices, policy, site.priority, skipped.filter((x) => !choices.some((c) => c.source === x.source)));
+    const best = picked?.best ?? null;
+    if (!best || !picked) {
       // nothing can be loaded for the rest: no source has the stock
       const where = [...new Set(usable.map((u) => u.source))].map(nameOfSource).join(', ');
       for (const [itemId, quantity] of remaining) unallocated.push({ siteId: site.id, itemId, quantity, reason: `no stock at ${where}` });
@@ -285,7 +354,7 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
       else remaining.set(line.itemId, left);
     }
     if (remaining.size === 0) queue.splice(queue.indexOf(next), 1);
-    commit(best, site.id, 'delivery');
+    commit(best, site.id, 'delivery', picked.allocation);
   }
 
   const metrics = computeMetrics(scenario, instances, trips, unallocated);

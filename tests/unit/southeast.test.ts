@@ -11,7 +11,7 @@ import { exportJson } from '../../src/infrastructure/persistence';
 import { OSRM_PROVIDER_ID, roadRoutingAllowed } from '../../src/infrastructure/routing';
 import { legsFor, withoutKey } from '../fixtures/helpers';
 
-const v1Text = readFileSync(new URL('../../public/examples/reliefflow-southeast-finland-exercise.json', import.meta.url), 'utf8');
+const v1Text = readFileSync(new URL('../../tests/fixtures/southeast-finland-v1.json', import.meta.url), 'utf8');
 const v1 = JSON.parse(v1Text) as { catalogue: object[]; sites: { id: string; demand: { quantity: number }[] }[]; fleet: object[] };
 const example = exampleScenario('southeast');
 /** The same exercise on straight-line estimates (tests/unit/road.test.ts covers the road network). */

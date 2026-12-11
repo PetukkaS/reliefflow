@@ -13,7 +13,7 @@ const load = (text: string): Scenario => {
   if (!r.ok) throw new Error(r.errors.join('; '));
   return r.scenario;
 };
-const southeast = readFileSync(new URL('../../public/examples/reliefflow-southeast-finland-exercise.json', import.meta.url), 'utf8');
+const southeast = readFileSync(new URL('../../tests/fixtures/southeast-finland-v1.json', import.meta.url), 'utf8');
 const geodesicLegs = (s: Scenario): LegMap => new Map(s.sites.flatMap((x) => {
   const depot = s.depot as NonNullable<Scenario['depot']>;
   return distinctSpeeds(s, true).map((v) => [legKey(depot.id, x.id, v), { outbound: estimateLeg(depot.location, x.location, 'fixture'), inbound: estimateLeg(x.location, depot.location, 'fixture') }] as const);
@@ -47,7 +47,7 @@ describe('v1 compatibility: zero handling and equal priorities reproduce the v0.
   for (const [name, text] of [['flood-relief-v1.json', fixture('flood-relief-v1.json')], ['southeast-finland-v1', southeast]] as const) {
     it(name, () => {
       const s = load(text);
-      expect(s.schemaVersion).toBe(4);
+      expect(s.schemaVersion).toBe(5);
       const p = planScenario(s, geodesicLegs(s), 1);
       expect({
         trips: p.trips.map((t) => [t.vehicleInstanceId, t.siteId, t.load.map((l) => `${l.itemId}:${l.quantity}`).join(','), t.startHours, t.endHours]),
@@ -78,7 +78,7 @@ describe('schema migration', () => {
     expect(parseScenarioText(JSON.stringify({ ...ok, settings: handling(-1, 0) })).ok).toBe(false);
     expect(parseScenarioText(JSON.stringify({ ...ok, settings: handling(0, 1441) })).ok).toBe(false);
     expect(parseScenarioText(JSON.stringify({ ...ok, sites: [{ ...ok.sites[0], priority: 4 }] })).ok).toBe(false);
-    expect(parseScenarioText(JSON.stringify({ ...ok, schemaVersion: 5 }))).toMatchObject({ ok: false, errors: [expect.stringMatching(/Unsupported/)] });
+    expect(parseScenarioText(JSON.stringify({ ...ok, schemaVersion: 6 }))).toMatchObject({ ok: false, errors: [expect.stringMatching(/Unsupported/)] });
   });
 });
 
