@@ -1,6 +1,6 @@
 import { captureRoutes, emptySnapshot, snapshotFor, type RouteSnapshot } from '../domain/comparison';
 import { DEFAULT_HORIZON_HOURS, HORIZON_RANGE, validHorizon } from '../domain/measures';
-import type { Closure, ConditionKind, LatLon, LegMap, Plan, RoadCondition, Scenario, SiteLegs } from '../domain/model';
+import type { Closure, ConditionKind, LatLon, LegMap, Plan, RoadCondition, Scenario, SiteLegs, Uncertainty } from '../domain/model';
 import { CONDITION_FACTOR_RANGE, DEFAULT_CONDITION_FACTOR, DEFAULT_PRIORITY, distinctSpeeds, legKey, LIMITS, PlanningError } from '../domain/model';
 import { parseScenarioText, planningReadiness, unitRoom, validateScenario, vehicleRoom } from '../domain/validation';
 import { createRoadNetworkProvider, type Located, type NetworkCall } from '../infrastructure/road-network';
@@ -159,6 +159,8 @@ export function createApp(options: { network?: NetworkCall } = {}) {
     clearMessage(): void { state.message = null; emit('status'); },
     /** Call after a UI field changed scenario values in place. */
     edited(kind: 'structure' | 'values' = 'values'): void { invalidate(kind); },
+    /** The disruption model belongs to the scenario file but does not change any plan, so no plan becomes stale. */
+    setUncertainty(u: Uncertainty | undefined): void { if (u) state.scenario.uncertainty = u; else delete state.scenario.uncertainty; persist(); },
     isStale(): boolean { return state.plan !== null && state.plan.scenarioRevision !== state.revision; },
 
     select(siteId: string | null, tripId: string | null = null): void { state.selectedSiteId = siteId; state.selectedTripId = tripId; emit('selection'); },

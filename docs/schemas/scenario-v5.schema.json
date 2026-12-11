@@ -83,6 +83,9 @@
       "items": {
         "$ref": "#/$defs/transfer"
       }
+    },
+    "uncertainty": {
+      "$ref": "#/$defs/uncertainty"
     }
   },
   "required": [
@@ -545,6 +548,313 @@
         "hubId",
         "itemId",
         "quantity"
+      ]
+    },
+    "zone": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "centre": {
+          "$ref": "#/$defs/location"
+        },
+        "radiusKm": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 500
+        },
+        "probability": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "effect": {
+          "enum": [
+            "close",
+            "slow"
+          ]
+        },
+        "share": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "factor": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "centre",
+        "radiusKm",
+        "probability",
+        "effect",
+        "share",
+        "factor"
+      ]
+    },
+    "uncertainty": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scenarioSeed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "simulationSeed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "realizations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "links": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sectionKm": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "probability": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "bridgeProbability": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "sectionKm",
+            "probability",
+            "bridgeProbability"
+          ]
+        },
+        "critical": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "name": {
+                "$ref": "#/$defs/name"
+              },
+              "location": {
+                "$ref": "#/$defs/location"
+              },
+              "probability": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "location",
+              "probability"
+            ]
+          }
+        },
+        "zones": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/zone"
+          }
+        },
+        "randomZones": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "radiusKm": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 500
+            },
+            "probability": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "effect": {
+              "enum": [
+                "close",
+                "slow"
+              ]
+            },
+            "share": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "factor": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "count",
+            "radiusKm",
+            "probability",
+            "effect",
+            "share",
+            "factor"
+          ]
+        },
+        "regionalSpeed": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "probability": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "factorMin": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 1
+            },
+            "factorMax": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "probability",
+            "factorMin",
+            "factorMax"
+          ]
+        },
+        "travelTime": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sigma": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "sigma"
+          ]
+        },
+        "handling": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sigma": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "sigma"
+          ]
+        },
+        "vehicles": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "probability": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "probability"
+          ]
+        },
+        "demand": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sigma": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "sigma"
+          ]
+        },
+        "hubStock": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "probability": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "loss": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "probability",
+            "loss"
+          ]
+        },
+        "facilities": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "siteProbability": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "hubProbability": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "siteProbability",
+            "hubProbability"
+          ]
+        }
+      },
+      "required": [
+        "scenarioSeed",
+        "simulationSeed",
+        "realizations"
       ]
     }
   }

@@ -61,6 +61,12 @@ export function semanticErrors(s: Scenario): string[] {
   const closures = s.closures ?? [];
   for (const d of findDuplicates(closures.map((c) => c.id))) errs.push(`Duplicate closure id: ${d}`);
   for (const c of closures) if (c.kind === 'site' && !s.sites.some((x) => x.id === c.siteId)) errs.push(`Closure ${c.id}: unknown site ${c.siteId}`);
+  const u = s.uncertainty;
+  if (u) {
+    for (const d of findDuplicates((u.critical ?? []).map((c) => c.id))) errs.push(`Duplicate critical link id: ${d}`);
+    for (const d of findDuplicates((u.zones ?? []).map((z) => z.id))) errs.push(`Duplicate zone id: ${d}`);
+    if (u.regionalSpeed && u.regionalSpeed.factorMin > u.regionalSpeed.factorMax) errs.push('Regional speed: the lowest factor is above the highest');
+  }
   const items = new Set(s.catalogue.map((i) => i.id));
   let total = 0;
   for (const site of s.sites) {

@@ -10,6 +10,7 @@ import { createPlayback } from './ui/playback-controller';
 import { createAnalysisView } from './ui/analysis-view';
 import { createCaseStudy } from './ui/case-study';
 import { createCompareView } from './ui/compare-view';
+import { createResilienceView } from './ui/resilience-view';
 import { createResults } from './ui/results';
 import { createServicePanel } from './ui/service-panel';
 import { createEditor } from './ui/scenario-editor';
@@ -62,6 +63,7 @@ const service = createServicePanel($('service'), app, map);
 createPlayback($('playback'), app, map, (frame, time) => { results.updateLive(frame); service.update(time); });
 const analysis = createAnalysisView($('analysis'), app);
 const compare = createCompareView($('compare'), app, { exportScenario: exportFile, confirmDiscard });
+const resilience = createResilienceView($('resilience'), app, map);
 const caseStudy = createCaseStudy($('app'), app, map, { setView: (v) => setView(v), confirmDiscard });
 
 // ---- toolbar ----
@@ -110,7 +112,7 @@ planBtn.addEventListener('click', () => {
 });
 
 // ---- views ----
-const VIEWS = [['plan', 'Planning'], ['playback', 'Playback'], ['analysis', 'Analysis'], ['compare', 'Comparison']] as const;
+const VIEWS = [['plan', 'Planning'], ['playback', 'Playback'], ['analysis', 'Analysis'], ['compare', 'Comparison'], ['resilience', 'Resilience']] as const;
 type View = (typeof VIEWS)[number][0];
 const viewButtons = VIEWS.map(([id, label]) => [id, h('button', { type: 'button', class: 'tab', onclick: () => setView(id) }, label)] as const);
 $('views').append(...viewButtons.map(([, b]) => b));
@@ -120,12 +122,14 @@ function setView(view: View): void {
   for (const [id, b] of viewButtons) b.setAttribute('aria-current', id === view ? 'page' : 'false');
   $('results').hidden = view === 'playback';
   $('service').hidden = view !== 'playback';
-  $('sheet').hidden = view !== 'analysis' && view !== 'compare';
+  $('sheet').hidden = view !== 'analysis' && view !== 'compare' && view !== 'resilience';
   $('analysis').hidden = view !== 'analysis';
   $('compare').hidden = view !== 'compare';
+  $('resilience').hidden = view !== 'resilience';
   service.setActive(view === 'playback');
   analysis.setActive(view === 'analysis');
   compare.setActive(view === 'compare');
+  resilience.setActive(view === 'resilience');
 }
 setView('plan');
 

@@ -71,6 +71,35 @@ export interface RoadCondition { id: string; name: string; kind: ConditionKind; 
 /** Starting factors offered in the editor. Assumptions for exercises, not measurements. */
 export const DEFAULT_CONDITION_FACTOR: Record<ConditionKind, number> = { damaged: 0.3, congested: 0.4 };
 export const CONDITION_FACTOR_RANGE = { min: 0.05, max: 1 } as const;
+/**
+ * Random disruption model for the Monte Carlo simulation (SPEC 5.14). Every part is optional; the draws depend only on
+ * the two seeds, the realization index and the names of the things drawn, so a run is reproducible whatever the number
+ * of workers and matched across configurations. `scenarioSeed` fixes the structure of the scenario (generated zones),
+ * `simulationSeed` the realizations.
+ */
+export interface Zone { id: string; name: string; centre: LatLon; radiusKm: number; probability: number; effect: 'close' | 'slow'; share: number; factor: number }
+export interface Uncertainty {
+  scenarioSeed: number; simulationSeed: number; realizations: number;
+  /** Independent failures of road sections of about `sectionKm` along the routes the plans use, and of bridges. */
+  links?: { sectionKm: number; probability: number; bridgeProbability: number };
+  /** Named links (for example one bridge) with their own failure probability. */
+  critical?: { id: string; name: string; location: LatLon; probability: number }[];
+  /** Correlated failure: one draw per zone, then each section in the zone closes with probability `share` (or slows by `factor`). */
+  zones?: Zone[];
+  randomZones?: { count: number; radiusKm: number; probability: number; effect: 'close' | 'slow'; share: number; factor: number };
+  /** Region-wide speed reduction: all driving times divided by a factor drawn uniformly from the range. */
+  regionalSpeed?: { probability: number; factorMin: number; factorMax: number };
+  /** Lognormal noise (sigma, log scale) on each leg's driving time; on handling times; on each demand line. */
+  travelTime?: { sigma: number };
+  handling?: { sigma: number };
+  demand?: { sigma: number };
+  vehicles?: { probability: number };
+  hubStock?: { probability: number; loss: number };
+  facilities?: { siteProbability: number; hubProbability: number };
+}
+export const DEFAULT_UNCERTAINTY: Uncertainty = { scenarioSeed: 1, simulationSeed: 1, realizations: 50, links: { sectionKm: 10, probability: 0.02, bridgeProbability: 0.05 } };
+export const SIMULATION_LIMITS = { realizations: 500, links: 400 } as const;
+
 export interface Scenario {
   schemaVersion: typeof SCHEMA_VERSION; id: string; name: string; depot: Depot | null;
   catalogue: CatalogueItem[]; sites: Site[]; fleet: VehicleType[]; settings: Settings;
@@ -78,6 +107,7 @@ export interface Scenario {
   conditions?: RoadCondition[];
   hubs?: Hub[];
   transfers?: Transfer[];
+  uncertainty?: Uncertainty;
 }
 
 export const LIMITS = {

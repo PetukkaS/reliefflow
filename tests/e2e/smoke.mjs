@@ -516,6 +516,35 @@ try {
   check('hub experiment compares three configurations and explains the result', /Centralized: depot only/.test(exp) && /Hubs, earliest completion/.test(exp) && /Fastest final delivery/.test(exp) && /Priority 1 delivered within/.test(exp));
   await view('Planning');
 
+  // v0.8: seeded disruption simulation in worker threads
+  await view('Resilience');
+  const field = (label) => page.locator(`#resilience input[aria-label="${label}"]`);
+  const setField = async (label, value) => { await field(label).fill(String(value)); await field(label).press('Tab'); };
+  await setField('Realizations', 6);
+  await setField('Bridge fails (%)', 25);
+  await setField('Section fails (%)', 8);
+  await page.getByRole('button', { name: 'Run simulation' }).click();
+  await page.waitForSelector('#resilience h3:has-text("Distribution of outcomes")', { timeout: 240000 });
+  const firstRun = await page.locator('#resilience table').first().textContent();
+  const resText = await page.locator('#resilience').textContent();
+  check('simulation reports probabilities, distributions and sites at risk', /90 % delivered within the horizon/.test(resText) && /Mean of worst 5 %/.test(resText) && /Sites at risk/.test(resText) && /Median/.test(resText));
+  check('simulation draws a histogram and marks failed road sections on the map', (await page.locator('#resilience svg.chart').count()) === 1 && (await page.locator('.link-mark').count()) > 0);
+  await page.getByRole('button', { name: 'Run simulation' }).click();
+  await page.waitForSelector('#resilience h3:has-text("Distribution of outcomes")', { timeout: 240000 });
+  check('the same seeds reproduce the same distribution', (await page.locator('#resilience table').first().textContent()) === firstRun);
+  await setField('Simulation seed', 99);
+  await page.getByRole('button', { name: 'Run simulation' }).click();
+  await page.waitForSelector('#resilience h3:has-text("Distribution of outcomes")', { timeout: 240000 });
+  check('another seed gives another draw', (await page.locator('#resilience .kpis').textContent()).includes('seed 99'));
+  await page.getByRole('button', { name: 'Run simulation' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.waitForSelector('#resilience .notice:has-text("Cancelled")', { timeout: 30000 });
+  check('a running simulation can be cancelled and leaves the earlier results unchanged', (await page.locator('#resilience .kpis').textContent()).includes('seed 99'));
+  await page.getByRole('button', { name: 'Find critical links' }).click();
+  await page.waitForSelector('#resilience h3:has-text("Critical links")', { timeout: 240000 });
+  check('critical-link search ranks links and marks them on the map', (await page.locator('#resilience table tbody tr').count()) >= 1 && (await page.locator('.link-mark').count()) >= 1);
+  await view('Planning');
+
   // About dialog reachable at every supported size
   for (const [w, hgt] of [[1440, 860], [1280, 720], [1024, 768], [820, 1180]]) {
     await page.setViewportSize({ width: w, height: hgt });

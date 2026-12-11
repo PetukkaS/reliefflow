@@ -176,6 +176,37 @@ Relation to the literature: a single-source round is a capacitated VRP (CVRP); s
 
 Acceptance: the rounds experiment (Comparison view, computed on demand) plans Southeast Finland with single stops and four strategies on the full and a quarter fleet. Multi-stop is not always better: see CHANGELOG v0.7.0.
 
+### 5.14 v0.8 stochastic disruption and resilience (owner brief, 2026-12-11)
+
+Scenario schema 5 gains an optional `uncertainty` block (`Uncertainty`): two seeds, a number of realizations (1 to 500) and any of the disruption models below. The block does not change any plan, so it never makes a plan stale. A simulation plans the same scenario once undisturbed (the baseline) and once per realization, on the built-in road network only (road mode, inside the data area), and reports the outcomes.
+
+**Randomness.** Every draw is a pure function of (seed, realization index, name of the thing drawn), computed by a keyed hash (`keyedUniform`, `keyedNormal`); there is no generator state. Consequences, each covered by a test: the result is the same for any number of workers and any order of evaluation; the same seeds repeat a run exactly; two configurations that contain the same link, vehicle or leg meet the same draw (matched realizations); a configuration with more vehicles of a type meets the same failures for the vehicles both have. The **simulation seed** selects the realizations. The **scenario seed** fixes structure that exists before any realization: where generated zones are centred. Changing it moves the zones; changing the simulation seed does not.
+
+| Model | Draw | Effect |
+|---|---|---|
+| Independent road failures | Per candidate link (one road section per `sectionKm` along the routes of every origin to every site, plus every bridge, carriageways within 300 m merged) | Closes the link; same-named parallel carriageways close with it |
+| Named critical links | Per link, own probability | Closes the link |
+| Correlated zones (circles) | One draw per zone; if hit, each candidate link inside the radius with probability `share` | Closes it, or slows it to `factor` of normal speed |
+| Region-wide speed reduction | One draw; factor uniform in a range | All driving times divided by the factor |
+| Travel-time variation | Per leg, lognormal, mean 1 | Multiplies the leg's driving time; distances unchanged |
+| Handling variation | One lognormal factor per realization, mean 1 | Multiplies loading and unloading minutes |
+| Demand variation | Per demand line, lognormal, mean 1 | Rounded to whole units |
+| Vehicle unavailability | Per vehicle | Removed from the fleet |
+| Hub inventory loss | Per hub | Stock multiplied by `1 - loss` |
+| Facility unavailability | Per site, per hub | A site closure (reason shown in results); a hub empties, its based vehicles and incoming transfers are removed |
+
+Each disruption unit is drawn once per realization and holds for the whole plan. Zones are circles around route sections; arbitrary polygons are not implemented.
+
+**Failed realizations.** A realization whose plan cannot be made is listed with its error and counts as no service (nothing delivered, every unit waits the whole horizon, time to 90 % not reached) in every statistic. None is dropped.
+
+**Measures per realization:** final delivery time, time to 90 % (all units and priority 1), waiting proxy, undelivered units within the horizon, worst-served site share, per-site delivered share. **Over realizations:** mean, standard deviation of the existing values, median, 90th and 95th percentile (nearest rank), worst case, mean of the worst 5 % (CVaR 95), probability that 90 % is delivered within the horizon (all units, priority 1), probability that everything is, expected undelivered units, per-site probability of full service and of no delivery. A time that was not reached is a censored value, ranked above every number; a quantile that falls in the censored part is reported as "not reached". The association table ("what went with the worst outcomes") compares mean waiting proxy with and without an event in the sample; it is not a causal estimate.
+
+**Matched comparison** (`simulateMatched`): two configurations on identical disruptions, with the mean paired difference, a normal-approximation 95 % interval and the count of realizations where B is better, equal or worse.
+
+**Critical links** (`criticalLinks`): every candidate link is closed alone and screened by the change in the best driving time from the origins to each site (fastest active vehicle; sites with no road route left are "cut off"); the worst few (default 8, by units cut off, then unit-hours of delay) are then planned in full with only that closure. Screening is a proxy and says nothing about the schedule; the full plans are the evidence.
+
+**Execution.** Work is split into small tasks run by a pool of Web Workers (at most four, one core left for the page), each holding the road graph. Results are collected by realization index. Progress is reported per realization; cancelling terminates the workers that are running a task and discards that run. Limits: 500 realizations, 400 candidate links, 20 named links, 10 zones. Cost on the Southeast Finland exercise: about 0.45 s per realization in one thread (see CHANGELOG).
+
 ## 6. Architecture and technology
 
 TypeScript strict, vanilla HTML/CSS, Vite, Leaflet, npm, Vitest, JSON Schema validation (Ajv or a single small equivalent with schema as source of truth), ESLint, optional limited Playwright browser tests. No framework, store library, backend, Docker, WASM or solver in MVP. Current supported Node LTS compatible with chosen packages; commit package-lock.json and document exact major/minimum. Use relative/base-aware asset URLs including example JSON and Leaflet markers; test under repository path. No inline secret or CDN script dependency required. Domain has no DOM, browser storage, Leaflet, clock, fetch or global state dependencies; pass route data and inputs explicitly. Application orchestrates; infrastructure handles networking and persistence; UI renders and collects events. Pure algorithms are candidates for eventual Rust/WASM port, but no interop abstraction until warranted.

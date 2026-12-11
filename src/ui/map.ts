@@ -18,8 +18,13 @@ const tip = (text: string): HTMLElement => h('span', {}, text);
 /** Replaces a site's numbered pin with a labelled service value. */
 export interface SiteOverlay { text: string; cls: string; detail: string }
 
+export interface LinkMark { location: LatLon; /** 0 to 1: sets the size. */ weight: number; label: string; tip: string }
+
 export interface MapView {
   setOverlay(overlay: ReadonlyMap<string, SiteOverlay> | null): void;
+  /** Circles on road sections (simulated failure frequency or critical-link rank); null clears them. */
+  setLinkMarks(marks: readonly LinkMark[] | null): void;
+  focus(location: LatLon): void;
   vehicleLayer: L.LayerGroup;
   setVehicles(states: readonly VehicleState[], labels: ReadonlyMap<string, string>): void;
   clearVehicles(): void;
@@ -43,6 +48,7 @@ export function createMap(container: HTMLElement, app: App): MapView {
   const network = createNetworkLayers(map, app);
   const siteLayer = L.layerGroup().addTo(map);
   const routeLayer = L.layerGroup().addTo(map);
+  const marksLayer = L.layerGroup().addTo(map);
   const vehicleLayer = L.layerGroup().addTo(map);
   const vehicleMarkers = new Map<string, L.Marker>();
   let overlay: ReadonlyMap<string, SiteOverlay> | null = null;
@@ -208,6 +214,14 @@ export function createMap(container: HTMLElement, app: App): MapView {
   const mapView: MapView = {
     vehicleLayer,
     showAccess: (request) => network.showAccess(request),
+    setLinkMarks(marks) {
+      marksLayer.clearLayers();
+      for (const m of marks ?? []) {
+        const r = 9 + Math.round(m.weight * 14);
+        marksLayer.addLayer(L.marker(ll(m.location), { icon: L.divIcon({ html: h('div', { class: 'link-mark' }, m.label), className: 'pin-wrap', iconSize: [r * 2, r * 2], iconAnchor: [r, r] }), title: m.tip, alt: m.tip, keyboard: false, zIndexOffset: 600 }).bindTooltip(tip(m.tip), { direction: 'top' }));
+      }
+    },
+    focus(location) { map.setView(ll(location), Math.max(map.getZoom(), 11)); },
     setOverlay(next) { if (next === null && overlay === null) return; overlay = next; drawPins(); },
     fit,
     center: () => { const c = map.getCenter(); return { lat: c.lat, lon: c.lng }; },
