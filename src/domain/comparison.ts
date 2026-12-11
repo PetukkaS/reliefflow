@@ -1,6 +1,7 @@
-import { amounts, siteService } from './analysis';
+import { amounts, deliveryRecords, siteService } from './analysis';
 import { estimateLeg } from './geo';
 import { distinctSpeeds, legKey, LIMITS, PlanningError, type CapacityUse, type LatLon, type LegMap, type Plan, type RouteLeg, type Scenario, type SiteLegs } from './model';
+import { computeMeasures, DEFAULT_HORIZON_HOURS, type Measures } from './measures';
 import { planScenario } from './scheduler';
 
 /**
@@ -114,10 +115,12 @@ export interface Summary {
   /** Operating hours / (fleet completion x active vehicles); null without trips. */
   vehicleUtilisation: number | null;
   massUtilisation: number | null;
+  /** Waiting proxy, time to 90 % and worst-served site over the horizon (SPEC 5.10). */
+  measures: Measures;
   sites: { siteId: string; itemId: string; requested: number; delivered: number }[];
 }
 
-export function summarise(scenario: Scenario, plan: Plan): Summary {
+export function summarise(scenario: Scenario, plan: Plan, horizonHours: number = DEFAULT_HORIZON_HOURS): Summary {
   const m = plan.metrics;
   const lines = scenario.sites.flatMap((s) => s.demand);
   const any = plan.trips.length > 0;
@@ -131,6 +134,7 @@ export function summarise(scenario: Scenario, plan: Plan): Summary {
     fleetCompletionHours: any ? m.makespanHours : null,
     vehicleUtilisation: any && available > 0 ? m.totalOperatingHours / available : null,
     massUtilisation: m.utilisation.mass.ratio,
+    measures: computeMeasures(scenario, deliveryRecords(plan), horizonHours),
     sites: siteService(scenario, plan, { fraction: 1 }).flatMap((s) => s.items.map((i) => ({ siteId: s.siteId, itemId: i.itemId, requested: i.requested, delivered: i.delivered }))),
   };
 }
@@ -148,11 +152,11 @@ export interface Side { scenario: Scenario; routes: RouteSnapshot; network?: Leg
 export interface Evaluated { plan: Plan; summary: Summary; provenance: Provenance }
 export type Evaluation = { ok: true; value: Evaluated } | { ok: false; error: string };
 
-export function evaluateScenario(scenario: Scenario, routes: RouteSnapshot, network?: LegMap): Evaluation {
+export function evaluateScenario(scenario: Scenario, routes: RouteSnapshot, network?: LegMap, horizonHours: number = DEFAULT_HORIZON_HOURS): Evaluation {
   try {
     const { legs, provenance } = legsFromSnapshot(scenario, routes, network);
     const plan = planScenario(scenario, legs, 0);
-    return { ok: true, value: { plan, summary: summarise(scenario, plan), provenance } };
+    return { ok: true, value: { plan, summary: summarise(scenario, plan, horizonHours), provenance } };
   } catch (e) {
     if (e instanceof PlanningError) return { ok: false, error: e.message };
     throw e;
@@ -188,10 +192,10 @@ function assumptionNotes(a: Scenario, b: Scenario): string[] {
 export interface Comparison { baseline: Evaluation; other: Evaluation; notes: string[] }
 
 /** Both sides read one merged set of stored routes, so identical geography gets identical distances. */
-export function compareScenarios(a: Side, b: Side): Comparison {
+export function compareScenarios(a: Side, b: Side, horizonHours: number = DEFAULT_HORIZON_HOURS): Comparison {
   const merged: RouteSnapshot = { legs: { ...b.routes.legs, ...a.routes.legs } };
-  const baseline = evaluateScenario(a.scenario, merged, a.network);
-  const other = evaluateScenario(b.scenario, merged, b.network);
+  const baseline = evaluateScenario(a.scenario, merged, a.network, horizonHours);
+  const other = evaluateScenario(b.scenario, merged, b.network, horizonHours);
   const notes = assumptionNotes(a.scenario, b.scenario);
   const conflicting = Object.entries(a.routes.legs).filter(([k, leg]) => {
     const theirs = b.routes.legs[k];
@@ -210,6 +214,10 @@ export function compareScenarios(a: Side, b: Side): Comparison {
   if (baseline.ok && other.ok && !same(delivered(baseline.value.summary), delivered(other.value.summary))) {
     notes.push('The two plans deliver different amounts, so times and distances are not like-for-like.');
   }
+  if (baseline.ok && other.ok) {
+    const [x, y] = [baseline.value.summary.measures.requestedUnits, other.value.summary.measures.requestedUnits];
+    if (x !== y) notes.push(`The scenarios request different amounts (${x} and ${y} units): the waiting proxy sums over requested units, so it is not like-for-like.`);
+  }
   return { baseline, other, notes };
 }
 
@@ -218,7 +226,7 @@ export const MAX_SENSITIVITY_STEPS = 21;
 export interface SensitivityRow { count: number; result: Evaluation }
 
 /** Replans with `from`..`to` vehicles of one type, using the same routes for every step. */
-export function fleetSensitivity(scenario: Scenario, routes: RouteSnapshot, typeId: string, from: number, to: number, network?: LegMap): SensitivityRow[] {
+export function fleetSensitivity(scenario: Scenario, routes: RouteSnapshot, typeId: string, from: number, to: number, network?: LegMap, horizonHours: number = DEFAULT_HORIZON_HOURS): SensitivityRow[] {
   const type = scenario.fleet.find((v) => v.id === typeId);
   if (!type) throw new PlanningError('Unknown vehicle type');
   if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < from) throw new PlanningError('Enter a whole-number range with 0 ≤ from ≤ to.');
@@ -228,7 +236,7 @@ export function fleetSensitivity(scenario: Scenario, routes: RouteSnapshot, type
   const rows: SensitivityRow[] = [];
   for (let count = from; count <= to; count++) {
     const variant = { ...scenario, fleet: scenario.fleet.map((v) => (v.id === typeId ? { ...v, count } : v)) };
-    rows.push({ count, result: evaluateScenario(variant, routes, network) });
+    rows.push({ count, result: evaluateScenario(variant, routes, network, horizonHours) });
   }
   return rows;
 }

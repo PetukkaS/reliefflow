@@ -57,3 +57,11 @@ R-06, R-07, R-09, R-10 and R-14 keep their evidence; the same tests pass with v2
 | R-34 | Schema 3, migration from 1 and 2, maxSpeedKmh 80 stated | Verified | scheduling.test.ts "schema 3"; library.test.ts legacy keys; e2e v0.1 browser data kept |
 | R-35 | Case study unchanged on the new graph | Verified | road.test.ts: closures lie on named bridges, exactly the two Kotka sites unreachable; recorded routes with drive times |
 | R-36 | Planning time of the 20-site example measured in a browser | Verified | docs/ROAD_DATA.md (about 1 s, Chrome, 5 runs) |
+
+## v0.5 (docs/SPEC.md §5.10)
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R-37 | Waiting proxy, time to 90 % and worst-served site, hand-calculated | Verified | tests/unit/measures.test.ts "hand-calculated" |
+| R-38 | No vehicles gives proxy = requested x H and "not reached"; deterministic | Verified | measures.test.ts |
+| R-39 | Measures in results, analysis, comparison, sensitivity; different requested amounts stated | Verified | measures.test.ts; e2e measures checks |
