@@ -15,6 +15,17 @@ Single-agent self-review followed by one fresh-context read-only review before a
 
 Record each finding with location, severity (Blocker, Major, Minor, Nit), consequence and smallest fix.
 
+## Release review, v0.5 candidate (2026-12-11)
+
+One fresh-context read-only review of the diff (code reading only; tests were not read or run by the reviewer). No arithmetic, ordering or threshold defect found: units are never counted twice, the 90 % test is an integer comparison, ties go to the lowest site id.
+
+| Finding | Severity | Resolution |
+|---|---|---|
+| Sensitivity table showed the raw site id for the worst-served site | Nit | Site name shown (compare-view.ts) |
+| Disruption footnote named the wrong place for the horizon field | Nit | Reworded |
+| Results re-render on a horizon change loses focus on the field and resets the live playback labels | Nit | Accepted: the change event fires on leaving the field; playback labels refill on the next frame |
+| Non-integer horizons (1.5 h) are accepted | Nit | Accepted: SPEC allows any value from 1 to 720 |
+
 ## Release review, v0.4 candidate (2026-12-11)
 
 One fresh-context read-only review of the branch diff against main (code reading only; it did not run tests, review the build tool or the generated data, and only skimmed the map and network UI). It found no defect in the routing core, direction matching, factor combination, migration or storage keys.

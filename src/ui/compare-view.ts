@@ -135,7 +135,7 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
     card.append(table(['Metric', 'Open network', 'With disruptions', 'Difference'], [
       ...rows.map(([label, kind, x, y]) => [label, fmt(kind, x), fmt(kind, y), fmtDiff(kind, difference(x, y).absolute)]),
       ...measureRows(before.summary, after.summary, siteNameOf).map((r) => r.slice(0, 4)),
-    ]), h('p', { class: 'muted small' }, `Service measures use a ${fmtNum(app.state.horizonHours)} h horizon (set in the comparison view or the results).`));
+    ]), h('p', { class: 'muted small' }, `Service measures use a ${fmtNum(app.state.horizonHours)} h horizon (change it in the results, the analysis view or the scenario comparison card).`));
 
     const times = (e: typeof before, scenario: Scenario): Map<string, [number | null, number | null]> =>
       new Map(siteService(scenario, e.plan, { fraction: 1 }).map((s) => [s.siteId, [s.firstDeliveryHours, s.completionHours]]));
@@ -299,7 +299,7 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
         return [String(r.count), fmtNum(s.delivered.massKg), s.unallocated.massKg > 0 ? `${fmtNum(s.unallocated.massKg)} ✕` : '0', String(s.trips),
           fmt('hours', s.finalDeliveryHours), completion, fmtPct(s.vehicleUtilisation),
           proxyText(s.measures.proxy.total.unitHours), timeText(s.measures.time90.all, s.measures.horizonHours), timeText(s.measures.time90.priority1, s.measures.horizonHours),
-          s.measures.worstSite ? `${s.measures.worstSite.siteId} (${fmtNum(s.measures.worstSite.share * 100)} %)` : 'no demand'];
+          s.measures.worstSite ? `${chosen.scenario.sites.find((x) => x.id === s.measures.worstSite?.siteId)?.name ?? s.measures.worstSite.siteId} (${fmtNum(s.measures.worstSite.share * 100)} %)` : 'no demand'];
       })));
     }
     return card;
