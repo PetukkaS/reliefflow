@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { checkInvariants, planScenario, stockReport } from '../../src/domain/scheduler';
 import { legKey, type LegMap, type Scenario, type SiteLegs } from '../../src/domain/model';
+import { summarise } from '../../src/domain/comparison';
+import { parseScenarioText } from '../../src/domain/validation';
 import { item, roadLeg, scenario, truck } from '../fixtures/helpers';
 
 const pair = (km: number): SiteLegs => ({ outbound: roadLeg(km), inbound: roadLeg(km) });
@@ -41,7 +43,11 @@ describe('pre-stocked hubs and truck resupply', () => {
   it('keeps stock non-negative, conserves it and ends every vehicle at its home', () => {
     const rows = stockReport(s, plan);
     expect(rows).toEqual([{ hubId: 'h1', itemId: 'box', initial: 0, received: 100, dispatched: 100, remaining: 0 }]);
-    for (const t of plan.trips.filter((x) => x.kind !== 'transfer')) expect(t.originId).toBe(s.fleet.find((f) => plan.trips.some((p) => p === t) && t.vehicleInstanceId.startsWith(f.id))?.home);
+    for (const t of plan.trips.filter((x) => x.kind !== 'transfer')) {
+      expect(t.originId).toBe('h1');
+      expect(t.vehicleInstanceId.startsWith('van')).toBe(true);
+    }
+    for (const t of plan.trips.filter((x) => x.kind === 'transfer')) expect(t.originId).toBeUndefined(); // depot-based lorry
   });
 
   it('reports no stock when nothing is stocked and nothing is transferred', () => {
@@ -77,5 +83,21 @@ describe('accessibility from several sources', () => {
     expect(earliest([a, b], [undefined, 3])?.hours).toEqual([1, 2, null]);
     expect(earliest([null, null], [undefined, undefined])).toBeNull();
     expect(earliest([a], [undefined])?.hours).toEqual([1, 5, null]);
+  });
+});
+
+describe('hubs in summaries and validation', () => {
+  it('comparison summary counts only deliveries to sites', () => {
+    const s = hubScenario();
+    const sum = summarise(s, planScenario(s, legs(), 1));
+    expect(sum.delivered.massKg).toBe(1000);
+  });
+  it('rejects unknown hubs, duplicate ids and clashes', () => {
+    const bad = (over: Partial<Scenario>) => parseScenarioText(JSON.stringify(hubScenario(over))).ok;
+    expect(bad({})).toBe(true);
+    expect(bad({ transfers: [{ id: 'x', hubId: 'nope', itemId: 'box', quantity: 1 }] })).toBe(false);
+    expect(bad({ hubs: [{ id: 's1', name: 'H', location: { lat: 60, lon: 25 }, stock: [] }], transfers: [] })).toBe(false);
+    expect(bad({ transfers: [{ id: 'x', hubId: 'h1', itemId: 'box', quantity: 1 }, { id: 'x', hubId: 'h1', itemId: 'box', quantity: 1 }] })).toBe(false);
+    expect(bad({ fleet: [{ ...truck('van', 1, 600, null, null), home: 'ghost' }] })).toBe(false);
   });
 });

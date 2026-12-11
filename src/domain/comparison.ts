@@ -1,6 +1,6 @@
 import { amounts, deliveryRecords, siteService } from './analysis';
 import { estimateLeg } from './geo';
-import { distinctSpeeds, legKey, legPairs, LIMITS, PlanningError, type CapacityUse, type LatLon, type LegMap, type Plan, type RouteLeg, type Scenario, type SiteLegs } from './model';
+import { distinctSpeeds, isTransfer, legKey, legPairs, LIMITS, PlanningError, type CapacityUse, type LatLon, type LegMap, type Plan, type RouteLeg, type Scenario, type SiteLegs } from './model';
 import { computeMeasures, DEFAULT_HORIZON_HOURS, type Measures } from './measures';
 import { planScenario } from './scheduler';
 
@@ -124,7 +124,7 @@ export function summarise(scenario: Scenario, plan: Plan, horizonHours: number =
   const available = m.makespanHours * m.vehicles.length;
   return {
     requested: amounts(scenario, lines),
-    delivered: amounts(scenario, plan.trips.flatMap((t) => t.load)),
+    delivered: amounts(scenario, plan.trips.filter((t) => !isTransfer(t)).flatMap((t) => t.load)),
     unallocated: amounts(scenario, plan.unallocated),
     trips: m.tripCount, distanceKm: m.totalDistanceKm, driveHours: m.totalDriveHours, operatingHours: m.totalOperatingHours,
     finalDeliveryHours: m.finalDeliveryHours,

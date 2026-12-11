@@ -51,15 +51,23 @@ function isBetter(c: Choice, best: Choice | null): boolean {
  * each at the time it happens. A withdrawal is allowed only if the balance stays non-negative from then on.
  */
 interface Ledger { initial: number; events: { t: number; q: number }[] }
-const balanceAt = (l: Ledger, t: number): number => l.events.reduce((n, e) => (e.t <= t ? n + e.q : n), l.initial);
 /** Largest amount that can still be taken out at some time: the balance after every planned event. */
 const eventualStock = (l: Ledger): number => l.events.reduce((n, e) => n + e.q, l.initial);
-/** Smallest balance from time t on (the balance only changes at events). */
-const lowestFrom = (l: Ledger, t: number): number => Math.min(balanceAt(l, t), ...l.events.filter((e) => e.t > t).map((e) => balanceAt(l, e.t)));
-/** Earliest time >= t0 at which `q` units can be withdrawn and stay available; null when the hub never holds that much. */
+/** Earliest time >= t0 at which `q` units can be withdrawn and stay available; null when the hub never holds that much. O(E log E): sorted events, prefix balances, suffix minima. */
 function earliestWithdrawal(l: Ledger, q: number, t0: number): number | null {
-  const times = [t0, ...l.events.filter((e) => e.q > 0 && e.t > t0).map((e) => e.t)].sort((a, b) => a - b);
-  for (const t of times) if (lowestFrom(l, t) >= q) return t;
+  const ev = [...l.events].sort((a, b) => a.t - b.t || b.q - a.q); // arrivals before withdrawals at equal times
+  const bal: number[] = [];
+  let run = l.initial;
+  for (const e of ev) { run += e.q; bal.push(run); }
+  const suffixMin: number[] = new Array<number>(ev.length + 1).fill(Infinity);
+  for (let i = ev.length - 1; i >= 0; i--) suffixMin[i] = Math.min(bal[i] ?? Infinity, suffixMin[i + 1] ?? Infinity);
+  const times = [t0, ...ev.filter((e) => e.q > 0 && e.t > t0).map((e) => e.t)];
+  let i = 0; // index of the first event after the candidate time (times ascend)
+  for (const t of times) {
+    while (i < ev.length && (ev[i]?.t ?? Infinity) <= t) i++;
+    const at = i === 0 ? l.initial : (bal[i - 1] ?? l.initial);
+    if (Math.min(at, suffixMin[i] ?? Infinity) >= q) return t;
+  }
   return null;
 }
 

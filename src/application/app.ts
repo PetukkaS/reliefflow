@@ -167,7 +167,7 @@ export function createApp(options: { network?: NetworkCall } = {}) {
     addSite(loc: LatLon): void {
       const s = state.scenario;
       if (s.sites.length >= LIMITS.sites) return say('error', `At most ${LIMITS.sites} sites are supported.`);
-      const id = freshId('site', s.sites.map((x) => x.id));
+      const id = freshId('site', [...s.sites.map((x) => x.id), ...(s.hubs ?? []).map((x) => x.id)]);
       s.sites.push({ id, name: `Site ${s.sites.length + 1}`, location: roundLoc(loc), demand: [], priority: DEFAULT_PRIORITY });
       state.selectedSiteId = id;
       invalidate('structure');
