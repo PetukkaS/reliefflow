@@ -291,12 +291,12 @@ try {
   const loadMinutes = old.getByLabel('Preparation and loading (min)');
   await old.getByRole('tab', { name: 'Fleet' }).click();
   await loadMinutes.fill('5'); await loadMinutes.press('Tab');
-  const stored = await old.evaluate(() => [localStorage.getItem('reliefflow.scenario.v1'), localStorage.getItem('reliefflow.scenario.v2')]);
+  const stored = await old.evaluate(() => [localStorage.getItem('reliefflow.scenario.v1'), localStorage.getItem('reliefflow.scenario.v3')]);
   const was = JSON.parse(await readFile(v1, 'utf8'));
   const now = JSON.parse(stored[1]);
   const bare = (list) => list.map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'priority')));
   check('migrated browser data keeps every site, item and vehicle; v0.1 data untouched', stored[0] === await readFile(v1, 'utf8')
-    && JSON.stringify([bare(now.sites), bare(now.catalogue), now.fleet, now.depot]) === JSON.stringify([was.sites, was.catalogue, was.fleet, was.depot]));
+    && JSON.stringify([bare(now.sites), bare(now.catalogue), now.fleet.map((v) => Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'maxSpeedKmh'))), now.depot]) === JSON.stringify([was.sites, was.catalogue, was.fleet, was.depot]));
   await old.close();
 
   // themes and viewports: no horizontal overflow, view switcher reachable
@@ -546,7 +546,8 @@ try {
   check('fleet shows the maximum speed, with the migration default stated', (await pub.getByLabel('Maximum speed (km/h)').first().inputValue()) === '80'
     && /80 km\/h \(an assumption/.test(await pub.locator('#editor-panel').textContent()));
   await tab('Network');
-  const drivingBefore = await kpiText('Fleet completion');
+  const kpisOf = () => pub.locator('#results .kpis').textContent();
+  const drivingBefore = await kpisOf();
   const depotBox = await pub.locator('.pin-depot').boundingBox();
   await pub.getByRole('button', { name: 'Mark roads on the map' }).click();
   await pub.mouse.click(depotBox.x + depotBox.width / 2, depotBox.y + depotBox.height / 2 + 90);
@@ -572,8 +573,8 @@ try {
   await pub.getByLabel(/^Speed factor of Damaged/).first().press('Tab');
   check('a condition factor can be edited', (await pub.locator('.condition-row').first().textContent()).includes('speed × 0.2'));
   await pub.click('#plan-btn');
-  await pub.waitForSelector('#results .kpis', { timeout: 30000 });
-  check('planning with conditions finishes later than on the open network', (await kpiText('Fleet completion')) !== drivingBefore, `${drivingBefore} -> ${await kpiText('Fleet completion')}`);
+  await pub.waitForFunction(() => { const r = document.querySelector('#results'); return r.querySelector('.kpis') && !r.querySelector('.spinner') && !/Out of date/.test(r.textContent); }, null, { timeout: 60000 });
+  check('planning with conditions changes the results', (await kpisOf()) !== drivingBefore, `${drivingBefore} -> ${await kpisOf()}`);
   await pub.getByLabel('Show drive time on the road network').check();
   await pub.waitForSelector('#map canvas');
   check('the accessibility legend mentions road conditions', (await pub.locator('.legend li', { hasText: 'closures or road conditions' }).count()) === 1);

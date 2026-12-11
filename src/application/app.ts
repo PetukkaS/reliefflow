@@ -379,7 +379,7 @@ export function createApp(options: { network?: NetworkCall } = {}) {
         const outcome = await runPlan(snapshot, revision, {
           provider: builtIn ? createRoadNetworkProvider(network, changes.closures, changes.conditions) : external ? createOsrmProvider() : null,
           cache: routeCache, signal: ctl.signal, unavailableAsEstimate: state.unavailableAsEstimate,
-          onProgress: (done, total) => { state.busy = { done, total }; emit('status'); },
+          onProgress: (done, total) => { if (controller !== ctl) return; state.busy = { done, total }; emit('status'); }, // a cancelled plan must not show progress again
         });
         const detours = new Map<string, SiteLegs>();
         let roadData: string | null = null;

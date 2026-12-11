@@ -61,9 +61,9 @@ export function createNetworkTab(app: App, map: MapView, rerender: () => void, s
     const kindSelect = h('select', { 'aria-label': 'Condition to mark' },
       h('option', { value: 'damaged' }, `Damaged (assumed speed × ${DEFAULT_CONDITION_FACTOR.damaged})`), h('option', { value: 'congested' }, `Congested (assumed speed × ${DEFAULT_CONDITION_FACTOR.congested})`));
     kindSelect.value = tool.kind;
-    kindSelect.addEventListener('change', () => app.setConditionTool({ kind: kindSelect.value as ConditionKind }));
     const factor = h('input', { type: 'number', step: '0.05', min: String(CONDITION_FACTOR_RANGE.min), max: String(CONDITION_FACTOR_RANGE.max), value: String(tool.factor), 'aria-label': 'Speed factor for new conditions' });
-    factor.addEventListener('change', () => app.setConditionTool({ factor: num(factor) }));
+    factor.addEventListener('change', () => { app.setConditionTool({ factor: num(factor) }); factor.value = String(app.state.conditionTool.factor); });
+    kindSelect.addEventListener('change', () => { app.setConditionTool({ kind: kindSelect.value as ConditionKind }); factor.value = String(app.state.conditionTool.factor); });
     const list = (s.conditions ?? []).map((c) => {
       const f = h('input', { type: 'number', step: '0.05', min: String(CONDITION_FACTOR_RANGE.min), max: String(CONDITION_FACTOR_RANGE.max), value: String(c.factor), 'aria-label': `Speed factor of ${c.name}` });
       f.addEventListener('change', () => app.updateCondition(c.id, { factor: num(f) }));

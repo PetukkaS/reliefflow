@@ -41,14 +41,14 @@ describe('closures in scenario files', () => {
 
 describe('committed Southeast Finland road data', () => {
   beforeAll(() => { real = parseRoadGraph(JSON.parse(file('../../public/data/road-graph-southeast-finland.json'))); });
-  const recorded = JSON.parse(file('../fixtures/southeast-road-routes.json')) as { snapshot: string; routes: Record<string, { km: number; points: number }> };
-  const summary = async (s: Scenario): Promise<Record<string, { km: number; points: number }>> => {
+  const recorded = JSON.parse(file('../fixtures/southeast-road-routes.json')) as { snapshot: string; routes: Record<string, { km: number; hours: number; points: number }> };
+  const summary = async (s: Scenario): Promise<Record<string, { km: number; hours: number; points: number }>> => {
     const legs = await builtInLegs(callFor(real), s);
-    const out: Record<string, { km: number; points: number }> = {};
+    const out: Record<string, { km: number; hours: number; points: number }> = {};
     for (const [key, l] of [...legs].sort(([a], [b]) => a.localeCompare(b))) {
       const id = key.split('|')[1]!;
       for (const [dir, leg] of [['out', l.outbound], ['back', l.inbound]] as const) {
-        out[`${id} ${dir}`] = leg.status === 'road' ? { km: Number(leg.distanceKm.toFixed(3)), points: leg.geometry.length } : { km: -1, points: 0 };
+        out[`${id} ${dir}`] = leg.status === 'road' ? { km: Number(leg.distanceKm.toFixed(3)), hours: Number((leg.hours ?? NaN).toFixed(4)), points: leg.geometry.length } : { km: -1, hours: -1, points: 0 };
       }
     }
     return out;
@@ -56,7 +56,7 @@ describe('committed Southeast Finland road data', () => {
 
   it('covers the stated area and records its provenance', () => {
     expect(real.meta.bbox).toEqual(ROAD_COVERAGE);
-    expect(real.meta).toMatchObject({ licence: expect.stringContaining('ODbL'), source: expect.stringContaining('geofabrik'), extractMd5: expect.stringMatching(/^[0-9a-f]{32}$/) });
+    expect(real.meta).toMatchObject({ licence: expect.stringContaining('ODbL'), source: expect.stringContaining('openstreetmap.fr'), extractMd5: expect.stringMatching(/^[0-9a-f]{32}$/) });
     expect(real.meta.snapshot).toBe(recorded.snapshot);
   });
   it('reproduces the recorded routes of the example, none shorter than a straight line', async () => {
@@ -76,10 +76,10 @@ describe('committed Southeast Finland road data', () => {
     const open = await summary(southeast);
     const first = await summary(closed(southeast, KOUVOLA_BRIDGES));
     const both = await summary(closed(southeast, [...KOUVOLA_BRIDGES, ...KOTKA_BRIDGES]));
-    expect(first['dist-lappeenranta out']!.km).toBeGreaterThan(open['dist-lappeenranta out']!.km + 3);
+    expect(first['dist-lappeenranta out']!.hours).toBeGreaterThan(open['dist-lappeenranta out']!.hours);
     for (const [k, v] of Object.entries(open)) {
-      expect(first[k]!.km).toBeGreaterThanOrEqual(v.km - 0.001);
-      if (both[k]!.km >= 0) expect(both[k]!.km).toBeGreaterThanOrEqual(first[k]!.km - 0.001);
+      expect(first[k]!.hours).toBeGreaterThanOrEqual(v.hours - 0.0001); // time, not distance: the fastest route can be longer
+      if (both[k]!.km >= 0) expect(both[k]!.hours).toBeGreaterThanOrEqual(first[k]!.hours - 0.0001);
     }
     expect(Object.keys(both).filter((k) => both[k]!.km < 0).sort()).toEqual(['clinic-kotka back', 'clinic-kotka out', 'dist-kotka back', 'dist-kotka out'].sort());
     const { plan } = await planOn(closed(southeast, [...KOUVOLA_BRIDGES, ...KOTKA_BRIDGES]));

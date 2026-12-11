@@ -132,7 +132,9 @@ export function createMap(container: HTMLElement, app: App): MapView {
       h('p', { class: 'muted small' }, `${found.oneway ? 'One-way' : 'Two-way'} road, normal speed ${found.speedKmh} km/h. Adds ${kind} (speed × ${factor}). Choose the slowed direction:`),
       h('div', { class: 'btn-row' },
         ...(found.oneway ? [way(found.bearingDeg)] : [h('button', { type: 'button', class: 'btn', onclick: () => add(null) }, '↔ Both directions'), way(found.bearingDeg), way(back)])));
-    L.popup({ closeOnClick: false, autoPan: true }).setLatLng(ll(found.point)).setContent(box).openOn(map);
+    // keep the popup clear of the side panels that float over the map
+    const covered = (id: string): number => { const el = document.getElementById(id); return el && el.offsetParent !== null ? el.getBoundingClientRect().width + 16 : 16; };
+    L.popup({ closeOnClick: false, autoPan: true, autoPanPaddingTopLeft: L.point(covered('panel-left'), 16), autoPanPaddingBottomRight: L.point(covered('panel-right'), 16) }).setLatLng(ll(found.point)).setContent(box).openOn(map);
   }
 
   map.on('click', (e: L.LeafletMouseEvent) => {
