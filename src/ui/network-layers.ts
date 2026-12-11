@@ -1,9 +1,11 @@
 import L from 'leaflet';
 import type { App } from '../application/app';
 import { TIME_BIN_HOURS } from '../domain/analysis';
+import { accessOrigins, earliest } from '../application/access';
 import { roadChanges } from '../application/network';
 import type { LatLon, RoadCondition } from '../domain/model';
 import { h } from './dom';
+import type { AccessField } from '../infrastructure/road-network';
 import { conditionText } from './format';
 
 const ll = (p: LatLon): L.LatLngTuple => [p.lat, p.lon];
@@ -171,12 +173,12 @@ export function createNetworkLayers(map: L.Map, app: App): { showAccess(request:
     try {
       shapes ??= app.network({ op: 'shapes' }).catch((e: unknown) => { shapes = null; throw e; });
       const now_ = changes();
-      const speedKmh = wanted.speedKmh;
-      const [lines, now, before] = await Promise.all([
-        shapes,
-        app.network({ op: 'access', from: depot.location, speedKmh, ...now_ }),
-        now_.closures.length > 0 || now_.conditions.length > 0 ? app.network({ op: 'access', from: depot.location, speedKmh, closures: [], conditions: [] }) : Promise.resolve(null),
-      ]);
+      const origins = accessOrigins(scenario, wanted.speedKmh);
+      const field = async (open: boolean): Promise<AccessField | null> => {
+        const fields = await Promise.all(origins.map((o) => app.network({ op: 'access', from: o.from, speedKmh: o.speedKmh, ...(open ? { closures: [], conditions: [] } : now_) })));
+        return earliest(fields, origins.map((o) => o.limitHours));
+      };
+      const [lines, now, before] = await Promise.all([shapes, field(false), now_.closures.length > 0 || now_.conditions.length > 0 ? field(true) : Promise.resolve(null)]);
       if (mine !== generation) return;
       if (!now) return app.say('error', 'The depot is not near a road of the built-in network, so no drive times can be shown.');
       const classes: L.LatLngTuple[][][] = ACCESS_COLORS.map(() => []);

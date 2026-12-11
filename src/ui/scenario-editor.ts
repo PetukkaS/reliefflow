@@ -2,7 +2,7 @@ import type { App } from '../application/app';
 import { EXAMPLES, type ExampleKey } from '../application/examples';
 import { SPEED_RANGE } from '../domain/road-graph';
 import { unitRoom, vehicleRoom } from '../domain/validation';
-import { LIMITS, type CatalogueItem, type Priority, type Site, type VehicleType } from '../domain/model';
+import { LIMITS, type CatalogueItem, type Hub, type Priority, type Site, type Transfer, type VehicleType } from '../domain/model';
 import { clear, h, icon, iconButton } from './dom';
 import type { MapView } from './map';
 import { createNetworkTab } from './network-tab';
@@ -62,11 +62,11 @@ const req = (p: (raw: string) => Parsed<number | null>) => (raw: string): Parsed
 export interface EditorActions { exportJson(): void; loadExample(key: ExampleKey): void; newScenario(): void; startCaseStudy(): void }
 
 export function createEditor(root: HTMLElement, app: App, map: MapView, actions: EditorActions): void {
-  type Tab = 'sites' | 'cargo' | 'fleet' | 'network' | 'scenario';
+  type Tab = 'sites' | 'cargo' | 'fleet' | 'hubs' | 'network' | 'scenario';
   let tab: Tab = 'sites';
   let focusAfter: string | null = null;
 
-  const tabs: [Tab, string][] = [['sites', 'Sites'], ['cargo', 'Cargo'], ['fleet', 'Fleet'], ['network', 'Network'], ['scenario', 'Scenario']];
+  const tabs: [Tab, string][] = [['sites', 'Sites'], ['cargo', 'Cargo'], ['fleet', 'Fleet'], ['hubs', 'Hubs'], ['network', 'Network'], ['scenario', 'Scenario']];
 
   function coordFields(loc: { lat: number; lon: number }, onChange: () => void): HTMLElement {
     return h('div', { class: 'row2' },
@@ -186,7 +186,63 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
         h('small', { class: 'hint' }, 'Road network: the vehicle drives at each road\'s speed (OSM maxspeed or a default for its class), never faster than its maximum speed. Average speed times straight-line estimates and the external routing server only. Files saved before v0.4 were given a maximum of 80 km/h (an assumption: check it).')),
       h('div', { class: 'row2' },
         field({ label: 'Cargo volume (m³)', type: 'number', step: 'any', placeholder: 'not modelled', value: v.cargoVolumeM3, parse: num(0, 10000, { exclusiveMin: true, nullable: true }), apply: (x) => { v.cargoVolumeM3 = x; } }, app),
-        field({ label: 'Pallet positions', type: 'number', step: '1', placeholder: 'not modelled', value: v.palletSlots, parse: num(0, 1000, { int: true, nullable: true }), apply: (x) => { v.palletSlots = x; } }, app)));
+        field({ label: 'Pallet positions', type: 'number', step: '1', placeholder: 'not modelled', value: v.palletSlots, parse: num(0, 1000, { int: true, nullable: true }), apply: (x) => { v.palletSlots = x; } }, app)),
+      h('div', { class: 'row2' },
+        select('Based at', [['', `Depot (${app.state.scenario.depot?.name ?? 'none'})`], ...(app.state.scenario.hubs ?? []).map((x) => [x.id, x.name] as [string, string])], v.home ?? '',
+          (x) => { if (x) v.home = x; else delete v.home; app.edited('structure'); }),
+        field({ label: 'Longest one-way drive (h)', type: 'number', step: 'any', placeholder: 'no limit', value: v.maxDriveHours ?? null, parse: num(0, 100, { exclusiveMin: true, nullable: true }),
+          apply: (x) => { if (x === null) delete v.maxDriveHours; else v.maxDriveHours = x; }, hint: 'Vehicles return to where they are based. A site farther than this (on the current road conditions) is not served by this type.' }, app)));
+  }
+
+  function hubsTab(): HTMLElement {
+    const s = app.state.scenario;
+    const box = h('div', { class: 'tab-body' });
+    box.append(h('p', { class: 'muted' }, 'A hub holds the stock listed here and what transfers bring. Vehicles based at a hub load there and return there. The main depot has unlimited stock. Quantities are whole units.'));
+    for (const hub of s.hubs ?? []) box.append(hubCard(hub));
+    box.append(h('div', { class: 'btn-row' },
+      h('button', { type: 'button', class: 'btn primary', onclick: () => app.addHub(map.center()) }, icon('plus', 16), 'Add hub at map centre'),
+      h('button', { type: 'button', class: `btn${app.state.placing === 'hub' ? ' active' : ''}`, 'aria-pressed': String(app.state.placing === 'hub'), onclick: () => app.setPlacing(app.state.placing === 'hub' ? null : 'hub') }, icon('pin', 16), 'Click map')));
+    box.append(transfersCard());
+    return box;
+  }
+
+  function hubCard(hub: Hub): HTMLElement {
+    const items = app.state.scenario.catalogue;
+    const card = h('section', { class: 'card hub-card' },
+      h('div', { class: 'card-head' }, h('h3', { 'data-bind': `hub:${hub.id}` }, hub.name), iconButton('trash', `Delete ${hub.name}`, () => app.deleteHub(hub.id))),
+      field({ label: 'Name', value: hub.name, parse: text(), apply: (v) => { hub.name = v; } }, app),
+      coordFields(hub.location, () => {}), h('h4', {}, 'Stock at the start (whole units)'));
+    for (const line of hub.stock) {
+      const sel = h('select', { 'aria-label': 'Stock item' });
+      for (const it of items) sel.append(h('option', { value: it.id, selected: it.id === line.itemId }, `${it.name} (${it.unit})`));
+      sel.addEventListener('change', () => {
+        if (hub.stock.some((l) => l !== line && l.itemId === sel.value)) { app.say('error', 'That item already has a stock line at this hub.'); sel.value = line.itemId; return; }
+        line.itemId = sel.value; app.edited('structure');
+      });
+      card.append(h('div', { class: 'demand-row' }, sel,
+        field({ label: 'Quantity', type: 'number', step: '1', value: line.quantity, parse: req(num(0, LIMITS.totalUnits, { int: true })), apply: (v) => { line.quantity = v; } }, app),
+        iconButton('trash', 'Remove stock line', () => app.removeHubStock(hub.id, line.itemId))));
+    }
+    card.append(h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'btn', onclick: () => app.addHubStock(hub.id) }, icon('plus', 16), 'Add stock line')));
+    return card;
+  }
+
+  function transfersCard(): HTMLElement {
+    const s = app.state.scenario;
+    const card = h('section', { class: 'card' }, h('h3', {}, `Truck resupply (${(s.transfers ?? []).length}/${LIMITS.transfers})`),
+      h('p', { class: 'muted small' }, 'A transfer sends cargo from the depot to a hub with vehicles based at the depot. It is scheduled first. Stock counts only once unloaded at the hub, and a hub load cannot start before then. Cargo at a hub is not final delivery.'));
+    for (const t of s.transfers ?? []) card.append(transferRow(t));
+    card.append(h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'btn', disabled: (s.hubs ?? []).length === 0 || s.catalogue.length === 0, onclick: () => app.addTransfer() }, icon('plus', 16), 'Add transfer')));
+    return card;
+  }
+
+  function transferRow(t: Transfer): HTMLElement {
+    const s = app.state.scenario;
+    return h('div', { class: 'demand-row' },
+      select('To hub', (s.hubs ?? []).map((x) => [x.id, x.name] as [string, string]), t.hubId, (v) => { t.hubId = v; app.edited('structure'); }),
+      select('Cargo', s.catalogue.map((x) => [x.id, x.name] as [string, string]), t.itemId, (v) => { t.itemId = v; app.edited('structure'); }),
+      field({ label: 'Quantity', type: 'number', step: '1', value: t.quantity, parse: req(num(1, LIMITS.totalUnits, { int: true })), apply: (v) => { t.quantity = v; } }, app),
+      iconButton('trash', 'Remove transfer', () => app.removeTransfer(t.id)));
   }
 
   let exampleKey: ExampleKey = 'flood';
@@ -245,7 +301,7 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
           focusAfter = `tab-${tab}`; render();
         } }, label));
     }
-    const body = tab === 'sites' ? sitesTab() : tab === 'cargo' ? cargoTab() : tab === 'fleet' ? fleetTab() : tab === 'network' ? networkTab() : scenarioTab();
+    const body = tab === 'sites' ? sitesTab() : tab === 'cargo' ? cargoTab() : tab === 'fleet' ? fleetTab() : tab === 'hubs' ? hubsTab() : tab === 'network' ? networkTab() : scenarioTab();
     body.id = 'editor-panel';
     body.setAttribute('role', 'tabpanel');
     body.setAttribute('aria-labelledby', `tab-${tab}`);
@@ -259,6 +315,7 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
     for (const x of sc.sites) set(`site:${x.id}`, x.name);
     for (const x of sc.catalogue) set(`item:${x.id}`, x.name);
     for (const x of sc.fleet) set(`veh:${x.id}`, x.name);
+    for (const x of sc.hubs ?? []) set(`hub:${x.id}`, x.name);
   }
   let lastPlacing = app.state.placing;
   app.subscribe((e) => {

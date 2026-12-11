@@ -1,6 +1,6 @@
 import { amounts, deliveryRecords, siteService } from './analysis';
 import { estimateLeg } from './geo';
-import { distinctSpeeds, legKey, LIMITS, PlanningError, type CapacityUse, type LatLon, type LegMap, type Plan, type RouteLeg, type Scenario, type SiteLegs } from './model';
+import { distinctSpeeds, legKey, legPairs, LIMITS, PlanningError, type CapacityUse, type LatLon, type LegMap, type Plan, type RouteLeg, type Scenario, type SiteLegs } from './model';
 import { computeMeasures, DEFAULT_HORIZON_HOURS, type Measures } from './measures';
 import { planScenario } from './scheduler';
 
@@ -22,11 +22,10 @@ const sameRoute = (a: SnapshotLeg, b: SnapshotLeg): boolean =>
 
 export const pairKey = (a: LatLon, b: LatLon): string => `${a.lat.toFixed(6)},${a.lon.toFixed(6)}>${b.lat.toFixed(6)},${b.lon.toFixed(6)}`;
 
-/** Directed depot<->site pairs of a scenario. */
-function pairs(s: Scenario): { siteId: string; out: [LatLon, LatLon]; back: [LatLon, LatLon] }[] {
-  const depot = s.depot;
-  if (!depot) return [];
-  return s.sites.map((x) => ({ siteId: x.id, out: [depot.location, x.location], back: [x.location, depot.location] }));
+/** Directed pairs a plan may need: depot and hub origins to sites, and depot to hubs (SPEC 5.11). */
+function pairs(s: Scenario): { originId: string; siteId: string; out: [LatLon, LatLon]; back: [LatLon, LatLon] }[] {
+  const hubs = (s.hubs ?? []).map((x) => x.id);
+  return legPairs(s, s.sites.map((x) => x.id), hubs, hubs).map((p) => ({ originId: p.originId, siteId: p.destId, out: [p.from, p.to], back: [p.to, p.from] }));
 }
 
 /** Adds the road and no-route legs of a calculated plan to a snapshot (returns a new snapshot). */
@@ -39,10 +38,9 @@ export function captureRoutes(previous: RouteSnapshot, scenario: Scenario, legs:
     if (leg.status === 'estimate' && !leg.noRoute) return;
     out[pairKey(a, b)] = leg.status === 'road' ? { status: 'road', distanceKm: leg.distanceKm, capturedAt, provider } : { status: 'unavailable', capturedAt, provider };
   };
-  const depotId = scenario.depot?.id ?? '';
   for (const p of pairs(scenario)) {
     // stored routes (OSRM) do not depend on the vehicle, so any speed's legs will do
-    const found = distinctSpeeds(scenario, true).map((v) => legs.get(legKey(depotId, p.siteId, v))).find((l) => l !== undefined);
+    const found = distinctSpeeds(scenario, true).map((v) => legs.get(legKey(p.originId, p.siteId, v))).find((l) => l !== undefined);
     if (!found) continue;
     add(...p.out, found.outbound);
     add(...p.back, found.inbound);
@@ -69,15 +67,14 @@ export interface Provenance { road: number; estimate: number; unavailable: numbe
 export function legsFromSnapshot(scenario: Scenario, snapshot: RouteSnapshot, network?: LegMap): { legs: LegMap; provenance: Provenance } {
   const legs = new Map<string, SiteLegs>();
   const provenance: Provenance = { road: 0, estimate: 0, unavailable: 0 };
-  const depotId = scenario.depot?.id ?? '';
   const speeds = distinctSpeeds(scenario, true);
   if (network && scenario.settings.routingMode === 'road') {
     for (const p of pairs(scenario)) {
       let counted = false;
       for (const v of speeds) {
-        const found = network.get(legKey(depotId, p.siteId, v));
+        const found = network.get(legKey(p.originId, p.siteId, v));
         if (!found) continue;
-        legs.set(legKey(depotId, p.siteId, v), found);
+        legs.set(legKey(p.originId, p.siteId, v), found);
         if (!counted) for (const l of [found.outbound, found.inbound]) provenance[l.status]++;
         counted = true;
       }
@@ -101,7 +98,7 @@ export function legsFromSnapshot(scenario: Scenario, snapshot: RouteSnapshot, ne
   };
   for (const p of pairs(scenario)) {
     const made = { outbound: leg(...p.out), inbound: leg(...p.back) };
-    for (const v of speeds) legs.set(legKey(depotId, p.siteId, v), made); // not speed dependent: one answer for all
+    for (const v of speeds) legs.set(legKey(p.originId, p.siteId, v), made); // not speed dependent: one answer for all
   }
   return { legs, provenance };
 }

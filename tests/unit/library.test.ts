@@ -5,9 +5,11 @@ import { scenario } from '../fixtures/helpers';
 
 const V1_KEY = 'reliefflow.scenario.v1';
 const V2_LEGACY_KEY = 'reliefflow.scenario.v2';
-const V2_KEY = 'reliefflow.scenario.v3'; // the current scenario key (schema 3)
+const V3_LEGACY_KEY = 'reliefflow.scenario.v3'; // written by v0.4 (schema 3)
+const V2_KEY = 'reliefflow.scenario.v4'; // the current scenario key (schema 4)
 const LIB_LEGACY_KEY = 'reliefflow.library.v1';
-const LIB_KEY = 'reliefflow.library.v2';
+const LIB_V2_KEY = 'reliefflow.library.v2'; // written by v0.4
+const LIB_KEY = 'reliefflow.library.v3';
 const v1Text = readFileSync(new URL('../fixtures/flood-relief-v1.json', import.meta.url), 'utf8');
 
 let store: Map<string, string>;
@@ -26,9 +28,9 @@ describe('browser data migration', () => {
     store.set(V1_KEY, v1Text);
     const app = createApp();
     expect(app.state.scenario.id).toBe('finland-flood-exercise');
-    expect(app.state.scenario.schemaVersion).toBe(3);
+    expect(app.state.scenario.schemaVersion).toBe(4);
     app.edited('values');
-    expect(JSON.parse(store.get(V2_KEY) as string).schemaVersion).toBe(3);
+    expect(JSON.parse(store.get(V2_KEY) as string).schemaVersion).toBe(4);
     expect(store.get(V1_KEY)).toBe(v1Text);
   });
   it('reads data and saved scenarios of v0.2 and v0.3 once, writes new keys and leaves the old ones untouched', () => {
@@ -37,16 +39,31 @@ describe('browser data migration', () => {
     store.set(V2_LEGACY_KEY, old);
     store.set(LIB_LEGACY_KEY, oldLibrary);
     const app = createApp();
-    expect(app.state.scenario.schemaVersion).toBe(3);
+    expect(app.state.scenario.schemaVersion).toBe(4);
     expect(app.state.scenario.fleet[0]?.maxSpeedKmh).toBe(80);
     expect(app.state.library).toHaveLength(1);
     expect(app.state.library[0]?.scenario.fleet[0]?.maxSpeedKmh).toBe(80);
     app.edited('values');
     app.saveCurrent('Second', 'copy');
-    expect(JSON.parse(store.get(V2_KEY) as string).schemaVersion).toBe(3);
+    expect(JSON.parse(store.get(V2_KEY) as string).schemaVersion).toBe(4);
     expect(JSON.parse(store.get(LIB_KEY) as string).entries).toHaveLength(2);
     expect(store.get(V2_LEGACY_KEY)).toBe(old);
     expect(store.get(LIB_LEGACY_KEY)).toBe(oldLibrary);
+  });
+  it('reads v0.4 data (schema 3, library v2) once, writes the new keys and leaves the old ones untouched', () => {
+    const v3 = JSON.stringify({ ...scenario(), schemaVersion: 3 });
+    const lib = JSON.stringify({ entries: [{ scenario: JSON.parse(v3), routes: { legs: {} } }] });
+    store.set(V3_LEGACY_KEY, v3);
+    store.set(LIB_V2_KEY, lib);
+    const app = createApp();
+    expect(app.state.scenario.schemaVersion).toBe(4);
+    expect(app.state.library).toHaveLength(1);
+    app.edited('values');
+    app.saveCurrent('Another', 'copy');
+    expect(JSON.parse(store.get(V2_KEY) as string).schemaVersion).toBe(4);
+    expect(JSON.parse(store.get(LIB_KEY) as string).entries).toHaveLength(2);
+    expect(store.get(V3_LEGACY_KEY)).toBe(v3);
+    expect(store.get(LIB_V2_KEY)).toBe(lib);
   });
   it('sets unreadable data aside instead of destroying it', () => {
     store.set(V2_KEY, '{broken');

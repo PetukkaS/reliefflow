@@ -45,8 +45,8 @@ export function createMap(container: HTMLElement, app: App): MapView {
   const vehicleMarkers = new Map<string, L.Marker>();
   let overlay: ReadonlyMap<string, SiteOverlay> | null = null;
 
-  const pinIcon = (kind: 'site' | 'depot', label: string, selected: boolean): L.DivIcon => {
-    const el = h('div', { class: `pin pin-${kind}${selected ? ' selected' : ''}` }, kind === 'depot' ? icon('warehouse', 16) : label);
+  const pinIcon = (kind: 'site' | 'depot' | 'hub', label: string, selected: boolean): L.DivIcon => {
+    const el = h('div', { class: `pin pin-${kind}${selected ? ' selected' : ''}` }, kind === 'depot' ? icon('warehouse', 16) : kind === 'hub' ? 'H' : label);
     return L.divIcon({ html: el, className: 'pin-wrap', iconSize: [30, 30], iconAnchor: [15, 15] });
   };
 
@@ -66,6 +66,12 @@ export function createMap(container: HTMLElement, app: App): MapView {
       m.on('dragend', () => { const p = m.getLatLng(); app.moveSite(site.id, { lat: p.lat, lon: p.lng }); });
       siteLayer.addLayer(m);
     });
+    for (const hub of scenario.hubs ?? []) {
+      const m = L.marker(ll(hub.location), { icon: pinIcon('hub', '', false), draggable: true, keyboard: true, title: `Hub ${hub.name}`, alt: `Hub ${hub.name}`, zIndexOffset: 400 });
+      m.bindTooltip(tip(`Hub: ${hub.name}`), { direction: 'top', offset: [0, -14] });
+      m.on('dragend', () => { const p = m.getLatLng(); app.moveHub(hub.id, { lat: p.lat, lon: p.lng }); });
+      siteLayer.addLayer(m);
+    }
     const depot = scenario.depot;
     if (depot) {
       const m = L.marker(ll(depot.location), { icon: pinIcon('depot', '', false), draggable: true, keyboard: true, title: depot.name, alt: `Depot ${depot.name}`, zIndexOffset: 500 });
@@ -113,7 +119,7 @@ export function createMap(container: HTMLElement, app: App): MapView {
   }
 
   function fit(): void {
-    const pts: L.LatLngTuple[] = app.state.scenario.sites.map((s) => ll(s.location));
+    const pts: L.LatLngTuple[] = [...app.state.scenario.sites, ...(app.state.scenario.hubs ?? [])].map((s) => ll(s.location));
     if (app.state.scenario.depot) pts.push(ll(app.state.scenario.depot.location));
     if (pts.length === 0) return;
     const wide = container.clientWidth > 1000;
@@ -141,6 +147,7 @@ export function createMap(container: HTMLElement, app: App): MapView {
     const p = { lat: e.latlng.lat, lon: e.latlng.lng };
     if (app.state.placing === 'site') { app.addSite(p); app.setPlacing(null); }
     else if (app.state.placing === 'depot') { app.setDepot(p); app.setPlacing(null); }
+    else if (app.state.placing === 'hub') { app.addHub(p); app.setPlacing(null); }
     else if (app.state.placing === 'closure') {
       // allow a dozen pixels of imprecision; the closure is stored on the road itself
       const metresPerPixel = map.distance(e.latlng, map.containerPointToLatLng(e.containerPoint.add([10, 0]))) / 10;

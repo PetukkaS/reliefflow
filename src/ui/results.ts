@@ -1,6 +1,7 @@
 import type { App } from '../application/app';
 import { measuresOf } from '../domain/measures';
-import type { Plan, RouteLeg, Scenario } from '../domain/model';
+import { stockReport } from '../domain/scheduler';
+import { isTransfer, type Plan, type RouteLeg, type Scenario } from '../domain/model';
 import type { PlaybackFrame, VehicleStatus } from '../domain/playback';
 import { clear, h } from './dom';
 import { fmtHours, fmtKm, fmtNum, fmtPct } from './format';
@@ -21,7 +22,7 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
   let liveSites: Map<string, HTMLElement> = new Map();
 
   const name = {
-    site: (s: Scenario, id: string): string => s.sites.find((x) => x.id === id)?.name ?? id,
+    site: (s: Scenario, id: string): string => s.sites.find((x) => x.id === id)?.name ?? s.hubs?.find((x) => x.id === id)?.name ?? (s.depot?.id === id ? s.depot.name : id),
     item: (s: Scenario, id: string): string => s.catalogue.find((x) => x.id === id)?.name ?? id,
   };
 
@@ -78,6 +79,12 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
     wrap.append(table(['Site', 'Priority', 'Requested', 'Planned', 'Unallocated', 'Playback'], siteRows, (i) => app.select((m.sites[i] as { siteId: string }).siteId),
       m.sites.findIndex((s) => s.siteId === app.state.selectedSiteId)));
 
+    const stock = stockReport(scenario, plan);
+    if (stock.length > 0) {
+      wrap.append(h('h3', {}, 'Hub stock'), table(['Hub', 'Item', 'At start', 'Received', 'Loaded out', 'Left'],
+        stock.map((x) => [name.site(scenario, x.hubId), name.item(scenario, x.itemId), String(x.initial), String(x.received), String(x.dispatched), String(x.remaining)])),
+        h('p', { class: 'muted small' }, 'Cargo unloaded at a hub is stock, not final delivery. Stock is never negative: a hub load starts only after enough has been unloaded there.'));
+    }
     if (plan.unallocated.length) {
       wrap.append(h('h3', {}, 'Unallocated demand'), h('ul', { class: 'warnings' },
         ...plan.unallocated.map((u) => h('li', {}, `${name.site(scenario, u.siteId)}: ${u.quantity} × ${name.item(scenario, u.itemId)} — ${u.reason}`))));
@@ -93,9 +100,9 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
 
     wrap.append(h('h3', {}, 'Trips'));
     const trows = plan.trips.map((t) => [
-      t.id, `${t.vehicleInstanceId} → ${name.site(scenario, t.siteId)}`,
+      t.id, `${t.vehicleInstanceId}: ${name.site(scenario, t.originId ?? scenario.depot?.id ?? '')} → ${name.site(scenario, t.siteId)}${isTransfer(t) ? ' (transfer, not final delivery)' : ''}`,
       t.load.map((l) => `${l.quantity} × ${name.item(scenario, l.itemId)}`).join(', '),
-      `${fmtKm(t.distanceKm)} · ${fmtHours(t.driveHours)}`, `load ${fmtHours(t.startHours)}, delivered ${fmtHours(t.phases.unload.endHours)}, back ${fmtHours(t.endHours)}`,
+      `${fmtKm(t.distanceKm)} · ${fmtHours(t.driveHours)}`, `load ${fmtHours(t.startHours)}, ${isTransfer(t) ? 'unloaded at hub' : 'delivered'} ${fmtHours(t.phases.unload.endHours)}, back ${fmtHours(t.endHours)}`,
       `out: ${legText(t.outboundLeg)}; back: ${legText(t.returnLeg)}`,
       `${fmtPct(t.capacityUsed.massKg / t.capacityLimit.massKg)} / ${fmtPct(t.capacityLimit.volumeM3 === null ? null : t.capacityUsed.volumeM3 / t.capacityLimit.volumeM3)} / ${t.capacityLimit.slots === null ? 'N/A' : fmtPct(t.capacityLimit.slots === 0 ? null : t.capacityUsed.slots / t.capacityLimit.slots)}`,
     ]);
@@ -116,6 +123,7 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
     return h('details', { class: 'explain' }, h('summary', {}, 'How planning works and its limits'),
       h('ul', {},
         h('li', {}, 'Heuristic: trips are assigned one at a time, one site per round trip. The next site is the one with the highest site priority, then the most urgent cargo still waiting, then id. A candidate load is built per vehicle type (higher item priority first, then dominant capacity use, whole units, all modelled limits); among loads carrying the most urgent item level, the vehicle that is back earliest is chosen.'),
+        h('li', {}, 'Hubs: transfers to hubs are scheduled first. A site is served by the source with the shortest one-way drive among those with a vehicle that can reach it within its drive-time limit and stock for the load (the depot has unlimited stock); waiting for stock or a vehicle is not part of that choice. A hub load waits until enough stock has been unloaded.'),
         h('li', {}, 'Priorities set the order in which trips are assigned, not a guarantee: a lower-priority delivery can still finish first on a nearer site or a free vehicle. The result is not proven optimal.'),
         h('li', {}, 'Capacity is aggregate mass, volume and pallet positions only. It is not proof of dimensional fit, axle loads, stacking, handling or securement.'),
         h('li', {}, 'Time on the road network = the sum over road sections of length ÷ (the section\'s speed, capped at the vehicle\'s maximum speed, times any road condition factor); the quickest route is used. Time on straight-line estimates and the external routing server = distance ÷ the entered average speed. Estimate legs are straight lines, not roads, and not a lower bound. Loading and unloading take the configured time once per trip; cargo counts as delivered when unloading ends. Depot loading bays are unlimited. No breaks, traffic or driver limits.'),

@@ -132,6 +132,14 @@ Priority of a unit: the more urgent (lower number) of its site's and its cargo i
 
 Acceptance: hand-calculated fixtures match all three (tests/unit/measures.test.ts); with every vehicle removed the proxy equals requested units x H and the times are "not reached"; the same inputs give identical values; the measures change nothing in the plan.
 
+### 5.11 v0.6 hubs and resupply (owner brief, 2026-12-11)
+
+- A hub has a name, location and stock per catalogue item (whole units). The main depot is unlimited. Vehicle types have an optional `home` (hub id; absent = depot) and optional `maxDriveHours`: the longest one-way drive on current road conditions.
+- A site is served from the eligible source with stock; **the source is the one with the shortest one-way travel time** (assumption; it ignores queueing, vehicle size and the load already assigned). Ties and the vehicle choice then follow the v0.2 rules. A source is eligible when a vehicle type based there can reach the site within its limit.
+- A transfer moves `quantity` of one item from the depot to a hub on vehicles based at the depot; two levels only. A load at a hub cannot start before enough stock has been unloaded there. A transfer is not final delivery.
+- Unmet reasons: no stock, no road route, beyond the drive-time limit, no vehicle with capacity.
+- Invariants checked after planning: stock never negative; per item, source + in transit + hubs + delivered is constant; every vehicle returns to its home. A scenario without hubs plans exactly as in v0.5.
+
 ## 6. Architecture and technology
 
 TypeScript strict, vanilla HTML/CSS, Vite, Leaflet, npm, Vitest, JSON Schema validation (Ajv or a single small equivalent with schema as source of truth), ESLint, optional limited Playwright browser tests. No framework, store library, backend, Docker, WASM or solver in MVP. Current supported Node LTS compatible with chosen packages; commit package-lock.json and document exact major/minimum. Use relative/base-aware asset URLs including example JSON and Leaflet markers; test under repository path. No inline secret or CDN script dependency required. Domain has no DOM, browser storage, Leaflet, clock, fetch or global state dependencies; pass route data and inputs explicitly. Application orchestrates; infrastructure handles networking and persistence; UI renders and collects events. Pure algorithms are candidates for eventual Rust/WASM port, but no interop abstraction until warranted.

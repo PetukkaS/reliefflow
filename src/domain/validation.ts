@@ -2,13 +2,15 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import schemaV1 from '../../docs/schemas/scenario.schema.json';
 import schemaV2 from '../../docs/schemas/scenario-v2.schema.json';
 import schemaV3 from '../../docs/schemas/scenario-v3.schema.json';
-import { migrateV1, migrateV2, type ScenarioV1, type ScenarioV2 } from './migration';
+import schemaV4 from '../../docs/schemas/scenario-v4.schema.json';
+import { migrateV1, migrateV2, migrateV3, type ScenarioV1, type ScenarioV2, type ScenarioV3 } from './migration';
 import { LIMITS, SCHEMA_VERSION, type Scenario } from './model';
 
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 const validateV1 = ajv.compile(schemaV1);
 const validateV2 = ajv.compile(schemaV2);
 const validateV3 = ajv.compile(schemaV3);
+const validateV4 = ajv.compile(schemaV4);
 
 export type ValidationResult = { ok: true; scenario: Scenario } | { ok: false; errors: string[] };
 
@@ -38,6 +40,21 @@ export function semanticErrors(s: Scenario): string[] {
     for (const d of findDuplicates(ids)) errs.push(`Duplicate ${label} id: ${d}`);
   }
   if (s.depot && s.sites.some((x) => x.id === s.depot?.id)) errs.push(`Depot id clashes with a site id: ${s.depot.id}`);
+  const hubs = s.hubs ?? [];
+  for (const d of findDuplicates(hubs.map((x) => x.id))) errs.push(`Duplicate hub id: ${d}`);
+  // legs are keyed by origin and destination id, so depot, hubs and sites share one namespace
+  for (const hub of hubs) {
+    if (hub.id === s.depot?.id || s.sites.some((x) => x.id === hub.id)) errs.push(`Hub id clashes with the depot or a site: ${hub.id}`);
+    for (const d of findDuplicates(hub.stock.map((l) => l.itemId))) errs.push(`Hub ${hub.id}: duplicate stock line for ${d}`);
+    for (const l of hub.stock) if (!s.catalogue.some((i) => i.id === l.itemId)) errs.push(`Hub ${hub.id}: unknown item ${l.itemId}`);
+  }
+  for (const v of s.fleet) if (v.home !== undefined && !hubs.some((x) => x.id === v.home)) errs.push(`Vehicle type ${v.id}: unknown home hub ${v.home}`);
+  const transfers = s.transfers ?? [];
+  for (const d of findDuplicates(transfers.map((t) => t.id))) errs.push(`Duplicate transfer id: ${d}`);
+  for (const t of transfers) {
+    if (!hubs.some((x) => x.id === t.hubId)) errs.push(`Transfer ${t.id}: unknown hub ${t.hubId}`);
+    if (!s.catalogue.some((i) => i.id === t.itemId)) errs.push(`Transfer ${t.id}: unknown item ${t.itemId}`);
+  }
   for (const d of findDuplicates((s.conditions ?? []).map((c) => c.id))) errs.push(`Duplicate road condition id: ${d}`);
   const closures = s.closures ?? [];
   for (const d of findDuplicates(closures.map((c) => c.id))) errs.push(`Duplicate closure id: ${d}`);
@@ -67,10 +84,11 @@ const versionOf = (data: unknown): unknown =>
  */
 export function validateScenario(data: unknown): ValidationResult {
   const version = versionOf(data);
-  const validator = version === 1 ? validateV1 : version === 2 ? validateV2 : validateV3;
+  const validator = version === 1 ? validateV1 : version === 2 ? validateV2 : version === 3 ? validateV3 : validateV4;
   if (!validator(data)) return { ok: false, errors: schemaErrors(validator) };
-  const scenario = version === 1 ? migrateV2(migrateV1(data as unknown as ScenarioV1))
-    : version === 2 ? migrateV2(data as unknown as ScenarioV2)
+  const scenario = version === 1 ? migrateV3(migrateV2(migrateV1(data as unknown as ScenarioV1)))
+    : version === 2 ? migrateV3(migrateV2(data as unknown as ScenarioV2))
+    : version === 3 ? migrateV3(data as unknown as ScenarioV3)
     : (data as unknown as Scenario);
   const errors = semanticErrors(scenario);
   return errors.length > 0 ? { ok: false, errors } : { ok: true, scenario };
@@ -86,8 +104,8 @@ export function parseScenarioText(text: string): ValidationResult {
     return { ok: false, errors: ['Not valid JSON'] };
   }
   const version = versionOf(data);
-  if (version !== undefined && version !== 1 && version !== 2 && version !== SCHEMA_VERSION) {
-    return { ok: false, errors: ['Unsupported schemaVersion (this app reads versions 1, 2 and 3)'] };
+  if (version !== undefined && version !== 1 && version !== 2 && version !== 3 && version !== SCHEMA_VERSION) {
+    return { ok: false, errors: ['Unsupported schemaVersion (this app reads versions 1 to 4)'] };
   }
   return validateScenario(data);
 }

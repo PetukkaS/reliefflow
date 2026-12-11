@@ -1,4 +1,4 @@
-import type { PlanMetrics, Scenario, Trip, Unallocated, UtilisationMetric, VehicleInstance } from './model';
+import { isTransfer, type PlanMetrics, type Scenario, type Trip, type Unallocated, type UtilisationMetric, type VehicleInstance } from './model';
 
 const ratio = (used: number, capacity: number): UtilisationMetric => ({ used, capacity, ratio: capacity > 0 ? used / capacity : null });
 
@@ -12,9 +12,10 @@ export function computeMetrics(scenario: Scenario, instances: readonly VehicleIn
     if (t.capacityLimit.volumeM3 !== null) { vol += t.capacityUsed.volumeM3; volCap += t.capacityLimit.volumeM3; }
     if (t.capacityLimit.slots !== null) { slots += t.capacityUsed.slots; slotCap += t.capacityLimit.slots; }
     km += t.distanceKm; hours += t.driveHours; handling += t.handlingHours; makespan = Math.max(makespan, t.endHours);
-    finalDelivery = Math.max(finalDelivery ?? 0, t.phases.unload.endHours);
+    // cargo unloaded at a hub is not delivered: only trips to sites count towards delivery
+    if (!isTransfer(t)) finalDelivery = Math.max(finalDelivery ?? 0, t.phases.unload.endHours);
     if (t.outboundLeg.status === 'road' && t.returnLeg.status === 'road') road++; else est++;
-    for (const l of t.load) { delivered += l.quantity; deliveredMass += l.quantity * (items.get(l.itemId)?.massKg ?? 0); }
+    if (!isTransfer(t)) for (const l of t.load) { delivered += l.quantity; deliveredMass += l.quantity * (items.get(l.itemId)?.massKg ?? 0); }
   }
   const vehicles = instances.map((i) => {
     const mine = trips.filter((t) => t.vehicleInstanceId === i.id);
@@ -25,7 +26,7 @@ export function computeMetrics(scenario: Scenario, instances: readonly VehicleIn
   });
   const sites = scenario.sites.map((s) => {
     const requested = s.demand.reduce((n, d) => n + d.quantity, 0);
-    const del = trips.filter((t) => t.siteId === s.id).reduce((n, t) => n + t.load.reduce((m, l) => m + l.quantity, 0), 0);
+    const del = trips.filter((t) => !isTransfer(t) && t.siteId === s.id).reduce((n, t) => n + t.load.reduce((m, l) => m + l.quantity, 0), 0);
     return { siteId: s.id, requested, delivered: del, unallocated: unallocated.filter((u) => u.siteId === s.id).reduce((n, u) => n + u.quantity, 0) };
   });
   return {
