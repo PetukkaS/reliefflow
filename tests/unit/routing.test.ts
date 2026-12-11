@@ -2,7 +2,7 @@
 import { newRouteCache, resolveLegs, runPlan, sitesNeedingRoutes, type PlanOptions } from '../../src/application/planner';
 import { createOsrmProvider, parseOsrmBody, type RouteResult, type RoutingProvider } from '../../src/infrastructure/routing';
 import { scenario, truck } from '../fixtures/helpers';
-import type { LatLon, Scenario } from '../../src/domain/model';
+import { legKey, type LatLon, type Scenario } from '../../src/domain/model';
 
 const ok = (km: number): RouteResult => ({ kind: 'ok', geometry: [{ lat: 0, lon: 0 }, { lat: 1, lon: 1 }], distanceKm: km });
 const manySites = (n: number): Scenario => scenario({ sites: Array.from({ length: n }, (_, i) => ({ id: `s${String(i).padStart(2, '0')}`, name: 'x', location: { lat: 60 + (i + 1) / 100, lon: 25 + (i + 1) / 100 }, demand: [{ itemId: 'a', quantity: 1 }], priority: 2 })) });
@@ -108,9 +108,9 @@ describe('resolveLegs', () => {
   it('explicit NoRoute is unavailable, not estimated, unless the user opts in', async () => {
     const f = fake(() => ({ kind: 'no-route', reason: 'NoRoute' }));
     const a = await resolveLegs(manySites(1), f.opts());
-    expect(a.legs.get('s00')?.outbound.status).toBe('unavailable');
+    expect(a.legs.get(legKey('depot', 's00', 80))?.outbound.status).toBe('unavailable');
     const b = await resolveLegs(manySites(1), f.opts({ cache: newRouteCache(), unavailableAsEstimate: true }));
-    expect(b.legs.get('s00')?.outbound.status).toBe('estimate');
+    expect(b.legs.get(legKey('depot', 's00', 80))?.outbound.status).toBe('estimate');
   });
   it('cancellation aborts planning', async () => {
     const ctl = new AbortController();

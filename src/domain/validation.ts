@@ -1,12 +1,14 @@
 import Ajv2020 from 'ajv/dist/2020.js';
 import schemaV1 from '../../docs/schemas/scenario.schema.json';
 import schemaV2 from '../../docs/schemas/scenario-v2.schema.json';
-import { migrateV1, type ScenarioV1 } from './migration';
+import schemaV3 from '../../docs/schemas/scenario-v3.schema.json';
+import { migrateV1, migrateV2, type ScenarioV1, type ScenarioV2 } from './migration';
 import { LIMITS, SCHEMA_VERSION, type Scenario } from './model';
 
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 const validateV1 = ajv.compile(schemaV1);
 const validateV2 = ajv.compile(schemaV2);
+const validateV3 = ajv.compile(schemaV3);
 
 export type ValidationResult = { ok: true; scenario: Scenario } | { ok: false; errors: string[] };
 
@@ -36,6 +38,7 @@ export function semanticErrors(s: Scenario): string[] {
     for (const d of findDuplicates(ids)) errs.push(`Duplicate ${label} id: ${d}`);
   }
   if (s.depot && s.sites.some((x) => x.id === s.depot?.id)) errs.push(`Depot id clashes with a site id: ${s.depot.id}`);
+  for (const d of findDuplicates((s.conditions ?? []).map((c) => c.id))) errs.push(`Duplicate road condition id: ${d}`);
   const closures = s.closures ?? [];
   for (const d of findDuplicates(closures.map((c) => c.id))) errs.push(`Duplicate closure id: ${d}`);
   for (const c of closures) if (c.kind === 'site' && !s.sites.some((x) => x.id === c.siteId)) errs.push(`Closure ${c.id}: unknown site ${c.siteId}`);
@@ -59,14 +62,16 @@ const versionOf = (data: unknown): unknown =>
   (typeof data === 'object' && data !== null && 'schemaVersion' in data ? (data as { schemaVersion: unknown }).schemaVersion : undefined);
 
 /**
- * Validates unknown (imported or stored) data. Version 1 input is checked against the v1 contract and then
+ * Validates unknown (imported or stored) data. Version 1 and 2 input is checked against its own contract and then
  * migrated; the returned scenario is always the current version. Never throws on bad input.
  */
 export function validateScenario(data: unknown): ValidationResult {
-  const isV1 = versionOf(data) === 1;
-  const validator = isV1 ? validateV1 : validateV2;
+  const version = versionOf(data);
+  const validator = version === 1 ? validateV1 : version === 2 ? validateV2 : validateV3;
   if (!validator(data)) return { ok: false, errors: schemaErrors(validator) };
-  const scenario = isV1 ? migrateV1(data as unknown as ScenarioV1) : (data as unknown as Scenario);
+  const scenario = version === 1 ? migrateV2(migrateV1(data as unknown as ScenarioV1))
+    : version === 2 ? migrateV2(data as unknown as ScenarioV2)
+    : (data as unknown as Scenario);
   const errors = semanticErrors(scenario);
   return errors.length > 0 ? { ok: false, errors } : { ok: true, scenario };
 }
@@ -81,8 +86,8 @@ export function parseScenarioText(text: string): ValidationResult {
     return { ok: false, errors: ['Not valid JSON'] };
   }
   const version = versionOf(data);
-  if (version !== undefined && version !== 1 && version !== SCHEMA_VERSION) {
-    return { ok: false, errors: ['Unsupported schemaVersion (this app reads versions 1 and 2)'] };
+  if (version !== undefined && version !== 1 && version !== 2 && version !== SCHEMA_VERSION) {
+    return { ok: false, errors: ['Unsupported schemaVersion (this app reads versions 1, 2 and 3)'] };
   }
   return validateScenario(data);
 }

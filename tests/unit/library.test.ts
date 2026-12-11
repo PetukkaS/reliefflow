@@ -4,8 +4,10 @@ import { createApp } from '../../src/application/app';
 import { scenario } from '../fixtures/helpers';
 
 const V1_KEY = 'reliefflow.scenario.v1';
-const V2_KEY = 'reliefflow.scenario.v2';
-const LIB_KEY = 'reliefflow.library.v1';
+const V2_LEGACY_KEY = 'reliefflow.scenario.v2';
+const V2_KEY = 'reliefflow.scenario.v3'; // the current scenario key (schema 3)
+const LIB_LEGACY_KEY = 'reliefflow.library.v1';
+const LIB_KEY = 'reliefflow.library.v2';
 const v1Text = readFileSync(new URL('../fixtures/flood-relief-v1.json', import.meta.url), 'utf8');
 
 let store: Map<string, string>;
@@ -24,10 +26,27 @@ describe('browser data migration', () => {
     store.set(V1_KEY, v1Text);
     const app = createApp();
     expect(app.state.scenario.id).toBe('finland-flood-exercise');
-    expect(app.state.scenario.schemaVersion).toBe(2);
+    expect(app.state.scenario.schemaVersion).toBe(3);
     app.edited('values');
-    expect(JSON.parse(store.get(V2_KEY) as string).schemaVersion).toBe(2);
+    expect(JSON.parse(store.get(V2_KEY) as string).schemaVersion).toBe(3);
     expect(store.get(V1_KEY)).toBe(v1Text);
+  });
+  it('reads data and saved scenarios of v0.2 and v0.3 once, writes new keys and leaves the old ones untouched', () => {
+    const old = JSON.stringify({ ...scenario(), schemaVersion: 2, fleet: [{ ...scenario().fleet[0], maxSpeedKmh: undefined }] });
+    const oldLibrary = JSON.stringify({ entries: [{ scenario: JSON.parse(old), routes: { legs: {} } }] });
+    store.set(V2_LEGACY_KEY, old);
+    store.set(LIB_LEGACY_KEY, oldLibrary);
+    const app = createApp();
+    expect(app.state.scenario.schemaVersion).toBe(3);
+    expect(app.state.scenario.fleet[0]?.maxSpeedKmh).toBe(80);
+    expect(app.state.library).toHaveLength(1);
+    expect(app.state.library[0]?.scenario.fleet[0]?.maxSpeedKmh).toBe(80);
+    app.edited('values');
+    app.saveCurrent('Second', 'copy');
+    expect(JSON.parse(store.get(V2_KEY) as string).schemaVersion).toBe(3);
+    expect(JSON.parse(store.get(LIB_KEY) as string).entries).toHaveLength(2);
+    expect(store.get(V2_LEGACY_KEY)).toBe(old);
+    expect(store.get(LIB_LEGACY_KEY)).toBe(oldLibrary);
   });
   it('sets unreadable data aside instead of destroying it', () => {
     store.set(V2_KEY, '{broken');

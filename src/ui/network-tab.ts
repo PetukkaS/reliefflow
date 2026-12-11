@@ -1,8 +1,9 @@
 import type { App } from '../application/app';
-import { LIMITS } from '../domain/model';
+import { CONDITION_FACTOR_RANGE, DEFAULT_CONDITION_FACTOR, LIMITS, type ConditionKind } from '../domain/model';
 import { h, icon, iconButton } from './dom';
+import { conditionText } from './format';
 import type { MapView } from './map';
-import { accessLegend } from './network-layers';
+import { accessLegend, conditionLegend } from './network-layers';
 import { select } from './widgets';
 
 /** The editor's Network tab: manual closures and the accessibility view. */
@@ -15,7 +16,9 @@ export function createNetworkTab(app: App, map: MapView, rerender: () => void, s
 
   const apply = (): void => {
     const fleet = app.state.scenario.fleet;
-    const speed = (fleet.find((v) => v.id === vehicleId) ?? fleet[0])?.averageSpeedKmh;
+    const v = fleet.find((x) => x.id === vehicleId) ?? fleet[0];
+    // road drive times use the vehicle's maximum speed; straight-line rings use its average speed
+    const speed = app.state.scenario.settings.routingMode === 'road' ? v?.maxSpeedKmh : v?.averageSpeedKmh;
     map.showAccess(shown && speed !== undefined ? { speedKmh: speed } : null);
   };
   // while switched off, leave the map to whoever else is showing drive times (the case study)
@@ -49,6 +52,36 @@ export function createNetworkTab(app: App, map: MapView, rerender: () => void, s
         h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'btn', onclick: () => app.closeConnection(siteId) }, 'Close connection to site'))) : null);
   }
 
+  const num = (el: HTMLInputElement): number => Number(el.value);
+
+  function conditionsCard(): HTMLElement {
+    const s = app.state.scenario;
+    const tool = app.state.conditionTool;
+    const placing = app.state.placing === 'condition';
+    const kindSelect = h('select', { 'aria-label': 'Condition to mark' },
+      h('option', { value: 'damaged' }, `Damaged (assumed speed × ${DEFAULT_CONDITION_FACTOR.damaged})`), h('option', { value: 'congested' }, `Congested (assumed speed × ${DEFAULT_CONDITION_FACTOR.congested})`));
+    kindSelect.value = tool.kind;
+    kindSelect.addEventListener('change', () => app.setConditionTool({ kind: kindSelect.value as ConditionKind }));
+    const factor = h('input', { type: 'number', step: '0.05', min: String(CONDITION_FACTOR_RANGE.min), max: String(CONDITION_FACTOR_RANGE.max), value: String(tool.factor), 'aria-label': 'Speed factor for new conditions' });
+    factor.addEventListener('change', () => app.setConditionTool({ factor: num(factor) }));
+    const list = (s.conditions ?? []).map((c) => {
+      const f = h('input', { type: 'number', step: '0.05', min: String(CONDITION_FACTOR_RANGE.min), max: String(CONDITION_FACTOR_RANGE.max), value: String(c.factor), 'aria-label': `Speed factor of ${c.name}` });
+      f.addEventListener('change', () => app.updateCondition(c.id, { factor: num(f) }));
+      const k = h('select', { 'aria-label': `Kind of ${c.name}` }, h('option', { value: 'damaged' }, 'Damaged'), h('option', { value: 'congested' }, 'Congested'));
+      k.value = c.kind;
+      k.addEventListener('change', () => app.updateCondition(c.id, { kind: k.value as ConditionKind }));
+      return h('li', { class: 'saved condition-row' }, h('span', {}, `${c.kind === 'damaged' ? '▨' : '⁝'} ${conditionText(c)}`), h('span', { class: 'btn-row' }, k, f), iconButton('trash', `Remove ${c.name}`, () => app.removeCondition(c.id)));
+    });
+    return h('section', { class: 'card' }, h('h3', {}, `Road conditions (${list.length}/${LIMITS.conditions})`),
+      h('p', { class: 'muted small' }, 'A damaged or congested road section slows traffic instead of closing it: the speed factor is the share of the normal speed that remains (0.05 to 1). The starting values are assumptions for exercises, not measurements, and every condition can be edited. A condition covers the road section between two junctions, in both directions or in the one direction you choose. Where several apply to the same direction the lowest factor counts. Road network routing only.'),
+      h('div', { class: 'row2' }, h('label', { class: 'field' }, h('span', {}, 'Condition to mark'), kindSelect), h('label', { class: 'field' }, h('span', {}, 'Speed factor (0.05 to 1)'), factor)),
+      h('div', { class: 'btn-row' },
+        h('button', { type: 'button', class: `btn${placing ? ' active' : ' primary'}`, 'aria-pressed': String(placing), onclick: () => app.setPlacing(placing ? null : 'condition') }, icon('route', 16), placing ? 'Click roads on the map… (Esc to stop)' : 'Mark roads on the map'),
+        list.length ? h('button', { type: 'button', class: 'btn', onclick: () => app.clearConditions() }, 'Remove all') : null),
+      list.length ? h('ul', { class: 'saved-list' }, ...list) : h('p', { class: 'muted' }, 'No road conditions.'),
+      conditionLegend());
+  }
+
   function accessCard(): HTMLElement {
     const s = app.state.scenario;
     const road = s.settings.routingMode === 'road';
@@ -57,10 +90,10 @@ export function createNetworkTab(app: App, map: MapView, rerender: () => void, s
     if (!s.fleet.some((v) => v.id === vehicleId)) vehicleId = s.fleet[0]?.id ?? '';
     return h('section', { class: 'card' }, h('h3', {}, 'Accessibility from the depot'),
       h('label', { class: 'check' }, box, road ? 'Show drive time on the road network' : 'Show straight-line distance rings (estimate)'),
-      s.fleet.length ? select('Speed of', s.fleet.map((v) => [v.id, `${v.name} (${v.averageSpeedKmh} km/h)`] as [string, string]), vehicleId, (v) => { vehicleId = v; apply(); }) : h('p', { class: 'muted' }, 'Add a vehicle type to set a speed.'),
+      s.fleet.length ? select('Vehicle', s.fleet.map((v) => [v.id, `${v.name} (${road ? `max ${v.maxSpeedKmh}` : `average ${v.averageSpeedKmh}`} km/h)`] as [string, string]), vehicleId, (v) => { vehicleId = v; apply(); }) : h('p', { class: 'muted' }, 'Add a vehicle type to set a speed.'),
       shown && road ? accessLegend() : null,
       h('p', { class: 'muted small' }, road
-        ? 'One-way driving time along the routes the planner would use: road distance ÷ the entered average speed. No loading, traffic or breaks; passenger-car roads, not proof of truck access.'
+        ? 'One-way driving time along the quickest routes the planner would use: each road at its own speed, never above the vehicle\'s maximum speed, slowed by closures and road conditions. No loading, traffic or breaks; passenger-car roads, not proof of truck access.'
         : 'Rings are straight-line distance at the entered speed. They are not roads and do not react to road closures. Choose the road network for road-based drive times.'));
   }
 
@@ -68,5 +101,5 @@ export function createNetworkTab(app: App, map: MapView, rerender: () => void, s
     h('section', { class: 'card' }, h('h3', {}, 'Guided case study'),
       h('p', { class: 'muted small' }, 'A short fictional exercise: what a closed bridge does to the Southeast Finland deliveries.'),
       h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'btn', onclick: startCaseStudy }, 'Start case study'))),
-    closuresCard(), accessCard());
+    closuresCard(), conditionsCard(), accessCard());
 }

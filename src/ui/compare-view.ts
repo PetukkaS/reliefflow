@@ -1,5 +1,5 @@
 import type { App } from '../application/app';
-import { builtInLegs, roadClosurePoints, usesBuiltInNetwork } from '../application/network';
+import { builtInLegs, roadChanges, usesBuiltInNetwork } from '../application/network';
 import { siteService } from '../domain/analysis';
 import {
   compareScenarios, difference, fleetSensitivity, MAX_SENSITIVITY_STEPS, oldestCapture,
@@ -8,7 +8,7 @@ import {
 import { LIMITS, PlanningError, type LegMap, type Scenario } from '../domain/model';
 import type { SavedScenario } from '../infrastructure/persistence';
 import { clear, dialog, h, icon, keepFocus } from './dom';
-import { fmtHours, fmtNum, fmtPct } from './format';
+import { conditionText, fmtHours, fmtNum, fmtPct } from './format';
 import { select, table } from './widgets';
 
 /** The value used in the selects for the scenario currently in the editor. */
@@ -61,12 +61,12 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
     const scenario = s.scenario;
     if (!usesBuiltInNetwork(scenario) || !scenario.depot) return s;
     const fallback = app.state.unavailableAsEstimate;
-    const key = JSON.stringify([scenario.depot.location, scenario.sites.map((x) => [x.id, x.location]), roadClosurePoints(scenario), fallback]);
+    const key = JSON.stringify([scenario.depot.location, scenario.sites.map((x) => [x.id, x.location]), roadChanges(scenario), fallback]);
     const found = networkCache.get(key);
     if (found === undefined) {
       if (networkCache.size >= 20) networkCache.clear();
       networkCache.set(key, 'pending');
-      builtInLegs(app.network, structuredClone(scenario), roadClosurePoints(scenario), fallback).then(
+      builtInLegs(app.network, structuredClone(scenario), roadChanges(scenario), fallback).then(
         (legs) => { networkCache.set(key, legs); render(); },
         (e: unknown) => { networkCache.set(key, { error: e instanceof Error ? e.message : 'road network error' }); render(); });
       return 'Calculating road routes…';
@@ -80,15 +80,18 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
     for (const [k, v] of networkCache) if (typeof v === 'object' && 'error' in v) networkCache.delete(k);
   };
 
-  /** The editor's scenario with and without its closures. */
+  /** The editor's scenario with and without its closures and road conditions. */
   function disruptionCard(): HTMLElement | null {
     const current = app.currentSide();
-    if (!current.scenario.closures?.length) return null;
+    const closures = current.scenario.closures ?? [];
+    const conditions = current.scenario.conditions ?? [];
+    if (closures.length === 0 && conditions.length === 0) return null;
     const open = structuredClone(current.scenario);
     delete open.closures;
-    const card = h('section', { class: 'card', id: 'disruption' }, h('h3', {}, 'Disruption impact: open network against current closures'),
-      h('details', {}, h('summary', {}, `${current.scenario.closures.length} closure(s) applied`),
-        h('ul', { class: 'warnings' }, ...current.scenario.closures.map((c) => h('li', {}, `✕ ${c.name}`)))));
+    delete open.conditions;
+    const card = h('section', { class: 'card', id: 'disruption' }, h('h3', {}, 'Disruption impact: open network against current closures and road conditions'),
+      h('details', {}, h('summary', {}, `${closures.length} closure(s) and ${conditions.length} road condition(s) applied`),
+        h('ul', { class: 'warnings' }, ...closures.map((c) => h('li', {}, `✕ ${c.name}`)), ...conditions.map((c) => h('li', {}, `${c.kind === 'damaged' ? '▨' : '⁝'} ${conditionText(c)}`)))));
     const a = ready({ scenario: open, routes: current.routes });
     const b = ready(current);
     if (typeof a === 'string' || typeof b === 'string') {
@@ -102,7 +105,7 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
     }
     const before = c.baseline.value;
     const after = c.other.value;
-    if (current.scenario.settings.routingMode !== 'road') card.append(h('div', { class: 'notice warn' }, 'Straight-line estimates ignore road closures; only closed site connections change these figures. Choose the road network to apply road closures.'));
+    if (current.scenario.settings.routingMode !== 'road') card.append(h('div', { class: 'notice warn' }, 'Straight-line estimates ignore road closures and road conditions; only closed site connections change these figures. Choose the road network to apply them.'));
     const unreachable = (e: typeof before): number => new Set(e.plan.unallocated.map((u) => u.siteId)).size;
     const rows: [string, Kind, number | null, number | null][] = [
       ['Sites with unmet demand', 'count', unreachable(before), unreachable(after)],
@@ -114,14 +117,14 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
       ['Fleet completion (returns)', 'hours', before.summary.fleetCompletionHours, after.summary.fleetCompletionHours],
       ['Vehicle time utilisation', 'share', before.summary.vehicleUtilisation, after.summary.vehicleUtilisation],
     ];
-    card.append(table(['Metric', 'Open network', 'With closures', 'Difference'], rows.map(([label, kind, x, y]) => [label, fmt(kind, x), fmt(kind, y), fmtDiff(kind, difference(x, y).absolute)])));
+    card.append(table(['Metric', 'Open network', 'With disruptions', 'Difference'], rows.map(([label, kind, x, y]) => [label, fmt(kind, x), fmt(kind, y), fmtDiff(kind, difference(x, y).absolute)])));
 
     const times = (e: typeof before, scenario: Scenario): Map<string, [number | null, number | null]> =>
       new Map(siteService(scenario, e.plan, { fraction: 1 }).map((s) => [s.siteId, [s.firstDeliveryHours, s.completionHours]]));
     const was = times(before, a.scenario);
     const now = times(after, b.scenario);
     const when = (v: number | null | undefined): string => (v === null || v === undefined ? 'not delivered' : fmtHours(v));
-    card.append(h('h4', {}, 'Delivery times by site'), table(['Site', 'First delivery, open', 'First, closures', 'All delivered, open', 'All, closures'],
+    card.append(h('h4', {}, 'Delivery times by site'), table(['Site', 'First delivery, open', 'First, disrupted', 'All delivered, open', 'All, disrupted'],
       current.scenario.sites.map((s) => [s.name, when(was.get(s.id)?.[0]), when(now.get(s.id)?.[0]), when(was.get(s.id)?.[1]), when(now.get(s.id)?.[1])])),
       h('p', { class: 'muted small' }, 'Both sides use the same demand, fleet, priorities and handling. A heuristic reassigns trips, so a site that is not behind a closure can also be served earlier or later.'));
     return card;

@@ -1,8 +1,8 @@
 import { buildCandidateLoad, limitOf, unitMisfit, type CandidateLoad } from './load-planner';
 import { computeMetrics } from './metrics';
 import {
-  DEFAULT_PRIORITY, LIMITS, PHASE_KINDS, PlanningError,
-  type CatalogueItem, type LegMap, type Plan, type Scenario, type Site, type Trip, type Unallocated, type VehicleInstance, type VehicleType,
+  DEFAULT_PRIORITY, LIMITS, legHours, legKey, PHASE_KINDS, PlanningError,
+  type CatalogueItem, type LegMap, type Plan, type Scenario, type Site, type SiteLegs, type Trip, type Unallocated, type VehicleInstance, type VehicleType,
 } from './model';
 import { planningReadiness, semanticErrors } from './validation';
 
@@ -30,8 +30,11 @@ function infeasibleReason(item: CatalogueItem, active: readonly VehicleType[]): 
   return reasons.size > 1 ? `no single vehicle type fits one unit (${list})` : `a single unit ${list} on every vehicle type`;
 }
 
-interface Choice { type: VehicleType; instance: VehicleInstance; load: CandidateLoad; start: number; finish: number; hours: number; carriesTop: boolean }
-interface Pending { site: Site; remaining: Map<string, number>; out: Trip['outboundLeg']; back: Trip['returnLeg'] }
+interface Choice {
+  type: VehicleType; instance: VehicleInstance; load: CandidateLoad; start: number; finish: number; hours: number; outHours: number; carriesTop: boolean;
+  out: Trip['outboundLeg']; back: Trip['returnLeg'];
+}
+interface Pending { site: Site; remaining: Map<string, number> }
 
 function isBetter(c: Choice, best: Choice | null): boolean {
   if (best === null) return true;
@@ -78,16 +81,20 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
     }
     if (remaining.size === 0) continue;
 
-    const siteLegs = legs.get(site.id);
+    const depotId = (scenario.depot as NonNullable<Scenario['depot']>).id;
+    const legsOf = (type: VehicleType): SiteLegs | undefined => legs.get(legKey(depotId, site.id, type.maxSpeedKmh));
     const closed = closedSites.has(site.id);
-    if (!siteLegs && !closed) throw new PlanningError(`No route data for site ${site.id}`);
+    // whether a place can be reached does not depend on the vehicle, so any active type's legs tell
+    const anyLegs = active.map(legsOf).find((l) => l !== undefined);
+    if (!anyLegs && !closed) throw new PlanningError(`No route data for site ${site.id}`);
+    const siteLegs = anyLegs;
     const blocked = siteLegs ? [siteLegs.outbound, siteLegs.inbound].find((l) => l.status === 'unavailable') : undefined;
     if (closed || !siteLegs || blocked) {
       const reason = closed ? 'connection to the site is closed (manual closure)' : `no road route (${blocked?.status === 'unavailable' ? blocked.reason : 'unavailable'})`;
       for (const [itemId, quantity] of remaining) unallocated.push({ siteId: site.id, itemId, quantity, reason });
       continue;
     }
-    queue.push({ site, remaining, out: siteLegs.outbound as Trip['outboundLeg'], back: siteLegs.inbound as Trip['returnLeg'] });
+    queue.push({ site, remaining });
   }
 
   const loadHours = scenario.settings.loadMinutes / 60;
@@ -96,26 +103,31 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
   // site priority, then the most urgent item still waiting there; ties keep queue order (site id)
   const urgency = (a: Pending, b: Pending): number => a.site.priority - b.site.priority || topPriority(a) - topPriority(b);
 
+  const depotOf = scenario.depot as NonNullable<Scenario['depot']>;
   while (queue.length > 0) {
     if (trips.length >= LIMITS.trips) throw new PlanningError('Trip limit exceeded');
     const next = queue.reduce((first, p) => (urgency(p, first) < 0 ? p : first));
-    const { site, remaining, out, back } = next;
+    const { site, remaining } = next;
     const top = topPriority(next);
-    const driveKm = out.distanceKm + back.distanceKm;
     let best: Choice | null = null;
     for (const type of active) {
       const load = buildCandidateLoad(catalogue, remaining, type);
       if (!load) continue;
+      const found = legs.get(legKey(depotOf.id, site.id, type.maxSpeedKmh));
+      if (!found) throw new PlanningError(`No route data for site ${site.id} at ${type.maxSpeedKmh} km/h (vehicle type ${type.name})`);
+      const out = found.outbound as Trip['outboundLeg'];
+      const back = found.inbound as Trip['returnLeg'];
       // identical instances of a type: the earliest-free one (lowest index on ties) is always best
       const mine = instances.filter((i) => i.typeId === type.id);
       const instance = mine.reduce((p, c) => ((availability.get(c.id) ?? 0) < (availability.get(p.id) ?? 0) ? c : p));
       const start = availability.get(instance.id) ?? 0;
-      const hours = driveKm / type.averageSpeedKmh;
+      const outHours = legHours(out, type.averageSpeedKmh);
+      const hours = outHours + legHours(back, type.averageSpeedKmh);
       if (!Number.isFinite((start + loadHours + hours + unloadHours) * 3600)) {
-        throw new PlanningError(`The driving time for vehicle type ${type.name} is too large to schedule; check its average speed.`);
+        throw new PlanningError(`The driving time for vehicle type ${type.name} is too large to schedule; check its speeds.`);
       }
       const carriesTop = load.lines.some((line) => catalogue.get(line.itemId)?.priority === top);
-      const cand: Choice = { type, instance, load, start, finish: start + (loadHours + hours + unloadHours), hours, carriesTop };
+      const cand: Choice = { type, instance, load, start, finish: start + (loadHours + hours + unloadHours), hours, outHours, carriesTop, out, back };
       if (isBetter(cand, best)) best = cand;
     }
     if (!best) throw new PlanningError(`Invariant violated: no load fits for remaining demand at ${site.id}`);
@@ -128,17 +140,19 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
     if (remaining.size === 0) queue.splice(queue.indexOf(next), 1);
     availability.set(best.instance.id, best.finish);
     const departs = best.start + loadHours;
-    const arrives = Math.min(best.finish, departs + out.distanceKm / best.type.averageSpeedKmh);
+    const { out, back } = best;
+    const arrives = Math.min(best.finish, departs + best.outHours);
     const unloaded = Math.min(best.finish, arrives + unloadHours);
     trips.push({
       id: `trip-${trips.length + 1}`, vehicleInstanceId: best.instance.id, siteId: site.id, load: best.load.lines,
-      outboundLeg: out, returnLeg: back, distanceKm: driveKm, driveHours: best.hours, handlingHours: loadHours + unloadHours,
+      outboundLeg: out, returnLeg: back, distanceKm: out.distanceKm + back.distanceKm, driveHours: best.hours, handlingHours: loadHours + unloadHours,
       startHours: best.start, endHours: best.finish,
       phases: {
         load: { startHours: best.start, endHours: departs }, outbound: { startHours: departs, endHours: arrives },
         unload: { startHours: arrives, endHours: unloaded }, return: { startHours: unloaded, endHours: best.finish },
       },
-      capacityUsed: best.load.use, capacityLimit: limitOf(best.type), speedKmh: best.type.averageSpeedKmh,
+      capacityUsed: best.load.use, capacityLimit: limitOf(best.type),
+      speedKmh: best.hours > 0 ? (out.distanceKm + back.distanceKm) / best.hours : best.type.averageSpeedKmh,
     });
   }
 

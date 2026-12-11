@@ -2,7 +2,7 @@ import type { LatLon, RouteSource } from '../domain/model';
 
 /** Outcome of one directed route request. 'no-route' is an authoritative answer; 'failure' is a service problem. */
 export type RouteResult =
-  | { kind: 'ok'; geometry: LatLon[]; distanceKm: number; accessKm?: number }
+  | { kind: 'ok'; geometry: LatLon[]; distanceKm: number; accessKm?: number; hours?: number }
   | { kind: 'no-route'; reason: string }
   | { kind: 'failure'; reason: string; rateLimited?: boolean };
 
@@ -13,7 +13,8 @@ export interface RoutingProvider {
   readonly local?: boolean;
   /** False when a user-chosen straight line must not replace a "no route" answer. */
   readonly allowEstimate?: boolean;
-  route(from: LatLon, to: LatLon, signal: AbortSignal): Promise<RouteResult>;
+  /** `speedKmh` is the vehicle's maximum speed; only the built-in network uses it. */
+  route(from: LatLon, to: LatLon, signal: AbortSignal, speedKmh?: number): Promise<RouteResult>;
 }
 
 /** Public OSRM demo server: car profile, light non-commercial use only. See docs/REFERENCES.md. */

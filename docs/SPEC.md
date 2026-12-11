@@ -1,6 +1,6 @@
 # ReliefFlow | Product specification
 
-Version 0.3.0 | 2026-12-10. §1 to §5.3 describe the v0.1 baseline; §5.4 to §5.7 are the approved v0.2 scope and §5.8 the approved v0.3 scope. Later sections take precedence where they differ.
+Version 0.4 (in development) | 2026-12-11. §1 to §5.3 describe the v0.1 baseline; §5.4 to §5.7 are the approved v0.2 scope, §5.8 the v0.3 scope and §5.9 the v0.4 scope. Later sections take precedence where they differ.
 
 ## 1. Purpose and boundaries
 
@@ -106,6 +106,17 @@ Not in v0.2: multiple depots, finite inventory, multi-echelon distribution, road
 - Accessibility view: road mode colours roads by one-way driving time from the depot at a chosen vehicle speed (§5.5 thresholds) and marks unreachable and closure-lengthened roads; estimate mode shows distance rings labelled as estimates. Independent hypothetical queries, not simultaneous promises.
 - A guided case study applies fictional bridge closures to the Southeast Finland example, which now defaults to road mode.
 - Deferred: multi-stop trips, a configurable routing server, drawn avoid polygons, manual waypoints, time-dependent closures, road data for other regions.
+
+### 5.9 v0.4 road speeds, travel time and road conditions (owner brief, 2026-12-11)
+
+- **Road data format 2.** Each edge carries a speed in km/h: OSM `maxspeed` where usable, otherwise a default for its `highway` class from the one table in `tools/build_road_graph.py` (documented in [ROAD_DATA.md](ROAD_DATA.md), which also reports the share of road length that used a default). Road segments with different speeds are never merged.
+- **Travel time.** On the built-in network a leg is the quickest route, not the shortest. Edge time = length ÷ (min(road speed, vehicle maximum speed) × condition factor). Closures remove roads and conditions only slow them, so neither can make a leg faster. A vehicle type has `maxSpeedKmh` (5 to 140), used on the built-in network only; `averageSpeedKmh` is kept for straight-line estimates and the external OSRM server, where time is distance ÷ average speed. Files of schema versions 1 and 2 are migrated with `maxSpeedKmh` = 80, an assumption stated in the vehicle editor and the changelog.
+- **Legs depend on the vehicle.** Legs are keyed by origin (the depot), destination site and vehicle maximum speed, and are calculated once per distinct speed among the vehicle types. Straight-line and OSRM legs do not depend on speed and are resolved once.
+- **Road conditions** (`conditions`, at most 50, schema version 3): `damaged` and `congested`, each with a speed factor from 0.05 to 1 and a direction, given as the compass heading of the one affected direction of travel, or `null` for both. Starting factors are damaged 0.3 and congested 0.4. They are assumptions for exercises, labelled as such in the interface, and editable per condition. A condition covers the whole road section between two junctions (and same-named carriageways beside it, like a closure); a one-direction condition affects, on each section, the direction whose heading is within 90° of its own, so on a dual carriageway only the carriageway going that way. A one-way road offers only its own direction, and a condition pointing against it has no effect. Where several conditions reach the same direction, the lowest factor applies. Conditions act in road network routing only and are ignored (with a note) by straight-line estimates.
+- **Interface.** Click a road to choose the direction (both, either direction of a two-way road, or the own direction of a one-way road) with the kind and factor set in the tool; the tool stays on for the next click until it is switched off or Esc is pressed. Conditions are drawn with a pattern per kind (dashed or dotted) as well as colour, with arrows for the direction.
+- **Comparison and views.** Comparison shows the open network against the scenario with its closures and conditions, on identical other inputs. The accessibility view shows one-way driving time from the depot for a chosen vehicle (its maximum speed) with conditions applied. Playback follows the planned phases and therefore the new travel times.
+- **Browser storage.** Schema 3 data is written under new keys (`reliefflow.scenario.v3`, `reliefflow.library.v2`); the keys of earlier versions are read once for migration and never modified.
+- Not changed: planning heuristic, handling times, priorities. Not modelled: turn restrictions, weight limits, conditional or seasonal speeds, time-varying conditions, traffic.
 
 ## 6. Architecture and technology
 

@@ -1,16 +1,18 @@
 import { captureRoutes, emptySnapshot, snapshotFor, type RouteSnapshot } from '../domain/comparison';
-import type { Closure, LatLon, LegMap, Plan, Scenario, SiteLegs } from '../domain/model';
-import { DEFAULT_PRIORITY, LIMITS, PlanningError } from '../domain/model';
+import type { Closure, ConditionKind, LatLon, LegMap, Plan, RoadCondition, Scenario, SiteLegs } from '../domain/model';
+import { CONDITION_FACTOR_RANGE, DEFAULT_CONDITION_FACTOR, DEFAULT_PRIORITY, distinctSpeeds, legKey, LIMITS, PlanningError } from '../domain/model';
 import { parseScenarioText, planningReadiness, unitRoom, validateScenario, vehicleRoom } from '../domain/validation';
-import { createRoadNetworkProvider, type NetworkCall } from '../infrastructure/road-network';
+import { createRoadNetworkProvider, type Located, type NetworkCall } from '../infrastructure/road-network';
 import { createOsrmProvider, OSRM_PROVIDER_ID } from '../infrastructure/routing';
 import { loadLibrary, loadStored, onLibraryChange, saveLibrary, saveStored, type SavedScenario } from '../infrastructure/persistence';
 import { EXAMPLES, type ExampleKey } from './examples';
-import { browserRoadNetwork, builtInLegs, roadClosurePoints, usesBuiltInNetwork } from './network';
+import { browserRoadNetwork, builtInLegs, OPEN_NETWORK, roadChanges, usesBuiltInNetwork } from './network';
 import { newRouteCache, runPlan, type RoutingStats } from './planner';
 
 export type AppEvent = 'structure' | 'values' | 'plan' | 'selection' | 'status' | 'library';
-export type Placing = 'site' | 'depot' | 'closure' | null;
+export type Placing = 'site' | 'depot' | 'closure' | 'condition' | null;
+/** Settings of the road-condition tool; each click on a road adds a condition with these. */
+export interface ConditionTool { kind: ConditionKind; factor: number }
 export interface Message { kind: 'info' | 'error'; text: string }
 
 export interface AppState {
@@ -23,6 +25,7 @@ export interface AppState {
   selectedSiteId: string | null;
   selectedTripId: string | null;
   placing: Placing;
+  conditionTool: ConditionTool;
   roadAcknowledged: boolean;
   unavailableAsEstimate: boolean;
   storageOk: boolean;
@@ -30,7 +33,7 @@ export interface AppState {
   library: SavedScenario[];
   /** Road legs from plans made in this session or stored with saved scenarios. */
   routes: RouteSnapshot;
-  /** Built-in road legs without the road closures, for sites whose route the closures changed. */
+  /** Built-in road legs on the open network (no closures, no conditions), for sites whose route they changed. */
   detours: Map<string, SiteLegs>;
   /** Which data the last plan's built-in road legs came from; null when it used none. */
   roadData: string | null;
@@ -74,7 +77,7 @@ export function createApp(options: { network?: NetworkCall } = {}) {
   const initial = stored?.ok ? stored.scenario : exampleScenario();
   const state: AppState = {
     scenario: initial, revision: 1, plan: null, stats: null, busy: null, message: null,
-    selectedSiteId: null, selectedTripId: null, placing: null, roadAcknowledged: false, unavailableAsEstimate: false, storageOk: true,
+    selectedSiteId: null, selectedTripId: null, placing: null, conditionTool: { kind: 'damaged', factor: DEFAULT_CONDITION_FACTOR.damaged }, roadAcknowledged: false, unavailableAsEstimate: false, storageOk: true,
     library: library.entries, detours: new Map(), roadData: null,
     routes: { legs: Object.assign({}, ...library.entries.map((e) => e.routes.legs)) as RouteSnapshot['legs'] },
   };
@@ -116,6 +119,11 @@ export function createApp(options: { network?: NetworkCall } = {}) {
   const closuresChanged = (list: Closure[]): void => {
     if (list.length > 0) state.scenario.closures = list;
     else delete state.scenario.closures;
+    invalidate('structure');
+  };
+  const conditionsChanged = (list: RoadCondition[]): void => {
+    if (list.length > 0) state.scenario.conditions = list;
+    else delete state.scenario.conditions;
     invalidate('structure');
   };
   /** Adds a closure unless the limit is reached; returns whether it was added. */
@@ -196,6 +204,48 @@ export function createApp(options: { network?: NetworkCall } = {}) {
     setClosures(list: readonly Closure[]): void { closuresChanged(structuredClone([...list])); },
     removeClosure(id: string): void { closuresChanged((state.scenario.closures ?? []).filter((c) => c.id !== id)); },
     clearClosures(): void { closuresChanged([]); },
+
+    setConditionTool(patch: Partial<ConditionTool>): void {
+      const t = { ...state.conditionTool, ...patch };
+      if (patch.kind !== undefined && patch.factor === undefined) t.factor = DEFAULT_CONDITION_FACTOR[t.kind];
+      state.conditionTool = { kind: t.kind, factor: clampFactor(t.factor) };
+      emit('status');
+    },
+    /** The road nearest to `point` (within `withinM`), or null with a message. */
+    async locateRoad(point: LatLon, withinM = 100): Promise<Located | null> {
+      try {
+        const found = await network({ op: 'locate', point, withinM });
+        if (!found) say('error', 'No road of the built-in network is close enough. Zoom in and pick a road inside Southeast Finland.');
+        return found;
+      } catch (e) {
+        say('error', `The road network could not be loaded (${e instanceof Error ? e.message : 'error'}).`);
+        return null;
+      }
+    },
+    /** Adds a condition with the tool's kind and factor on the located road; `bearingDeg` null = both directions. */
+    addCondition(found: Located, bearingDeg: number | null): boolean {
+      const list = state.scenario.conditions ?? [];
+      if (list.length >= LIMITS.conditions) { say('error', `At most ${LIMITS.conditions} road conditions are supported.`); return false; }
+      const { kind, factor } = state.conditionTool;
+      const label = `${kind === 'damaged' ? 'Damaged' : 'Congested'}${found.name ? `: ${found.name}` : ' road'}`.slice(0, 120);
+      const made: RoadCondition = { id: freshId('condition', list.map((c) => c.id)), name: label, kind, location: roundLoc(found.point), factor, bearingDeg: bearingDeg === null ? null : Math.round(bearingDeg) % 360 };
+      conditionsChanged([...list, made]);
+      say('info', `${label} added (speed × ${factor}).${state.scenario.settings.routingMode === 'road' ? ' Press Plan.' : ' It only affects road network routing.'}`);
+      return true;
+    },
+    /** Changes the kind or speed factor of a condition. */
+    updateCondition(id: string, patch: { kind?: ConditionKind; factor?: number }): void {
+      const list = state.scenario.conditions ?? [];
+      const old = list.find((c) => c.id === id);
+      if (!old) return;
+      const kind = patch.kind ?? old.kind;
+      const name = patch.kind ? old.name.replace(/^(Damaged|Congested)/, kind === 'damaged' ? 'Damaged' : 'Congested') : old.name;
+      conditionsChanged(list.map((c) => (c.id === id ? { ...c, kind, name, factor: patch.factor === undefined ? c.factor : clampFactor(patch.factor) } : c)));
+    },
+    removeCondition(id: string): void { conditionsChanged((state.scenario.conditions ?? []).filter((c) => c.id !== id)); },
+    clearConditions(): void { conditionsChanged([]); },
+    /** Replaces all conditions (used by the case study). */
+    setConditions(list: readonly RoadCondition[]): void { conditionsChanged(structuredClone([...list])); },
     setDepot(loc: LatLon): void {
       const s = state.scenario;
       s.depot = s.depot ? { ...s.depot, location: roundLoc(loc) } : { id: 'depot-01', name: 'Depot', location: roundLoc(loc) };
@@ -219,7 +269,7 @@ export function createApp(options: { network?: NetworkCall } = {}) {
     addVehicle(): void {
       const s = state.scenario;
       if (s.fleet.length >= LIMITS.fleet) return say('error', `At most ${LIMITS.fleet} fleet types are supported.`);
-      s.fleet.push({ id: freshId('vehicle', s.fleet.map((x) => x.id)), name: 'New vehicle type', count: Math.min(1, vehicleRoom(s)), payloadKg: 1000, cargoVolumeM3: null, palletSlots: null, averageSpeedKmh: 50 });
+      s.fleet.push({ id: freshId('vehicle', s.fleet.map((x) => x.id)), name: 'New vehicle type', count: Math.min(1, vehicleRoom(s)), payloadKg: 1000, cargoVolumeM3: null, palletSlots: null, averageSpeedKmh: 50, maxSpeedKmh: 80 });
       invalidate('structure');
     },
     deleteVehicle(id: string): void { state.scenario.fleet = state.scenario.fleet.filter((x) => x.id !== id); invalidate('structure'); },
@@ -325,9 +375,9 @@ export function createApp(options: { network?: NetworkCall } = {}) {
       state.busy = { done: 0, total: 0 };
       emit('status');
       try {
-        const closures = roadClosurePoints(snapshot);
+        const changes = roadChanges(snapshot);
         const outcome = await runPlan(snapshot, revision, {
-          provider: builtIn ? createRoadNetworkProvider(network, closures) : external ? createOsrmProvider() : null,
+          provider: builtIn ? createRoadNetworkProvider(network, changes.closures, changes.conditions) : external ? createOsrmProvider() : null,
           cache: routeCache, signal: ctl.signal, unavailableAsEstimate: state.unavailableAsEstimate,
           onProgress: (done, total) => { state.busy = { done, total }; emit('status'); },
         });
@@ -336,14 +386,24 @@ export function createApp(options: { network?: NetworkCall } = {}) {
         if (builtIn) {
           const meta = await network({ op: 'meta' });
           roadData = `OpenStreetMap extract of ${meta.snapshot.slice(0, 10)}, passenger-car profile`;
-          if (closures.length > 0) {
-            for (const [siteId, legs] of changedLegs(await builtInLegs(network, snapshot, [], state.unavailableAsEstimate), outcome.legs)) detours.set(siteId, legs);
-            const shapes = await network({ op: 'closures', closures });
-            const unused = shapes.filter((x) => x.lines.length === 0).length;
+          if (changes.closures.length > 0 || changes.conditions.length > 0) {
+            const open = await builtInLegs(network, snapshot, OPEN_NETWORK, state.unavailableAsEstimate);
+            const speed = distinctSpeeds(snapshot, false)[0];
+            if (snapshot.depot && speed !== undefined) {
+              for (const [siteId, legs] of changedLegs(open, outcome.legs, snapshot.depot.id, speed)) detours.set(siteId, legs);
+            }
+          }
+          if (changes.closures.length > 0) {
+            const unused = (await network({ op: 'closures', closures: changes.closures })).filter((x) => x.lines.length === 0).length;
             if (unused > 0) outcome.stats.notes.push(`${unused} road closure(s) are not near any road of the network and have no effect.`);
           }
-        } else if (closures.length > 0) {
-          outcome.stats.notes.push('Road closures are ignored by straight-line estimates. Choose the road network to apply them.');
+          if (changes.conditions.length > 0) {
+            const unused = (await network({ op: 'conditions', conditions: changes.conditions })).filter((x) => x.parts.length === 0).length;
+            if (unused > 0) outcome.stats.notes.push(`${unused} road condition(s) are not near any road of the network, or point against a one-way road, and have no effect.`);
+          }
+        } else {
+          if (changes.closures.length > 0) outcome.stats.notes.push('Road closures are ignored by straight-line estimates. Choose the road network to apply them.');
+          if (changes.conditions.length > 0) outcome.stats.notes.push('Road conditions are ignored by straight-line estimates. Choose the road network to apply them.');
         }
         if (ctl.signal.aborted || revision !== state.revision) return;
         state.plan = outcome.plan; state.stats = outcome.stats; state.selectedTripId = null;
@@ -365,14 +425,23 @@ export function createApp(options: { network?: NetworkCall } = {}) {
 
 export type App = ReturnType<typeof createApp>;
 
-/** Legs of `before` for the sites whose distance or availability differs in `after`. */
-function changedLegs(before: LegMap, after: LegMap): [string, SiteLegs][] {
+/** Open-network legs (at one vehicle speed) for the sites whose distance, time or availability differs in `after`. */
+function changedLegs(before: LegMap, after: LegMap, originId: string, speedKmh: number): [string, SiteLegs][] {
   const km = (l: SiteLegs['outbound']): number => (l.status === 'unavailable' ? -1 : l.distanceKm);
-  return [...before].filter(([siteId, b]) => {
-    const a = after.get(siteId);
-    return a !== undefined && (Math.abs(km(a.outbound) - km(b.outbound)) > 0.05 || Math.abs(km(a.inbound) - km(b.inbound)) > 0.05);
-  });
+  const hours = (l: SiteLegs['outbound']): number => (l.status === 'road' ? l.hours ?? 0 : 0);
+  const out: [string, SiteLegs][] = [];
+  for (const [key, b] of before) {
+    const [origin, siteId, speed] = key.split('|');
+    if (origin !== originId || Number(speed) !== speedKmh || siteId === undefined) continue;
+    const a = after.get(legKey(originId, siteId, speedKmh));
+    if (a === undefined) continue;
+    const moved = (x: SiteLegs['outbound'], y: SiteLegs['outbound']): boolean => Math.abs(km(x) - km(y)) > 0.05 || Math.abs(hours(x) - hours(y)) > 1 / 360;
+    if (moved(a.outbound, b.outbound) || moved(a.inbound, b.inbound)) out.push([siteId, b]);
+  }
+  return out;
 }
+
+const clampFactor = (x: number): number => Math.round(Math.min(CONDITION_FACTOR_RANGE.max, Math.max(CONDITION_FACTOR_RANGE.min, Number.isFinite(x) ? x : DEFAULT_CONDITION_FACTOR.damaged)) * 100) / 100;
 
 function roundLoc(l: LatLon): LatLon {
   const r = (x: number): number => Math.round(x * 1e6) / 1e6;
