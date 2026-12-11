@@ -1,6 +1,6 @@
 import { estimateLeg } from '../domain/geo';
 import { unitMisfit } from '../domain/load-planner';
-import { distinctSpeeds, legKey, PlanningError, type LatLon, type LegMap, type Plan, type RouteLeg, type Scenario, type SiteLegs } from '../domain/model';
+import { distinctSpeeds, legKey, legPairs, PlanningError, type LatLon, type LegMap, type Plan, type RouteLeg, type Scenario, type SiteLegs } from '../domain/model';
 import { planScenario } from '../domain/scheduler';
 import type { RouteResult, RoutingProvider } from '../infrastructure/routing';
 
@@ -68,7 +68,10 @@ export async function resolveLegs(scenario: Scenario, opts: PlanOptions): Promis
   const ids = opts.allSites ? scenario.sites.map((x) => x.id).sort() : sitesNeedingRoutes(scenario);
   const speeds = distinctSpeeds(scenario, opts.allSites === true);
   const solves = opts.provider?.local ? speeds.length : Math.min(1, speeds.length);
-  const total = ids.length * 2 * solves;
+  const homes = opts.allSites ? (scenario.hubs ?? []).map((x) => x.id) : [...new Set(scenario.fleet.filter((v) => v.count > 0 && v.home !== undefined).map((v) => v.home as string))].sort();
+  const transferred = opts.allSites ? (scenario.hubs ?? []).map((x) => x.id) : [...new Set((scenario.transfers ?? []).map((t) => t.hubId))].sort();
+  const pairs = legPairs(scenario, ids, homes, transferred);
+  const total = pairs.length * 2 * solves;
   let done = 0;
   let lastStart = -Infinity;
   let halted: string | null = null;
@@ -126,16 +129,15 @@ export async function resolveLegs(scenario: Scenario, opts: PlanOptions): Promis
     return result?.kind === 'no-route' && estimate.status === 'estimate' ? { ...estimate, noRoute: true } : estimate;
   };
 
-  for (const id of ids) {
-    const site = scenario.sites.find((x) => x.id === id) as Scenario['sites'][number];
+  for (const pair of pairs) {
     let shared: SiteLegs | null = null;
     for (const [n, speed] of speeds.entries()) {
       // one answer serves every speed unless the network itself must be asked per speed
-      if (!opts.provider?.local && shared) { legs.set(legKey(depot.id, id, speed), shared); continue; }
-      const outbound = await leg(depot.location, site.location, speed, n === 0);
-      const inbound = await leg(site.location, depot.location, speed, n === 0);
+      if (!opts.provider?.local && shared) { legs.set(legKey(pair.originId, pair.destId, speed), shared); continue; }
+      const outbound = await leg(pair.from, pair.to, speed, n === 0);
+      const inbound = await leg(pair.to, pair.from, speed, n === 0);
       shared = { outbound, inbound };
-      legs.set(legKey(depot.id, id, speed), shared);
+      legs.set(legKey(pair.originId, pair.destId, speed), shared);
     }
   }
   if (halted) stats.notes.push(`Routing stopped early: ${halted}. Remaining legs are straight-line estimates.`);

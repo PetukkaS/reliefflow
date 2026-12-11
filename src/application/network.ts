@@ -19,7 +19,7 @@ export const OPEN_NETWORK: NetworkChanges = { closures: [], conditions: [] };
  */
 export function usesBuiltInNetwork(s: Scenario): boolean {
   if (s.settings.routingMode !== 'road') return false;
-  const places = [...(s.depot ? [s.depot.location] : []), ...s.sites.map((x) => x.location)];
+  const places = [...(s.depot ? [s.depot.location] : []), ...(s.hubs ?? []).map((x) => x.location), ...s.sites.map((x) => x.location)];
   return roadClosurePoints(s).length > 0 || (s.conditions?.length ?? 0) > 0 || !roadRoutingAllowed() || places.every((p) => inBbox(ROAD_COVERAGE, p));
 }
 

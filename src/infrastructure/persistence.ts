@@ -3,12 +3,12 @@ import { LIMITS, type Scenario } from '../domain/model';
 import { parseScenarioText, validateScenario, type ValidationResult } from '../domain/validation';
 import { OSRM_PROVIDER_ID } from './routing';
 
-const KEY = 'reliefflow.scenario.v3';
+const KEY = 'reliefflow.scenario.v4';
 /** Written by v0.2 and v0.3 (schema 2) and by v0.1 (schema 1); read for migration, never modified or removed. */
-const LEGACY_KEYS = ['reliefflow.scenario.v2', 'reliefflow.scenario.v1'] as const;
-const LIBRARY_KEY = 'reliefflow.library.v2';
+const LEGACY_KEYS = ['reliefflow.scenario.v3', 'reliefflow.scenario.v2', 'reliefflow.scenario.v1'] as const;
+const LIBRARY_KEY = 'reliefflow.library.v3';
 /** Saved list of v0.2 and v0.3; read for migration, never modified or removed. */
-const LEGACY_LIBRARY_KEY = 'reliefflow.library.v1';
+const LEGACY_LIBRARY_KEYS = ['reliefflow.library.v2', 'reliefflow.library.v1'] as const;
 const THEME_KEY = 'reliefflow.theme';
 
 export type ThemePref = 'system' | 'light' | 'dark';
@@ -81,7 +81,11 @@ export function loadLibrary(): LibraryLoad {
   let key: string = LIBRARY_KEY;
   try {
     raw = localStorage.getItem(LIBRARY_KEY);
-    if (raw === null) { raw = localStorage.getItem(LEGACY_LIBRARY_KEY); key = LEGACY_LIBRARY_KEY; }
+    for (const legacy of LEGACY_LIBRARY_KEYS) {
+      if (raw !== null) break;
+      raw = localStorage.getItem(legacy);
+      key = legacy;
+    }
   } catch { return { entries: [], rejected: 0 }; }
   if (raw === null) return { entries: [], rejected: 0 };
   let list: unknown;

@@ -15,6 +15,21 @@ Single-agent self-review followed by one fresh-context read-only review before a
 
 Record each finding with location, severity (Blocker, Major, Minor, Nit), consequence and smallest fix.
 
+## Release review, v0.6 candidate (2026-12-11)
+
+One fresh-context read-only review (code reading only; it did not run the checks). Findings and handling:
+
+| # | Finding | Handling |
+|---|---|---|
+| 1 | Major: comparison `summarise` counted transfer loads as delivered (200 instead of 100 boxes) | Fixed: transfers filtered; test added (hubs.test.ts) |
+| 2 | Major: hub ledger helpers were O(E²) to O(E³) per candidate | Fixed: `earliestWithdrawal` is O(E log E) (sorted events, prefix balances, suffix minima); same results in goldens and hub tests |
+| 3 | Minor: a new site id could collide with a hub id | Fixed: `addSite` avoids hub ids |
+| 4 | Minor: vacuous "ends at home" test; no tests for summarise, validation with hubs | Fixed: test tightened; summarise and validation tests added |
+| 5 | Minor: R-41, R-43, R-44 and SPEC 5.11 wording overstate what is asserted | Accepted: no-hub equality rests on the golden tests; the access view is tested through the pure `earliest()` only; the full conservation identity is checked as hub arithmetic and non-negativity, with site conservation excluding transfers |
+| 6 | Nit: playback shows "delivering" while a transfer unloads; Trips KPI and utilisation include transfers | Accepted, documented here |
+
+Not covered by tests: v3 to v4 migration beyond the library legacy test, playback home positions.
+
 ## Release review, v0.5 candidate (2026-12-11)
 
 One fresh-context read-only review of the diff (code reading only; tests were not read or run by the reviewer). No arithmetic, ordering or threshold defect found: units are never counted twice, the 90 % test is an integer comparison, ties go to the lowest site id.

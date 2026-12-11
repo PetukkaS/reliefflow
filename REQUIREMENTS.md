@@ -58,6 +58,17 @@ R-06, R-07, R-09, R-10 and R-14 keep their evidence; the same tests pass with v2
 | R-35 | Case study unchanged on the new graph | Verified | road.test.ts: closures lie on named bridges, exactly the two Kotka sites unreachable; recorded routes with drive times |
 | R-36 | Planning time of the 20-site example measured in a browser | Verified | docs/ROAD_DATA.md (about 1 s, Chrome, 5 runs) |
 
+## v0.6 (docs/SPEC.md §5.11)
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R-40 | Truck takes 100 boxes to a hub, two vans deliver 60 and 40, no van leaves early, final delivery 100 | Verified | tests/unit/hubs.test.ts |
+| R-41 | Stock never negative and conserved; vehicles end at home | Verified | hubs.test.ts; checkInvariants on every plan |
+| R-42 | Distinct unmet reasons (no stock, unreachable, drive-time limit) | Verified | hubs.test.ts |
+| R-43 | Scenarios without hubs plan as in v0.5 | Verified | golden tests in scheduling.test.ts |
+| R-44 | Hubs added, edited and stocked in the UI; stock table; access view from several sources | Verified | e2e hub checks; hubs.test.ts (earliest) |
+| R-45 | Hub example reported as it comes out (hubs do not help under the shortest-time rule) | Verified | CHANGELOG v0.6 |
+
 ## v0.5 (docs/SPEC.md §5.10)
 
 | ID | Requirement | Status | Evidence |

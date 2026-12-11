@@ -1,8 +1,8 @@
 import { buildCandidateLoad, limitOf, unitMisfit, type CandidateLoad } from './load-planner';
 import { computeMetrics } from './metrics';
 import {
-  DEFAULT_PRIORITY, LIMITS, legHours, legKey, PHASE_KINDS, PlanningError,
-  type CatalogueItem, type LegMap, type Plan, type Scenario, type Site, type SiteLegs, type Trip, type Unallocated, type VehicleInstance, type VehicleType,
+  DEFAULT_PRIORITY, isTransfer, LIMITS, legHours, legKey, PHASE_KINDS, PlanningError,
+  type CatalogueItem, type LegMap, type Plan, type Scenario, type Site, type Trip, type Unallocated, type VehicleInstance, type VehicleType,
 } from './model';
 import { planningReadiness, semanticErrors } from './validation';
 
@@ -32,7 +32,7 @@ function infeasibleReason(item: CatalogueItem, active: readonly VehicleType[]): 
 
 interface Choice {
   type: VehicleType; instance: VehicleInstance; load: CandidateLoad; start: number; finish: number; hours: number; outHours: number; carriesTop: boolean;
-  out: Trip['outboundLeg']; back: Trip['returnLeg'];
+  out: Trip['outboundLeg']; back: Trip['returnLeg']; source: string;
 }
 interface Pending { site: Site; remaining: Map<string, number> }
 
@@ -47,25 +47,170 @@ function isBetter(c: Choice, best: Choice | null): boolean {
 }
 
 /**
- * Deterministic priority-aware greedy heuristic (SPEC 5.1 and 5.4): repeatedly take the most urgent site,
- * build one candidate load per vehicle type and assign, preferring loads that carry the site's most urgent
- * item level, the one whose vehicle returns earliest. With equal priorities sites are served in id order.
+ * Stock of one hub and item over time (SPEC 5.11): the initial stock plus transfer arrivals (+) and load withdrawals (-),
+ * each at the time it happens. A withdrawal is allowed only if the balance stays non-negative from then on.
+ */
+interface Ledger { initial: number; events: { t: number; q: number }[] }
+/** Largest amount that can still be taken out at some time: the balance after every planned event. */
+const eventualStock = (l: Ledger): number => l.events.reduce((n, e) => n + e.q, l.initial);
+/** Earliest time >= t0 at which `q` units can be withdrawn and stay available; null when the hub never holds that much. O(E log E): sorted events, prefix balances, suffix minima. */
+function earliestWithdrawal(l: Ledger, q: number, t0: number): number | null {
+  const ev = [...l.events].sort((a, b) => a.t - b.t || b.q - a.q); // arrivals before withdrawals at equal times
+  const bal: number[] = [];
+  let run = l.initial;
+  for (const e of ev) { run += e.q; bal.push(run); }
+  const suffixMin: number[] = new Array<number>(ev.length + 1).fill(Infinity);
+  for (let i = ev.length - 1; i >= 0; i--) suffixMin[i] = Math.min(bal[i] ?? Infinity, suffixMin[i + 1] ?? Infinity);
+  const times = [t0, ...ev.filter((e) => e.q > 0 && e.t > t0).map((e) => e.t)];
+  let i = 0; // index of the first event after the candidate time (times ascend)
+  for (const t of times) {
+    while (i < ev.length && (ev[i]?.t ?? Infinity) <= t) i++;
+    const at = i === 0 ? l.initial : (bal[i - 1] ?? l.initial);
+    if (Math.min(at, suffixMin[i] ?? Infinity) >= q) return t;
+  }
+  return null;
+}
+
+/**
+ * Deterministic priority-aware greedy heuristic (SPEC 5.1, 5.4 and 5.11): manual transfers to hubs are scheduled first,
+ * then repeatedly the most urgent site is taken and one candidate load per vehicle type is built. The source is the
+ * one with the shortest one-way drive among those that can serve the site now (vehicles based at the depot, or at a hub with
+ * stock); within it the load that carries the site's most urgent item level and whose vehicle returns earliest wins.
+ * A hub load starts only after the stock is there. With equal priorities and no hubs sites are served in id order.
  * Pure: the scenario is not mutated; routing data is supplied via `legs`.
  */
 export function planScenario(scenario: Scenario, legs: LegMap, revision: number): Plan {
   const problems = [...planningReadiness(scenario), ...semanticErrors(scenario)];
   if (problems.length > 0) throw new PlanningError(problems.join(' '));
 
+  const depotOf = scenario.depot as NonNullable<Scenario['depot']>;
   const catalogue = new Map<string, CatalogueItem>(scenario.catalogue.map((i) => [i.id, i]));
+  const hubs = new Map((scenario.hubs ?? []).map((x) => [x.id, x]));
   const active = scenario.fleet.filter((v) => v.count > 0).sort((a, b) => cmp(a.id, b.id));
   const instances = expandVehicles(scenario.fleet);
   const availability = new Map<string, number>(instances.map((i) => [i.id, 0]));
   const warnings: string[] = [];
   const unallocated: Unallocated[] = [];
   const trips: Trip[] = [];
+  const homeOf = (type: VehicleType): string => type.home ?? depotOf.id;
+  const nameOfSource = (id: string): string => (id === depotOf.id ? depotOf.name : hubs.get(id)?.name ?? id);
+
+  const ledgers = new Map<string, Ledger>();
+  for (const hub of hubs.values()) for (const line of hub.stock) ledgers.set(`${hub.id}|${line.itemId}`, { initial: line.quantity, events: [] });
+  const ledger = (hubId: string, itemId: string): Ledger => {
+    const k = `${hubId}|${itemId}`;
+    let l = ledgers.get(k);
+    if (!l) { l = { initial: 0, events: [] }; ledgers.set(k, l); }
+    return l;
+  };
 
   if (active.some((v) => v.cargoVolumeM3 === null)) warnings.push('Cargo volume is not modelled for some vehicle types; volume was not checked for them.');
   if (active.some((v) => v.palletSlots === null)) warnings.push('Pallet slots are not modelled for some vehicle types; slots were not checked for them.');
+
+  /** Vehicle types that can drive from their home to `destId` within their drive-time limit, with the legs they would use. */
+  const reach = (destId: string, depotOnly = false): { usable: { type: VehicleType; source: string; out: Trip['outboundLeg']; back: Trip['returnLeg'] }[]; blocked: string | null; tooFar: string[] } => {
+    const usable: { type: VehicleType; source: string; out: Trip['outboundLeg']; back: Trip['returnLeg'] }[] = [];
+    const tooFar: string[] = [];
+    let blocked: string | null = null;
+    for (const type of active) {
+      if (depotOnly && type.home !== undefined) continue;
+      const source = homeOf(type);
+      const found = legs.get(legKey(source, destId, type.maxSpeedKmh));
+      if (!found) throw new PlanningError(`No route data for ${hubs.has(destId) ? 'hub' : 'site'} ${destId} (from ${source} at ${type.maxSpeedKmh} km/h, vehicle type ${type.name})`);
+      const unavailable = [found.outbound, found.inbound].find((l) => l.status === 'unavailable');
+      if (unavailable) { blocked ??= unavailable.status === 'unavailable' ? unavailable.reason : 'unavailable'; continue; }
+      const out = found.outbound as Trip['outboundLeg'];
+      if (type.maxDriveHours !== undefined && legHours(out, type.averageSpeedKmh) > type.maxDriveHours * (1 + 1e-9)) { tooFar.push(type.name); continue; }
+      usable.push({ type, source, out, back: found.inbound as Trip['returnLeg'] });
+    }
+    return { usable, blocked, tooFar };
+  };
+
+  const loadHours = scenario.settings.loadMinutes / 60;
+  const unloadHours = scenario.settings.unloadMinutes / 60;
+
+  /** One candidate trip of `type` from `source`, loading `load` at the earliest time its stock and vehicle allow. */
+  const candidate = (type: VehicleType, source: string, load: CandidateLoad, out: Trip['outboundLeg'], back: Trip['returnLeg'], carriesTop: boolean): Choice | null => {
+    // identical instances of a type: the earliest-free one (lowest index on ties) is always best
+    const mine = instances.filter((i) => i.typeId === type.id);
+    const instance = mine.reduce((p, c) => ((availability.get(c.id) ?? 0) < (availability.get(p.id) ?? 0) ? c : p));
+    let start = availability.get(instance.id) ?? 0;
+    if (source !== depotOf.id) {
+      for (const line of load.lines) {
+        const t = earliestWithdrawal(ledger(source, line.itemId), line.quantity, start);
+        if (t === null) return null; // cannot happen: the load was capped to the eventual stock
+        start = Math.max(start, t);
+      }
+    }
+    const outHours = legHours(out, type.averageSpeedKmh);
+    const hours = outHours + legHours(back, type.averageSpeedKmh);
+    if (!Number.isFinite((start + loadHours + hours + unloadHours) * 3600)) {
+      throw new PlanningError(`The driving time for vehicle type ${type.name} is too large to schedule; check its speeds.`);
+    }
+    return { type, instance, load, start, finish: start + (loadHours + hours + unloadHours), hours, outHours, carriesTop, out, back, source };
+  };
+
+  /** The best candidate: the source with the shortest one-way drive first, then the usual preference within it. */
+  const pick = (choices: readonly Choice[]): Choice | null => {
+    const nearest = new Map<string, number>();
+    for (const c of choices) nearest.set(c.source, Math.min(nearest.get(c.source) ?? Infinity, c.outHours));
+    const sources = [...nearest.keys()].sort((a, b) => ((nearest.get(a) as number) - (nearest.get(b) as number)) || cmp(a, b));
+    const first = sources.find((x) => Math.abs((nearest.get(x) as number) - (nearest.get(sources[0] as string) as number)) <= EPS) as string | undefined;
+    if (first === undefined) return null;
+    let best: Choice | null = null;
+    for (const c of choices) if (c.source === first && isBetter(c, best)) best = c;
+    return best;
+  };
+
+  /** Writes the trip and its stock movements. */
+  const commit = (best: Choice, siteId: string, kind: 'delivery' | 'transfer'): void => {
+    availability.set(best.instance.id, best.finish);
+    const departs = best.start + loadHours;
+    const { out, back } = best;
+    const arrives = Math.min(best.finish, departs + best.outHours);
+    const unloaded = Math.min(best.finish, arrives + unloadHours);
+    if (best.source !== depotOf.id) for (const line of best.load.lines) ledger(best.source, line.itemId).events.push({ t: best.start, q: -line.quantity });
+    if (kind === 'transfer') for (const line of best.load.lines) ledger(siteId, line.itemId).events.push({ t: unloaded, q: line.quantity });
+    trips.push({
+      id: `trip-${trips.length + 1}`, vehicleInstanceId: best.instance.id, siteId, load: best.load.lines,
+      ...(best.source === depotOf.id ? {} : { originId: best.source }), ...(kind === 'transfer' ? { kind } : {}),
+      outboundLeg: out, returnLeg: back, distanceKm: out.distanceKm + back.distanceKm, driveHours: best.hours, handlingHours: loadHours + unloadHours,
+      startHours: best.start, endHours: best.finish,
+      phases: {
+        load: { startHours: best.start, endHours: departs }, outbound: { startHours: departs, endHours: arrives },
+        unload: { startHours: arrives, endHours: unloaded }, return: { startHours: unloaded, endHours: best.finish },
+      },
+      capacityUsed: best.load.use, capacityLimit: limitOf(best.type),
+      speedKmh: best.hours > 0 ? (out.distanceKm + back.distanceKm) / best.hours : best.type.averageSpeedKmh,
+    });
+  };
+
+  // manual transfers depot -> hub come first: their arrivals make the hub stock that later loads depend on
+  for (const transfer of [...(scenario.transfers ?? [])].sort((a, b) => cmp(a.id, b.id))) {
+    const item = catalogue.get(transfer.itemId) as CatalogueItem;
+    const hub = hubs.get(transfer.hubId) as NonNullable<ReturnType<typeof hubs.get>>;
+    const { usable, blocked, tooFar } = reach(hub.id, true);
+    const carriers = usable.filter((u) => u.source === depotOf.id && unitMisfit(item, u.type) === null);
+    let left = transfer.quantity;
+    while (left > 0 && carriers.length > 0) {
+      if (trips.length >= LIMITS.trips) throw new PlanningError('Trip limit exceeded');
+      const choices: Choice[] = [];
+      for (const u of carriers) {
+        const load = buildCandidateLoad(catalogue, new Map([[item.id, left]]), u.type);
+        const c = load ? candidate(u.type, u.source, load, u.out, u.back, true) : null;
+        if (c) choices.push(c);
+      }
+      const best = pick(choices);
+      if (!best) break;
+      commit(best, hub.id, 'transfer');
+      left -= best.load.units;
+    }
+    if (left > 0) {
+      const why = usable.length === 0 ? (blocked ? `no road route (${blocked})` : `beyond the drive-time limit of ${tooFar.join(', ')}`)
+        : carriers.length === 0 ? 'no vehicle based at the depot can carry one unit' : 'no vehicle available';
+      warnings.push(`Transfer ${transfer.id}: ${left} of ${transfer.quantity} unit(s) of ${item.name} to ${hub.name} were not carried (${why}).`);
+    }
+  }
 
   const closedSites = new Set((scenario.closures ?? []).flatMap((c) => (c.kind === 'site' ? [c.siteId] : [])));
   const queue: Pending[] = [];
@@ -81,56 +226,58 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
     }
     if (remaining.size === 0) continue;
 
-    const depotId = (scenario.depot as NonNullable<Scenario['depot']>).id;
-    const legsOf = (type: VehicleType): SiteLegs | undefined => legs.get(legKey(depotId, site.id, type.maxSpeedKmh));
     const closed = closedSites.has(site.id);
-    // whether a place can be reached does not depend on the vehicle, so any active type's legs tell
-    const anyLegs = active.map(legsOf).find((l) => l !== undefined);
-    if (!anyLegs && !closed) throw new PlanningError(`No route data for site ${site.id}`);
-    const siteLegs = anyLegs;
-    const blocked = siteLegs ? [siteLegs.outbound, siteLegs.inbound].find((l) => l.status === 'unavailable') : undefined;
-    if (closed || !siteLegs || blocked) {
-      const reason = closed ? 'connection to the site is closed (manual closure)' : `no road route (${blocked?.status === 'unavailable' ? blocked.reason : 'unavailable'})`;
+    // whether a place can be reached does not depend on the vehicle load, so any active type's legs tell
+    const reachable = closed ? null : reach(site.id);
+    if (closed || !reachable || reachable.usable.length === 0) {
+      const reason = closed ? 'connection to the site is closed (manual closure)'
+        : reachable?.blocked ? `no road route (${reachable.blocked})`
+        : `beyond the one-way drive-time limit of every vehicle that could reach it (${reachable?.tooFar.join(', ') ?? ''})`;
       for (const [itemId, quantity] of remaining) unallocated.push({ siteId: site.id, itemId, quantity, reason });
       continue;
     }
-    queue.push({ site, remaining });
+    // items no reachable vehicle type can carry (only possible when drive-time limits or road closures exclude the larger types)
+    const usableTypes = reachable.usable.map((u) => u.type);
+    for (const [itemId, quantity] of [...remaining]) {
+      const why = infeasibleReason(catalogue.get(itemId) as CatalogueItem, usableTypes);
+      if (why) { unallocated.push({ siteId: site.id, itemId, quantity, reason: `no vehicle with capacity that can reach the site: ${why}` }); remaining.delete(itemId); }
+    }
+    if (remaining.size > 0) queue.push({ site, remaining });
   }
 
-  const loadHours = scenario.settings.loadMinutes / 60;
-  const unloadHours = scenario.settings.unloadMinutes / 60;
   const topPriority = (p: Pending): number => Math.min(...[...p.remaining.keys()].map((id) => catalogue.get(id)?.priority ?? DEFAULT_PRIORITY));
   // site priority, then the most urgent item still waiting there; ties keep queue order (site id)
   const urgency = (a: Pending, b: Pending): number => a.site.priority - b.site.priority || topPriority(a) - topPriority(b);
 
-  const depotOf = scenario.depot as NonNullable<Scenario['depot']>;
   while (queue.length > 0) {
     if (trips.length >= LIMITS.trips) throw new PlanningError('Trip limit exceeded');
     const next = queue.reduce((first, p) => (urgency(p, first) < 0 ? p : first));
     const { site, remaining } = next;
     const top = topPriority(next);
-    let best: Choice | null = null;
-    for (const type of active) {
-      const load = buildCandidateLoad(catalogue, remaining, type);
-      if (!load) continue;
-      const found = legs.get(legKey(depotOf.id, site.id, type.maxSpeedKmh));
-      if (!found) throw new PlanningError(`No route data for site ${site.id} at ${type.maxSpeedKmh} km/h (vehicle type ${type.name})`);
-      const out = found.outbound as Trip['outboundLeg'];
-      const back = found.inbound as Trip['returnLeg'];
-      // identical instances of a type: the earliest-free one (lowest index on ties) is always best
-      const mine = instances.filter((i) => i.typeId === type.id);
-      const instance = mine.reduce((p, c) => ((availability.get(c.id) ?? 0) < (availability.get(p.id) ?? 0) ? c : p));
-      const start = availability.get(instance.id) ?? 0;
-      const outHours = legHours(out, type.averageSpeedKmh);
-      const hours = outHours + legHours(back, type.averageSpeedKmh);
-      if (!Number.isFinite((start + loadHours + hours + unloadHours) * 3600)) {
-        throw new PlanningError(`The driving time for vehicle type ${type.name} is too large to schedule; check its speeds.`);
+    const choices: Choice[] = [];
+    const { usable } = reach(site.id);
+    for (const u of usable) {
+      // a hub can give only what it holds or will receive; the rest of the demand waits for other sources
+      let wanted: ReadonlyMap<string, number> = remaining;
+      if (u.source !== depotOf.id) {
+        const capped = new Map<string, number>();
+        for (const [id, q] of remaining) { const have = Math.min(q, eventualStock(ledger(u.source, id))); if (have > 0) capped.set(id, have); }
+        wanted = capped;
       }
+      const load = buildCandidateLoad(catalogue, wanted, u.type);
+      if (!load) continue;
       const carriesTop = load.lines.some((line) => catalogue.get(line.itemId)?.priority === top);
-      const cand: Choice = { type, instance, load, start, finish: start + (loadHours + hours + unloadHours), hours, outHours, carriesTop, out, back };
-      if (isBetter(cand, best)) best = cand;
+      const c = candidate(u.type, u.source, load, u.out, u.back, carriesTop);
+      if (c) choices.push(c);
     }
-    if (!best) throw new PlanningError(`Invariant violated: no load fits for remaining demand at ${site.id}`);
+    const best = pick(choices);
+    if (!best) {
+      // nothing can be loaded for the rest: no source has the stock
+      const where = [...new Set(usable.map((u) => u.source))].map(nameOfSource).join(', ');
+      for (const [itemId, quantity] of remaining) unallocated.push({ siteId: site.id, itemId, quantity, reason: `no stock at ${where}` });
+      queue.splice(queue.indexOf(next), 1);
+      continue;
+    }
     for (const line of best.load.lines) {
       const left = (remaining.get(line.itemId) ?? 0) - line.quantity;
       if (left < 0) throw new PlanningError('Invariant violated: over-allocation');
@@ -138,22 +285,7 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
       else remaining.set(line.itemId, left);
     }
     if (remaining.size === 0) queue.splice(queue.indexOf(next), 1);
-    availability.set(best.instance.id, best.finish);
-    const departs = best.start + loadHours;
-    const { out, back } = best;
-    const arrives = Math.min(best.finish, departs + best.outHours);
-    const unloaded = Math.min(best.finish, arrives + unloadHours);
-    trips.push({
-      id: `trip-${trips.length + 1}`, vehicleInstanceId: best.instance.id, siteId: site.id, load: best.load.lines,
-      outboundLeg: out, returnLeg: back, distanceKm: out.distanceKm + back.distanceKm, driveHours: best.hours, handlingHours: loadHours + unloadHours,
-      startHours: best.start, endHours: best.finish,
-      phases: {
-        load: { startHours: best.start, endHours: departs }, outbound: { startHours: departs, endHours: arrives },
-        unload: { startHours: arrives, endHours: unloaded }, return: { startHours: unloaded, endHours: best.finish },
-      },
-      capacityUsed: best.load.use, capacityLimit: limitOf(best.type),
-      speedKmh: best.hours > 0 ? (out.distanceKm + back.distanceKm) / best.hours : best.type.averageSpeedKmh,
-    });
+    commit(best, site.id, 'delivery');
   }
 
   const metrics = computeMetrics(scenario, instances, trips, unallocated);
@@ -168,9 +300,10 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
 export function checkInvariants(scenario: Scenario, plan: Plan): void {
   const bal = new Map<string, number>();
   for (const s of scenario.sites) for (const d of s.demand) bal.set(`${s.id}|${d.itemId}`, d.quantity);
-  for (const t of plan.trips) for (const l of t.load) bal.set(`${t.siteId}|${l.itemId}`, (bal.get(`${t.siteId}|${l.itemId}`) ?? 0) - l.quantity);
+  for (const t of plan.trips) if (!isTransfer(t)) for (const l of t.load) bal.set(`${t.siteId}|${l.itemId}`, (bal.get(`${t.siteId}|${l.itemId}`) ?? 0) - l.quantity);
   for (const u of plan.unallocated) bal.set(`${u.siteId}|${u.itemId}`, (bal.get(`${u.siteId}|${u.itemId}`) ?? 0) - u.quantity);
   for (const [k, v] of bal) if (v !== 0) throw new PlanningError(`Invariant violated: conservation ${k} off by ${v}`);
+  checkStock(scenario, plan);
   const ids = new Set<string>();
   const lastEnd = new Map<string, number>();
   for (const t of plan.trips) {
@@ -198,4 +331,63 @@ export function checkInvariants(scenario: Scenario, plan: Plan): void {
     if (clock !== t.endHours) throw new PlanningError('Invariant violated: trip phases');
     if (!Number.isFinite(t.endHours) || t.endHours < t.startHours) throw new PlanningError('Invariant violated: schedule');
   }
+}
+
+export interface StockRow { hubId: string; itemId: string; initial: number; received: number; dispatched: number; remaining: number }
+
+/** Stock movements per hub and item: what the hub started with, received by transfer, loaded onto vehicles, and has left. */
+export function stockReport(scenario: Scenario, plan: Plan): StockRow[] {
+  const rows = new Map<string, StockRow>();
+  const row = (hubId: string, itemId: string): StockRow => {
+    const k = `${hubId}|${itemId}`;
+    let r = rows.get(k);
+    if (!r) { r = { hubId, itemId, initial: 0, received: 0, dispatched: 0, remaining: 0 }; rows.set(k, r); }
+    return r;
+  };
+  for (const hub of scenario.hubs ?? []) for (const l of hub.stock) row(hub.id, l.itemId).initial += l.quantity;
+  for (const t of plan.trips) {
+    for (const l of t.load) {
+      if (isTransfer(t)) row(t.siteId, l.itemId).received += l.quantity;
+      else if (t.originId !== undefined) row(t.originId, l.itemId).dispatched += l.quantity;
+    }
+  }
+  for (const r of rows.values()) r.remaining = r.initial + r.received - r.dispatched;
+  return [...rows.values()].sort((a, b) => cmp(a.hubId, b.hubId) || cmp(a.itemId, b.itemId));
+}
+
+/**
+ * Hub stock is never negative at any time (arrivals at unload end, withdrawals at load start), nothing is created or lost
+ * (initial + received - dispatched = remaining), and every trip starts and ends at the home of its vehicle's type.
+ */
+function checkStock(scenario: Scenario, plan: Plan): void {
+  const events = new Map<string, { t: number; q: number }[]>();
+  const push = (hubId: string, itemId: string, t: number, q: number): void => {
+    const k = `${hubId}|${itemId}`;
+    const list = events.get(k) ?? [];
+    list.push({ t, q });
+    events.set(k, list);
+  };
+  for (const t of plan.trips) {
+    for (const l of t.load) {
+      if (isTransfer(t)) push(t.siteId, l.itemId, t.phases.unload.endHours, l.quantity);
+      else if (t.originId !== undefined) push(t.originId, l.itemId, t.startHours, -l.quantity);
+    }
+  }
+  const initial = new Map<string, number>();
+  for (const hub of scenario.hubs ?? []) for (const l of hub.stock) initial.set(`${hub.id}|${l.itemId}`, l.quantity);
+  for (const [k, list] of events) {
+    // arrivals before withdrawals at the same instant: cargo unloaded at t can be loaded at t
+    list.sort((a, b) => a.t - b.t || b.q - a.q);
+    let balance = initial.get(k) ?? 0;
+    for (const e of list) {
+      balance += e.q;
+      if (balance < 0) throw new PlanningError(`Invariant violated: negative stock of ${k}`);
+    }
+  }
+  const types = new Map(expandVehicles(scenario.fleet).map((i) => [i.id, scenario.fleet.find((v) => v.id === i.typeId)]));
+  for (const t of plan.trips) {
+    const home = types.get(t.vehicleInstanceId)?.home ?? scenario.depot?.id;
+    if ((t.originId ?? scenario.depot?.id) !== home) throw new PlanningError('Invariant violated: a trip does not start at the home of its vehicle');
+  }
+  for (const r of stockReport(scenario, plan)) if (r.remaining < 0) throw new PlanningError(`Invariant violated: ${r.hubId} dispatched more ${r.itemId} than it held`);
 }

@@ -11,7 +11,7 @@ import { browserRoadNetwork, builtInLegs, OPEN_NETWORK, roadChanges, usesBuiltIn
 import { newRouteCache, runPlan, type RoutingStats } from './planner';
 
 export type AppEvent = 'structure' | 'values' | 'plan' | 'selection' | 'status' | 'library' | 'horizon';
-export type Placing = 'site' | 'depot' | 'closure' | 'condition' | null;
+export type Placing = 'site' | 'depot' | 'hub' | 'closure' | 'condition' | null;
 /** Settings of the road-condition tool; each click on a road adds a condition with these. */
 export interface ConditionTool { kind: ConditionKind; factor: number }
 export interface Message { kind: 'info' | 'error'; text: string }
@@ -167,7 +167,7 @@ export function createApp(options: { network?: NetworkCall } = {}) {
     addSite(loc: LatLon): void {
       const s = state.scenario;
       if (s.sites.length >= LIMITS.sites) return say('error', `At most ${LIMITS.sites} sites are supported.`);
-      const id = freshId('site', s.sites.map((x) => x.id));
+      const id = freshId('site', [...s.sites.map((x) => x.id), ...(s.hubs ?? []).map((x) => x.id)]);
       s.sites.push({ id, name: `Site ${s.sites.length + 1}`, location: roundLoc(loc), demand: [], priority: DEFAULT_PRIORITY });
       state.selectedSiteId = id;
       invalidate('structure');
@@ -262,6 +262,57 @@ export function createApp(options: { network?: NetworkCall } = {}) {
     },
     deleteDepot(): void { state.scenario.depot = null; invalidate('structure'); },
 
+    addHub(loc: LatLon): void {
+      const s = state.scenario;
+      const hubs = s.hubs ?? [];
+      if (hubs.length >= LIMITS.hubs) return say('error', `At most ${LIMITS.hubs} hubs are supported.`);
+      const id = freshId('hub', [...hubs.map((x) => x.id), ...s.sites.map((x) => x.id), ...(s.depot ? [s.depot.id] : [])]);
+      s.hubs = [...hubs, { id, name: `Hub ${hubs.length + 1}`, location: roundLoc(loc), stock: [] }];
+      invalidate('structure');
+    },
+    moveHub(id: string, loc: LatLon): void {
+      const hub = state.scenario.hubs?.find((x) => x.id === id);
+      if (hub) { hub.location = roundLoc(loc); invalidate('values'); }
+    },
+    /** Deleting a hub also clears the vehicle bases and transfers that pointed at it. */
+    deleteHub(id: string): void {
+      const s = state.scenario;
+      const rest = (s.hubs ?? []).filter((x) => x.id !== id);
+      if (rest.length > 0) s.hubs = rest; else delete s.hubs;
+      for (const v of s.fleet) if (v.home === id) delete v.home;
+      const kept = (s.transfers ?? []).filter((t) => t.hubId !== id);
+      if (kept.length > 0) s.transfers = kept; else delete s.transfers;
+      invalidate('structure');
+    },
+    addHubStock(hubId: string): void {
+      const s = state.scenario;
+      const hub = s.hubs?.find((x) => x.id === hubId);
+      if (!hub) return;
+      const free = s.catalogue.find((i) => !hub.stock.some((l) => l.itemId === i.id));
+      if (!free) return say('error', 'Every catalogue item already has a stock line at this hub.');
+      hub.stock.push({ itemId: free.id, quantity: 1 });
+      invalidate('structure');
+    },
+    removeHubStock(hubId: string, itemId: string): void {
+      const hub = state.scenario.hubs?.find((x) => x.id === hubId);
+      if (hub) { hub.stock = hub.stock.filter((l) => l.itemId !== itemId); invalidate('structure'); }
+    },
+    addTransfer(): void {
+      const s = state.scenario;
+      const list = s.transfers ?? [];
+      if (list.length >= LIMITS.transfers) return say('error', `At most ${LIMITS.transfers} transfers are supported.`);
+      const hub = s.hubs?.[0];
+      const item = s.catalogue[0];
+      if (!hub || !item) return say('error', 'Add a hub and a cargo item before adding a transfer.');
+      s.transfers = [...list, { id: freshId('transfer', list.map((t) => t.id)), hubId: hub.id, itemId: item.id, quantity: 1 }];
+      invalidate('structure');
+    },
+    removeTransfer(id: string): void {
+      const kept = (state.scenario.transfers ?? []).filter((t) => t.id !== id);
+      if (kept.length > 0) state.scenario.transfers = kept; else delete state.scenario.transfers;
+      invalidate('structure');
+    },
+
     addItem(): void {
       const s = state.scenario;
       if (s.catalogue.length >= LIMITS.catalogue) return say('error', `At most ${LIMITS.catalogue} catalogue items are supported.`);
@@ -270,8 +321,12 @@ export function createApp(options: { network?: NetworkCall } = {}) {
     },
     /** Deletion of an item that sites still request is prevented (R-03). */
     deleteItem(id: string): void {
-      const users = state.scenario.sites.filter((x) => x.demand.some((d) => d.itemId === id)).map((x) => x.name);
-      if (users.length > 0) return say('error', `Cannot delete: still requested by ${users.slice(0, 3).join(', ')}${users.length > 3 ? '…' : ''}. Remove those demand lines first.`);
+      const users = [
+        ...state.scenario.sites.filter((x) => x.demand.some((d) => d.itemId === id)).map((x) => x.name),
+        ...(state.scenario.hubs ?? []).filter((x) => x.stock.some((l) => l.itemId === id)).map((x) => x.name),
+        ...(state.scenario.transfers ?? []).filter((t) => t.itemId === id).map((t) => `transfer ${t.id}`),
+      ];
+      if (users.length > 0) return say('error', `Cannot delete: still requested by ${users.slice(0, 3).join(', ')}${users.length > 3 ? '…' : ''}. Remove those demand, stock or transfer lines first.`);
       state.scenario.catalogue = state.scenario.catalogue.filter((x) => x.id !== id);
       invalidate('structure');
     },

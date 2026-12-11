@@ -1,5 +1,5 @@
 import { haversineKm } from './geo';
-import type { LatLon, Plan, RouteLeg } from './model';
+import { isTransfer, type LatLon, type Plan, type RouteLeg } from './model';
 
 /** Pure, deterministic evaluation of an immutable plan at an arbitrary simulated time (SPEC 5.3). */
 
@@ -8,7 +8,7 @@ export interface TripPlayback {
   tripId: string; siteId: string; start: number; depart: number; arrive: number; delivered: number; end: number;
   outbound: PathIndex | null; inbound: PathIndex | null;
 }
-export interface VehiclePlayback { id: string; typeId: string; trips: TripPlayback[] }
+export interface VehiclePlayback { id: string; typeId: string; /** Where the vehicle waits: its hub, or the depot when absent. */ home?: LatLon; trips: TripPlayback[] }
 export interface DeliveryEvent { t: number; tripId: string; siteId: string; itemId: string; quantity: number }
 export interface PlaybackModel {
   endSeconds: number; depot: LatLon; vehicles: VehiclePlayback[]; deliveries: DeliveryEvent[]; tripCount: number; unusableLegs: number;
@@ -53,7 +53,8 @@ export function pointAt(path: PathIndex, f: number): LatLon {
 }
 
 
-export function buildPlayback(plan: Plan, depot: LatLon, vehicles: readonly { id: string; typeId: string }[]): PlaybackModel {
+/** `vehicles[].home` is the hub a vehicle is based at; without it the vehicle starts and ends at the depot. Transfers move vehicles but are not deliveries. */
+export function buildPlayback(plan: Plan, depot: LatLon, vehicles: readonly { id: string; typeId: string; home?: LatLon }[]): PlaybackModel {
   const byVehicle = new Map<string, TripPlayback[]>(vehicles.map((v) => [v.id, []]));
   const deliveries: DeliveryEvent[] = [];
   let unusable = 0;
@@ -77,13 +78,13 @@ export function buildPlayback(plan: Plan, depot: LatLon, vehicles: readonly { id
     if (!outbound) unusable++;
     if (!inbound) unusable++;
     byVehicle.get(t.vehicleInstanceId)?.push({ tripId: t.id, siteId: t.siteId, start, depart, arrive, delivered, end: tripEnd, outbound, inbound });
-    for (const l of t.load) deliveries.push({ t: delivered, tripId: t.id, siteId: t.siteId, itemId: l.itemId, quantity: l.quantity });
+    if (!isTransfer(t)) for (const l of t.load) deliveries.push({ t: delivered, tripId: t.id, siteId: t.siteId, itemId: l.itemId, quantity: l.quantity });
     end = Math.max(end, tripEnd);
   }
   deliveries.sort((a, b) => a.t - b.t || (a.tripId < b.tripId ? -1 : a.tripId > b.tripId ? 1 : 0));
   return {
-    endSeconds: end, depot, deliveries, tripCount: plan.trips.length, unusableLegs: unusable,
-    vehicles: vehicles.map((v) => ({ id: v.id, typeId: v.typeId, trips: (byVehicle.get(v.id) ?? []).sort((a, b) => a.start - b.start) })),
+    endSeconds: end, depot, deliveries, tripCount: plan.trips.filter((t) => !isTransfer(t)).length, unusableLegs: unusable,
+    vehicles: vehicles.map((v) => ({ id: v.id, typeId: v.typeId, ...(v.home ? { home: v.home } : {}), trips: (byVehicle.get(v.id) ?? []).sort((a, b) => a.start - b.start) })),
   };
 }
 
@@ -91,7 +92,8 @@ function fraction(t: number, t0: number, t1: number): number {
   return t1 > t0 ? Math.min(1, Math.max(0, (t - t0) / (t1 - t0))) : 1;
 }
 
-function vehicleState(v: VehiclePlayback, t: number, depot: LatLon): VehicleState {
+function vehicleState(v: VehiclePlayback, t: number, depotAt: LatLon): VehicleState {
+  const depot = v.home ?? depotAt;
   const base = { id: v.id, typeId: v.typeId };
   if (v.trips.length === 0) return { ...base, status: 'idle', tripId: null, siteId: null, position: depot };
   for (let i = 0; i < v.trips.length; i++) {

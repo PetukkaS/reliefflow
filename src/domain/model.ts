@@ -6,6 +6,10 @@ export type Priority = 1 | 2 | 3;
 export const DEFAULT_PRIORITY: Priority = 2;
 export interface Depot { id: string; name: string; location: LatLon }
 export interface CatalogueItem { id: string; name: string; unit: string; massKg: number; volumeM3: number; palletSlots: number; priority: Priority }
+/** A pre-stocked distribution hub. The main depot is unlimited; a hub holds only the stock listed here plus what transfers bring. */
+export interface Hub { id: string; name: string; location: LatLon; stock: DemandLine[] }
+/** A manual truck resupply: `quantity` units of one item go from the depot to a hub. Carried by vehicles based at the depot. */
+export interface Transfer { id: string; hubId: string; itemId: string; quantity: number }
 export interface DemandLine { itemId: string; quantity: number }
 export interface Site { id: string; name: string; location: LatLon; demand: DemandLine[]; priority: Priority }
 export interface VehicleType {
@@ -15,11 +19,15 @@ export interface VehicleType {
   averageSpeedKmh: number;
   /** Used for built-in road legs: the vehicle drives at the road speed, but never faster than this. */
   maxSpeedKmh: number;
+  /** Id of the hub the vehicles are based at and return to; absent = the main depot. Split a type in two to base it in two places. */
+  home?: string;
+  /** Longest one-way drive (hours, on the current road conditions) a vehicle of this type may take to a site; absent = no limit. */
+  maxDriveHours?: number;
 }
 /** Value given to vehicle types of files written before schema 3. An assumption, not a measurement. */
 export const MIGRATED_MAX_SPEED_KMH = 80;
 export type RoutingMode = 'road' | 'estimate';
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 /** Handling durations apply once per trip, whatever the load size. */
 export interface Settings { routingMode: RoutingMode; loadMinutes: number; unloadMinutes: number }
 /**
@@ -43,11 +51,13 @@ export interface Scenario {
   catalogue: CatalogueItem[]; sites: Site[]; fleet: VehicleType[]; settings: Settings;
   closures?: Closure[];
   conditions?: RoadCondition[];
+  hubs?: Hub[];
+  transfers?: Transfer[];
 }
 
 export const LIMITS = {
   fileBytes: 1024 * 1024, sites: 50, catalogue: 100, fleet: 25, vehicles: 100,
-  totalUnits: 10000, trips: 10000, demandLines: 100, handlingMinutes: 1440, savedScenarios: 20, closures: 50, conditions: 50,
+  totalUnits: 10000, trips: 10000, demandLines: 100, handlingMinutes: 1440, savedScenarios: 20, closures: 50, conditions: 50, hubs: 10, transfers: 30,
 } as const;
 
 // ---- derived ----
@@ -71,6 +81,25 @@ export const legKey = (originId: string, siteId: string, maxSpeedKmh: number): s
 /** Distinct maximum speeds (km/h) of the vehicle types that matter (only those in use unless `all`), ascending. */
 export const distinctSpeeds = (s: Scenario, all: boolean): number[] =>
   [...new Set(s.fleet.filter((v) => all || v.count > 0).map((v) => v.maxSpeedKmh))].sort((a, b) => a - b);
+/** A place trips can start from: the depot, or a hub where vehicles are based. */
+export const homeIdOf = (s: Scenario, type: Pick<VehicleType, 'home'>): string => type.home ?? s.depot?.id ?? '';
+export interface LegPair { originId: string; destId: string; from: LatLon; to: LatLon }
+/**
+ * Directed origin-destination pairs whose legs a plan may need: depot to sites, each listed hub to the sites,
+ * and depot to each listed hub (transfers). Without hubs this is the depot-to-site list of earlier versions, in the same order.
+ */
+export function legPairs(s: Scenario, siteIds: readonly string[], originHubIds: readonly string[], transferHubIds: readonly string[]): LegPair[] {
+  const depot = s.depot;
+  if (!depot) return [];
+  const out: LegPair[] = [];
+  const sites = siteIds.flatMap((id) => s.sites.filter((x) => x.id === id));
+  for (const x of sites) out.push({ originId: depot.id, destId: x.id, from: depot.location, to: x.location });
+  for (const hub of (s.hubs ?? []).filter((x) => originHubIds.includes(x.id))) {
+    for (const x of sites) out.push({ originId: hub.id, destId: x.id, from: hub.location, to: x.location });
+  }
+  for (const hub of (s.hubs ?? []).filter((x) => transferHubIds.includes(x.id))) out.push({ originId: depot.id, destId: hub.id, from: depot.location, to: hub.location });
+  return out;
+}
 /** Driving time of one leg for a vehicle type: the network's own time when the leg has one, else distance / average speed. */
 export const legHours = (leg: RouteLeg & { distanceKm: number }, averageSpeedKmh: number): number =>
   leg.status === 'road' && leg.hours !== undefined ? leg.hours : leg.distanceKm / averageSpeedKmh;
@@ -88,7 +117,12 @@ export interface Phase { startHours: number; endHours: number }
 export type TripPhases = Record<PhaseKind, Phase>;
 
 export interface Trip {
+  /** `siteId` is the destination: a site for a delivery, a hub for a transfer. */
   id: string; vehicleInstanceId: string; siteId: string; load: LoadLine[];
+  /** Where the trip starts and ends (depot or hub id). Absent in plans made before v0.6: the depot. */
+  originId?: string;
+  /** 'transfer' = cargo moved from the depot to a hub; it is not final delivery. Absent = delivery. */
+  kind?: 'delivery' | 'transfer';
   outboundLeg: RouteLeg & { distanceKm: number }; returnLeg: RouteLeg & { distanceKm: number };
   distanceKm: number; driveHours: number; handlingHours: number; startHours: number; endHours: number; phases: TripPhases;
   capacityUsed: CapacityUse; capacityLimit: CapacityLimit;
@@ -115,5 +149,7 @@ export interface PlanMetrics {
 export interface Plan {
   trips: Trip[]; unallocated: Unallocated[]; metrics: PlanMetrics; warnings: string[]; scenarioRevision: number;
 }
+
+export const isTransfer = (t: Pick<Trip, 'kind'>): boolean => t.kind === 'transfer';
 
 export class PlanningError extends Error {}

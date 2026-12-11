@@ -58,6 +58,10 @@ On Windows run npm from PowerShell or the VS Code tasks; a lowercase drive lette
 
 The road data is a static file from the same site; routing happens in your browser. Data stays in your browser (localStorage keys `reliefflow.*`, including saved scenarios and their road distances) unless you export it. No backend, account or analytics. Map tiles come from openstreetmap.org. Coordinates are sent to a routing server only in the localhost case above.
 
+## Hubs (v0.6)
+
+Hubs hold stock; vehicle types can be based at a hub and limited to a one-way drive time; trucks can resupply hubs from the depot. The source for a site is the one with the shortest one-way travel time. In the bundled Southeast Finland hub example this rule makes the hub variant slower than the no-hub variant (CHANGELOG v0.6); hubs are not shown to help.
+
 ## Known limitations
 
 - This is **not heavy-vehicle routing**. The road data has no weight, height or width limits or turn restrictions, and no residential or service roads. Car routes do not prove access for trucks, bridges or flooded roads.

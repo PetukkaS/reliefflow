@@ -2,6 +2,10 @@
 
 Static TypeScript/Vite, vanilla DOM, Leaflet; no backend. See SPEC sections 4 to 6.
 
+## v0.6 hubs (implemented)
+
+Domain: `Hub`, `Transfer`, vehicle `home` and `maxDriveHours` in `model.ts`; `scheduler.ts` plans transfers first, then deliveries from the eligible source with the shortest one-way time, checks stock invariants and exposes `stockReport`. Legs are keyed by origin, destination and speed (`legPairs`), so hub legs come from the same road provider. Application: `planner.ts` resolves hub legs; `access.ts` takes the earliest arrival from all sources for the accessibility view. UI: Hubs tab, hub pins, stock table. Schema 4; migration v3 to v4 is a version bump.
+
 ## v0.4 roads (implemented)
 
 - Graph format 2 carries a speed per edge. `domain/road-graph.ts` runs Dijkstra on time: edge hours = length / (min(edge speed, vehicle maximum speed) x condition factor), with the path's metres carried alongside and a deterministic tie-break by node. `RoadState` holds closed edges and per-direction factors; `OPEN_ROADS` is the open network.

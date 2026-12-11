@@ -239,6 +239,8 @@ td { font-variant-numeric: tabular-nums; }
 .pin.selected { transform: rotate(-45deg) scale(1.18); background: #ff9f0a; color: #111; }
 .pin-depot { border-radius: 9px; transform: none; background: #1f2937; color: #fff; }
 .pin-depot > * { transform: none; }
+.pin-hub { border-radius: 9px; transform: none; background: #92400e; color: #fff; font-weight: 700; border: 2px solid #fff; }
+.pin-hub > * { transform: none; }
 .vehicle { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--vehicle); color: var(--vehicle-text); font-size: 12px; font-weight: 700; border: 2px solid var(--accent); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
 path.route { stroke-linecap: round; }
 path.route-road { stroke: var(--road); }

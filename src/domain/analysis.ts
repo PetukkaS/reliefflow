@@ -1,4 +1,4 @@
-import type { CapacityUse, CatalogueItem, LoadLine, Plan, Scenario, Site, Trip, UtilisationMetric } from './model';
+import { isTransfer, type CapacityUse, type CatalogueItem, type LoadLine, type Plan, type Scenario, type Site, type Trip, type UtilisationMetric } from './model';
 
 /** Pure analysis of a plan's scheduled events (SPEC 5.5). Nothing here interpolates deliveries. */
 
@@ -14,6 +14,7 @@ const catalogueMap = (s: Scenario): Map<string, CatalogueItem> => new Map(s.cata
 export function deliveryRecords(plan: Plan): DeliveryRecord[] {
   const out: DeliveryRecord[] = [];
   for (const t of plan.trips) {
+    if (isTransfer(t)) continue; // cargo unloaded at a hub is not delivered
     for (const l of t.load) out.push({ hours: t.phases.unload.endHours, tripId: t.id, vehicleId: t.vehicleInstanceId, siteId: t.siteId, itemId: l.itemId, quantity: l.quantity });
   }
   return out.sort((a, b) => a.hours - b.hours || cmp(a.tripId, b.tripId));

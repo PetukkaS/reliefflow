@@ -6,7 +6,7 @@ export const truck = (id: string, count: number, payloadKg: number, cargoVolumeM
 
 export function scenario(over: Partial<Scenario> = {}): Scenario {
   return {
-    schemaVersion: 3, id: 'test', name: 'Test', depot: { id: 'depot', name: 'Depot', location: { lat: 60, lon: 25 } },
+    schemaVersion: 4, id: 'test', name: 'Test', depot: { id: 'depot', name: 'Depot', location: { lat: 60, lon: 25 } },
     catalogue: [item('a', 100, 1)], sites: [{ id: 's1', name: 'S1', location: { lat: 60.1, lon: 25 }, demand: [{ itemId: 'a', quantity: 10 }], priority: 2 }],
     fleet: [truck('t', 1, 1000, 100, 100)], settings: { routingMode: 'estimate', loadMinutes: 0, unloadMinutes: 0 }, ...over,
   };

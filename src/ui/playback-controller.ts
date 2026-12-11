@@ -91,7 +91,9 @@ export function createPlayback(root: HTMLElement, app: App, map: MapView, onUpda
     const { plan, scenario } = app.state;
     if (!plan || !scenario.depot || app.isStale()) return disable(plan ? 'Plan is out of date. Press Plan to enable playback.' : 'Plan a scenario to enable playback.');
     const vehicles = expandVehicles(scenario.fleet);
-    model = buildPlayback(plan, scenario.depot.location, vehicles);
+    const hubAt = new Map((scenario.hubs ?? []).map((x) => [x.id, x.location]));
+    const typeHome = new Map(scenario.fleet.map((v) => [v.id, v.home !== undefined ? hubAt.get(v.home) : undefined]));
+    model = buildPlayback(plan, scenario.depot.location, vehicles.map((v) => { const home = typeHome.get(v.typeId); return home ? { ...v, home } : v; }));
     labels = new Map(vehicles.map((v) => [v.id, v.id.replace(/^.*#/, '')]));
     time = 0;
     const empty = model.endSeconds <= 0;

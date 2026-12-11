@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### v0.6 hubs
+
+- **Pre-stocked hubs.** A hub holds stock per catalogue item; the main depot stays unlimited. Hubs are added on the Hubs tab or by clicking the map, and dragged to move. Each vehicle type has a home (depot or a hub) where its vehicles load and to which they return; a type is split in two entries to base it in two places. An optional longest one-way drive (hours, on current road conditions) limits where a type may go.
+- **Source rule (assumption, SPEC 5.11).** A site is served from the eligible source with the shortest one-way travel time that still has stock; it ignores queueing and the size of the vehicles based there.
+- **Truck resupply.** Manual depot to hub transfers (item and quantity, two levels only). A hub load starts only after the stock has been unloaded there. Cargo delivered to a hub is not final delivery: metrics, measures, comparison and playback count only deliveries to sites.
+- **Distinct unmet reasons:** no stock, no road route, beyond the drive-time limit, no vehicle with capacity. Results show a hub stock table (at start, received, loaded out, left).
+- **Accessibility view** takes the earliest arrival from any eligible source.
+- **Scenario schema version 4** (`hubs`, `transfers`, vehicle `home` and `maxDriveHours`); 1 to 3 still read. Browser data: `reliefflow.scenario.v4`, `reliefflow.library.v3`; older keys read and never modified. Version 0.5 cannot read version 4 files.
+- **Example** `southeast-finland-hubs.json`: hubs at Kouvola and Lappeenranta, same 28 vehicles as the no-hub example. **Finding: with the shortest-travel-time rule the hubs do not help.** Open roads: final delivery 33.3 h against 13.7 h without hubs, waiting proxy 27,428 against 20,419 unit-hours, 90 % not reached within 24 h against 10.8 h; with the Kouvola bridges closed the hub variant is still worse (33.7 h against 14.4 h). Cause: the rule sends 225 of 250 trips to the small hub-based vans and light trucks. An experiment that picks the source by earliest completion instead (not shipped, not the brief's rule) gave 12.2 h and 16,660 unit-hours on open roads and 11.8 h with the Kouvola bridges closed, better than no hubs; the result depends on the source rule and on the fleet split, one example only.
+- Plans of scenarios without hubs are unchanged (golden tests).
+
 ### v0.5 measures
 
 - **Three service measures over a horizon** (default 24 h, user-set): waiting proxy in unit-hours (per priority and total; a simple indicator, not a deprivation cost or a measure of harm), time to 90 % of requested units delivered (all units and priority 1; "not reached" is a result), and the worst-served site. Shown separately in results, analysis, comparison, disruption impact and fleet sensitivity; no combined score.

@@ -125,7 +125,7 @@ try {
   const file = join(dir, 'export.json');
   await dl.saveAs(file);
   const exported = JSON.parse(await readFile(file, 'utf8'));
-  check('export is versioned JSON of inputs only', exported.schemaVersion === 3 && exported.fleet.every((v) => v.maxSpeedKmh === 80) && !('trips' in exported) && exported.fleet[0].count === 3);
+  check('export is versioned JSON of inputs only', exported.schemaVersion === 4 && exported.fleet.every((v) => v.maxSpeedKmh === 80) && !('trips' in exported) && exported.fleet[0].count === 3);
 
   // invalid import preserves state
   const bad2 = join(dir, 'bad.json');
@@ -294,7 +294,7 @@ try {
   const loadMinutes = old.getByLabel('Preparation and loading (min)');
   await old.getByRole('tab', { name: 'Fleet' }).click();
   await loadMinutes.fill('5'); await loadMinutes.press('Tab');
-  const stored = await old.evaluate(() => [localStorage.getItem('reliefflow.scenario.v1'), localStorage.getItem('reliefflow.scenario.v3')]);
+  const stored = await old.evaluate(() => [localStorage.getItem('reliefflow.scenario.v1'), localStorage.getItem('reliefflow.scenario.v4')]);
   const was = JSON.parse(await readFile(v1, 'utf8'));
   const now = JSON.parse(stored[1]);
   const bare = (list) => list.map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'priority')));
@@ -462,11 +462,24 @@ try {
   const seFile = join(dir, 'se.json');
   await seDl.saveAs(seFile);
   const seExport = JSON.parse(await readFile(seFile, 'utf8'));
-  check('Southeast: export holds inputs only', seExport.schemaVersion === 3 && seExport.fleet[0].count === 2 && !('routes' in seExport) && !('trips' in seExport));
+  check('Southeast: export holds inputs only', seExport.schemaVersion === 4 && seExport.fleet[0].count === 2 && !('routes' in seExport) && !('trips' in seExport));
   await page.setInputFiles('#compare input[type=file]', seFile);
   await page.waitForFunction(() => document.querySelectorAll('.saved').length === 4, null, { timeout: 5000 }).catch(() => undefined); // import reads the file asynchronously
   check('Southeast: exported file imports into the saved list', (await page.locator('.saved').count()) === 4);
   check('Southeast: no routing requests', osrmRequests === osrmBeforeSe);
+
+  // v0.6 hubs: import the hub example, plan, check hub stock and transfer rows, add a hub on the Hubs tab
+  await view('Planning');
+  await page.getByRole('tab', { name: 'Scenario' }).click();
+  await page.setInputFiles('#editor input[type=file]', join(process.cwd(), 'public', 'examples', 'southeast-finland-hubs.json'));
+  await page.getByRole('tab', { name: 'Hubs' }).click();
+  check('hub example lists two hubs', (await page.locator('#editor .hub-card').count()) === 2);
+  await page.click('#plan-btn');
+  await page.waitForSelector('#results .kpis', { timeout: 60000 });
+  const resultsText = await page.locator('#results').textContent();
+  check('results show hub stock and conserve it', /Hub stock/.test(resultsText) && /shortest one-way|nearest source|shortest/i.test(resultsText));
+  await page.getByRole('button', { name: 'Add hub at map centre' }).click();
+  check('a hub is added from the Hubs tab', (await page.locator('#editor .hub-card').count()) === 3 && (await page.locator('.pin-hub').count()) === 3);
 
   // disclaimer reachable at every supported size
   for (const [w, hgt] of [[1440, 860], [1280, 720], [1024, 768], [820, 1180]]) {
