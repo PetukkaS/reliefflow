@@ -9,6 +9,7 @@ import { distinctSpeeds, LIMITS, PlanningError, type LegMap, type Scenario } fro
 import type { SavedScenario } from '../infrastructure/persistence';
 import { clear, dialog, h, icon, keepFocus } from './dom';
 import { conditionText, fmtHours, fmtNum, fmtPct } from './format';
+import { horizonField, PROXY_UNIT, proxyText, timeText } from './measures-view';
 import { select, table } from './widgets';
 
 /** The value used in the selects for the scenario currently in the editor. */
@@ -34,6 +35,19 @@ const fmtDiff = (kind: Kind, d: number | null): string => {
   const sign = d > 0 ? '+' : '−';
   return kind === 'share' ? `${sign}${fmtNum(Math.abs(d) * 100, 1)} points` : `${sign}${fmt(kind, Math.abs(d))}`;
 };
+/** Rows of the three service measures, as text: "not reached" is a result and cannot be subtracted. */
+function measureRows(x: Summary, y: Summary, siteName: (id: string) => string): string[][] {
+  const [mx, my] = [x.measures, y.measures];
+  const d = difference(mx.proxy.total.unitHours, my.proxy.total.unitHours).absolute;
+  const worst = (m: Summary['measures']): string => (m.worstSite ? `${siteName(m.worstSite.siteId)}, ${fmtNum(m.worstSite.share * 100)} % delivered` : 'no demand');
+  const timeDiff = (a: number | null, b: number | null): string => (a !== null && b !== null ? fmtDiff('hours', difference(a, b).absolute) : '');
+  return [
+    [`Waiting proxy (${PROXY_UNIT}, ${fmtNum(mx.horizonHours)} h)`, proxyText(mx.proxy.total.unitHours), proxyText(my.proxy.total.unitHours), d === null ? '' : `${d > 0 ? '+' : d < 0 ? '−' : ''}${fmtNum(Math.abs(d), 1)}`, ''],
+    ['Time to 90 % delivered', timeText(mx.time90.all, mx.horizonHours), timeText(my.time90.all, my.horizonHours), timeDiff(mx.time90.all.hours, my.time90.all.hours), ''],
+    ['Time to 90 % delivered, priority 1', timeText(mx.time90.priority1, mx.horizonHours), timeText(my.time90.priority1, my.horizonHours), timeDiff(mx.time90.priority1.hours, my.time90.priority1.hours), ''],
+    ['Worst-served site', worst(mx), worst(my), '', ''],
+  ];
+}
 const routeText = (e: Evaluation): string => (e.ok ? `${e.value.provenance.road} road, ${e.value.provenance.estimate} estimated, ${e.value.provenance.unavailable} unavailable` : 'N/A');
 
 export interface CompareActions { exportScenario(s: Scenario): void; confirmDiscard(what: string): Promise<boolean> }
@@ -98,7 +112,7 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
       card.append(h('div', { class: 'notice', role: 'status' }, typeof a === 'string' ? a : (b as string)));
       return card;
     }
-    const c = compareScenarios(a, b);
+    const c = compareScenarios(a, b, app.state.horizonHours);
     if (!c.baseline.ok || !c.other.ok) {
       card.append(h('div', { class: 'notice warn' }, `Cannot be planned: ${!c.baseline.ok ? c.baseline.error : (c.other as { error: string }).error}`));
       return card;
@@ -117,7 +131,11 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
       ['Fleet completion (returns)', 'hours', before.summary.fleetCompletionHours, after.summary.fleetCompletionHours],
       ['Vehicle time utilisation', 'share', before.summary.vehicleUtilisation, after.summary.vehicleUtilisation],
     ];
-    card.append(table(['Metric', 'Open network', 'With disruptions', 'Difference'], rows.map(([label, kind, x, y]) => [label, fmt(kind, x), fmt(kind, y), fmtDiff(kind, difference(x, y).absolute)])));
+    const siteNameOf = (id: string): string => current.scenario.sites.find((s) => s.id === id)?.name ?? id;
+    card.append(table(['Metric', 'Open network', 'With disruptions', 'Difference'], [
+      ...rows.map(([label, kind, x, y]) => [label, fmt(kind, x), fmt(kind, y), fmtDiff(kind, difference(x, y).absolute)]),
+      ...measureRows(before.summary, after.summary, siteNameOf).map((r) => r.slice(0, 4)),
+    ]), h('p', { class: 'muted small' }, `Service measures use a ${fmtNum(app.state.horizonHours)} h horizon (change it in the results, the analysis view or the scenario comparison card).`));
 
     const times = (e: typeof before, scenario: Scenario): Map<string, [number | null, number | null]> =>
       new Map(siteService(scenario, e.plan, { fraction: 1 }).map((s) => [s.siteId, [s.firstDeliveryHours, s.completionHours]]));
@@ -203,7 +221,7 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
       card.append(h('div', { class: 'notice', role: 'status' }, typeof a === 'string' ? a : (b as string)));
       return card;
     }
-    const c = compareScenarios(a, b);
+    const c = compareScenarios(a, b, app.state.horizonHours);
     if (c.notes.length) card.append(h('ul', { class: 'warnings', 'aria-label': 'Differences in assumptions' }, ...c.notes.map((n) => h('li', {}, `⚠ ${n}`))));
     if (!c.baseline.ok || !c.other.ok) {
       if (!c.baseline.ok) card.append(h('div', { class: 'notice warn' }, `Baseline cannot be planned: ${c.baseline.error}`));
@@ -218,7 +236,10 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
         return [label, fmt(kind, get(x)), fmt(kind, get(y)), fmtDiff(kind, d.absolute), kind === 'share' || d.percent === null ? 'N/A' : `${d.percent > 0 ? '+' : ''}${fmtNum(d.percent, 1)} %`];
       }),
       ['Route legs', routeText(c.baseline), routeText(c.other), '', ''],
+      ...measureRows(x, y, (id) => (b.scenario.sites.find((s) => s.id === id) ?? a.scenario.sites.find((s) => s.id === id))?.name ?? id),
     ]));
+    card.append(h('div', { class: 'row2' }, horizonField(app)),
+      h('p', { class: 'muted small' }, `Service measures use a ${fmtNum(app.state.horizonHours)} h horizon. Waiting proxy in ${PROXY_UNIT}: a simple indicator, not a deprivation cost or a measure of harm. The three measures are not combined.`));
     card.append(h('p', { class: 'muted small' }, 'Vehicle time utilisation = operating time ÷ (fleet completion × active vehicles).'));
 
     const key = (siteId: string, itemId: string): string => `${siteId}|${itemId}`;
@@ -253,7 +274,7 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
       const withRoutes = ready(chosen);
       if (typeof withRoutes === 'string') { sensError = `${withRoutes} Press Run sensitivity again.`; return render(); }
       try {
-        rows = fleetSensitivity(withRoutes.scenario, withRoutes.routes, sensType, from, to, withRoutes.network);
+        rows = fleetSensitivity(withRoutes.scenario, withRoutes.routes, sensType, from, to, withRoutes.network, app.state.horizonHours);
       } catch (e) {
         if (!(e instanceof PlanningError)) throw e;
         sensError = e.message;
@@ -266,17 +287,19 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
         select('Vehicle type', types, sensType, (v) => { sensType = v; rows = null; render(); }),
         number('From count', from, (v) => { from = v; }), number('To count', to, (v) => { to = v; })),
       h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'btn primary', disabled: types.length === 0, onclick: run }, 'Run sensitivity')),
-      h('p', { class: 'muted small' }, `Replans each count (at most ${MAX_SENSITIVITY_STEPS}) with the same routes. No routing requests. The scenario is not changed. Results are heuristic: more vehicles do not always shorten every time.`));
+      h('p', { class: 'muted small' }, `Replans each count (at most ${MAX_SENSITIVITY_STEPS}) with the same routes and a ${fmtNum(app.state.horizonHours)} h horizon for the service measures. No routing requests. The scenario is not changed. Results are heuristic: more vehicles do not always shorten every time.`));
     if (sensError) card.append(h('div', { class: 'notice warn', role: 'alert' }, sensError));
     if (rows) {
       const longest = Math.max(0, ...rows.map((r) => (r.result.ok ? (r.result.value.summary.fleetCompletionHours ?? 0) : 0)));
-      card.append(table(['Vehicles', 'Delivered kg', 'Unallocated kg', 'Trips', 'Final delivery', 'Fleet completion', 'Time utilisation'], rows.map((r) => {
-        if (!r.result.ok) return [String(r.count), r.result.error, '', '', '', '', ''];
+      card.append(table(['Vehicles', 'Delivered kg', 'Unallocated kg', 'Trips', 'Final delivery', 'Fleet completion', 'Time utilisation', `Waiting proxy (${PROXY_UNIT})`, 'Time to 90 %', 'Time to 90 %, priority 1', 'Worst-served site'], rows.map((r) => {
+        if (!r.result.ok) return [String(r.count), r.result.error, '', '', '', '', '', '', '', '', ''];
         const s = r.result.value.summary;
         const completion = h('div', {}, h('span', {}, fmt('hours', s.fleetCompletionHours)),
           h('div', { class: 'meter', 'aria-hidden': 'true' }, h('i', { style: `width:${longest > 0 ? ((s.fleetCompletionHours ?? 0) / longest) * 100 : 0}%` })));
         return [String(r.count), fmtNum(s.delivered.massKg), s.unallocated.massKg > 0 ? `${fmtNum(s.unallocated.massKg)} ✕` : '0', String(s.trips),
-          fmt('hours', s.finalDeliveryHours), completion, fmtPct(s.vehicleUtilisation)];
+          fmt('hours', s.finalDeliveryHours), completion, fmtPct(s.vehicleUtilisation),
+          proxyText(s.measures.proxy.total.unitHours), timeText(s.measures.time90.all, s.measures.horizonHours), timeText(s.measures.time90.priority1, s.measures.horizonHours),
+          s.measures.worstSite ? `${chosen.scenario.sites.find((x) => x.id === s.measures.worstSite?.siteId)?.name ?? s.measures.worstSite.siteId} (${fmtNum(s.measures.worstSite.share * 100)} %)` : 'no demand'];
       })));
     }
     return card;
@@ -299,7 +322,7 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
   }
 
   app.subscribe((e) => {
-    if (e === 'structure' || e === 'values' || e === 'library' || e === 'plan') {
+    if (e === 'structure' || e === 'values' || e === 'library' || e === 'plan' || e === 'horizon') {
       rows = null; // inputs or stored routes may have changed
       forgetFailures();
       if (app.state.scenario !== shown) { shown = app.state.scenario; draftName = null; }

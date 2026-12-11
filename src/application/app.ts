@@ -1,4 +1,5 @@
 import { captureRoutes, emptySnapshot, snapshotFor, type RouteSnapshot } from '../domain/comparison';
+import { DEFAULT_HORIZON_HOURS, HORIZON_RANGE, validHorizon } from '../domain/measures';
 import type { Closure, ConditionKind, LatLon, LegMap, Plan, RoadCondition, Scenario, SiteLegs } from '../domain/model';
 import { CONDITION_FACTOR_RANGE, DEFAULT_CONDITION_FACTOR, DEFAULT_PRIORITY, distinctSpeeds, legKey, LIMITS, PlanningError } from '../domain/model';
 import { parseScenarioText, planningReadiness, unitRoom, validateScenario, vehicleRoom } from '../domain/validation';
@@ -9,7 +10,7 @@ import { EXAMPLES, type ExampleKey } from './examples';
 import { browserRoadNetwork, builtInLegs, OPEN_NETWORK, roadChanges, usesBuiltInNetwork } from './network';
 import { newRouteCache, runPlan, type RoutingStats } from './planner';
 
-export type AppEvent = 'structure' | 'values' | 'plan' | 'selection' | 'status' | 'library';
+export type AppEvent = 'structure' | 'values' | 'plan' | 'selection' | 'status' | 'library' | 'horizon';
 export type Placing = 'site' | 'depot' | 'closure' | 'condition' | null;
 /** Settings of the road-condition tool; each click on a road adds a condition with these. */
 export interface ConditionTool { kind: ConditionKind; factor: number }
@@ -26,6 +27,8 @@ export interface AppState {
   selectedTripId: string | null;
   placing: Placing;
   conditionTool: ConditionTool;
+  /** Planning horizon of the service measures (hours). A view setting, not part of the scenario file; not stored. */
+  horizonHours: number;
   roadAcknowledged: boolean;
   unavailableAsEstimate: boolean;
   storageOk: boolean;
@@ -77,7 +80,7 @@ export function createApp(options: { network?: NetworkCall } = {}) {
   const initial = stored?.ok ? stored.scenario : exampleScenario();
   const state: AppState = {
     scenario: initial, revision: 1, plan: null, stats: null, busy: null, message: null,
-    selectedSiteId: null, selectedTripId: null, placing: null, conditionTool: { kind: 'damaged', factor: DEFAULT_CONDITION_FACTOR.damaged }, roadAcknowledged: false, unavailableAsEstimate: false, storageOk: true,
+    selectedSiteId: null, selectedTripId: null, placing: null, conditionTool: { kind: 'damaged', factor: DEFAULT_CONDITION_FACTOR.damaged }, horizonHours: DEFAULT_HORIZON_HOURS, roadAcknowledged: false, unavailableAsEstimate: false, storageOk: true,
     library: library.entries, detours: new Map(), roadData: null,
     routes: { legs: Object.assign({}, ...library.entries.map((e) => e.routes.legs)) as RouteSnapshot['legs'] },
   };
@@ -205,6 +208,12 @@ export function createApp(options: { network?: NetworkCall } = {}) {
     removeClosure(id: string): void { closuresChanged((state.scenario.closures ?? []).filter((c) => c.id !== id)); },
     clearClosures(): void { closuresChanged([]); },
 
+    /** Sets the horizon of the service measures; an invalid value is refused with a message. */
+    setHorizon(hours: number): void {
+      if (!validHorizon(hours)) return say('error', `The horizon must be ${HORIZON_RANGE.min} to ${HORIZON_RANGE.max} hours.`);
+      state.horizonHours = hours;
+      emit('horizon');
+    },
     setConditionTool(patch: Partial<ConditionTool>): void {
       const t = { ...state.conditionTool, ...patch };
       if (patch.kind !== undefined && patch.factor === undefined) t.factor = DEFAULT_CONDITION_FACTOR[t.kind];

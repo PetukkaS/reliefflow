@@ -254,6 +254,9 @@ try {
   await sens.getByLabel('To count').fill('4'); await sens.getByLabel('To count').press('Tab');
   await page.getByRole('button', { name: 'Run sensitivity' }).click();
   check('sensitivity lists every vehicle count', (await sens.locator('tbody tr').count()) === 5);
+  const cmpText = await cmp.textContent();
+  check('comparison and sensitivity show the measures', /Waiting proxy \(unit-hours, 24 h\)/.test(cmpText) && /Worst-served site/.test(cmpText)
+    && (await sens.locator('th', { hasText: 'Waiting proxy' }).count()) === 1 && (await sens.locator('th', { hasText: 'Worst-served site' }).count()) === 1);
   await shot('comparison-light');
   await page.getByRole('button', { name: /^Delete / }).first().click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).last().click();
@@ -387,6 +390,17 @@ try {
   const unallocated = await page.locator('#results .kpi', { hasText: 'Unallocated' }).textContent();
   check('Southeast: plans with everything allocated', /0 units/.test(unallocated), unallocated);
   await shot('se-planning');
+  // v0.5 service measures
+  const measureText = () => page.locator('#results .measures').textContent();
+  const m24 = await measureText();
+  check('results show the three measures separately with the proxy disclaimer', /Service measures over 24 h/.test(m24) && /Waiting proxy \(unit-hours\)/.test(m24)
+    && /Time to 90 % delivered/.test(m24) && /Worst-served site/.test(m24) && /not a deprivation cost or a measure of harm/.test(m24), m24.slice(0, 160));
+  await page.locator('#results .measures').getByLabel('Horizon (hours)').fill('2');
+  await page.locator('#results .measures').getByLabel('Horizon (hours)').press('Tab');
+  const m2 = await measureText();
+  check('changing the horizon recalculates the measures without a new plan', /Service measures over 2 h/.test(m2) && m2 !== m24 && /not reached within 2 h|\d+ min|\d+ h/.test(m2), m2.slice(0, 200));
+  await page.locator('#results .measures').getByLabel('Horizon (hours)').fill('24');
+  await page.locator('#results .measures').getByLabel('Horizon (hours)').press('Tab');
   await view('Playback');
   const seEnd = Number(await sl.getAttribute('max'));
   await page.locator('#service').getByLabel('Overlay').selectOption('fulfilled');
@@ -396,6 +410,7 @@ try {
   await shot('se-playback');
   await view('Analysis');
   check('Southeast: timeline and series drawn', (await page.locator('.gantt-row').count()) >= 16 && (await page.locator('#analysis path.delivered').count()) === 1);
+  check('analysis view shows the measures by priority', (await page.locator('#analysis .measures table').count()) === 1 && /Total/.test(await page.locator('#analysis .measures table').textContent()));
   await shot('se-analysis');
   await view('Comparison');
   await page.getByRole('button', { name: 'Save current' }).click();

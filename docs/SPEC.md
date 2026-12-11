@@ -118,6 +118,20 @@ Not in v0.2: multiple depots, finite inventory, multi-echelon distribution, road
 - **Browser storage.** Schema 3 data is written under new keys (`reliefflow.scenario.v3`, `reliefflow.library.v2`); the keys of earlier versions are read once for migration and never modified.
 - Not changed: planning heuristic, handling times, priorities. Not modelled: turn restrictions, weight limits, conditional or seasonal speeds, time-varying conditions, traffic.
 
+### 5.10 v0.5 service measures (approved 2026-12-11)
+
+Three measures describe how well a plan serves demand over a horizon H (hours, user-set, 1 to 720, default 24). All demand is known at t=0. A unit is delivered when its trip finishes unloading (the unload phase end). H is a view setting kept in the application, not in the scenario file.
+
+- **Waiting proxy** = sum over requested units of min(delivery time, H); an undelivered unit counts H. Unit "unit-hours". Shown per priority and in total. It is a simple indicator, not a deprivation cost or a measure of harm.
+- **Time to 90 %** = the earliest delivery time within H at which at least 90 % of the requested units have been delivered, or "not reached within H". Reported for all units and for priority 1 alone.
+- **Worst-served site** = the site (among those with demand) with the lowest delivered share at H, then the latest last delivery within H, then the lowest site id.
+
+The three are shown separately; there is no combined score and no weights. They appear in the results panel, the analysis view, the comparison and the fleet sensitivity table. A comparison states when the two scenarios request different amounts.
+
+Priority of a unit: the more urgent (lower number) of its site's and its cargo item's priority. Decision recorded here because the brief did not define it.
+
+Acceptance: hand-calculated fixtures match all three (tests/unit/measures.test.ts); with every vehicle removed the proxy equals requested units x H and the times are "not reached"; the same inputs give identical values; the measures change nothing in the plan.
+
 ## 6. Architecture and technology
 
 TypeScript strict, vanilla HTML/CSS, Vite, Leaflet, npm, Vitest, JSON Schema validation (Ajv or a single small equivalent with schema as source of truth), ESLint, optional limited Playwright browser tests. No framework, store library, backend, Docker, WASM or solver in MVP. Current supported Node LTS compatible with chosen packages; commit package-lock.json and document exact major/minimum. Use relative/base-aware asset URLs including example JSON and Leaflet markers; test under repository path. No inline secret or CDN script dependency required. Domain has no DOM, browser storage, Leaflet, clock, fetch or global state dependencies; pass route data and inputs explicitly. Application orchestrates; infrastructure handles networking and persistence; UI renders and collects events. Pure algorithms are candidates for eventual Rust/WASM port, but no interop abstraction until warranted.

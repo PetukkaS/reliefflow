@@ -1,10 +1,12 @@
 import type { App } from '../application/app';
 import { amounts, deliveryRecords, deliverySeries, filterTrips, siteService, utilisationOf, type Filter, type Measure } from '../domain/analysis';
+import { measuresOf } from '../domain/measures';
 import { PHASE_KINDS } from '../domain/model';
 import { expandVehicles } from '../domain/scheduler';
 import { gantt, PHASE_LABEL, stepChart } from './charts';
 import { clear, h, keepFocus } from './dom';
 import { fmtHours, fmtNum } from './format';
+import { measuresBlock } from './measures-view';
 import { kpi, select, table, utilisationBar } from './widgets';
 
 const MEASURE_UNIT: Record<Measure, string> = { massKg: 'kg', volumeM3: 'm³', slots: 'pallet positions', units: 'units' };
@@ -53,6 +55,7 @@ export function createAnalysisView(root: HTMLElement, app: App): { setActive(on:
       root.append(h('div', { class: 'notice warn' }, `Incomplete plan: ${fmtNum(plan.metrics.unallocatedUnits)} unit(s) are unallocated. Times below cover assigned trips only.`));
     }
 
+    root.append(measuresBlock(app, measuresOf(scenario, plan, app.state.horizonHours), siteName));
     const trips = filterTrips(plan, filter);
     const records = deliveryRecords(plan).filter((r) => (!filter.vehicleId || r.vehicleId === filter.vehicleId) && (!filter.siteId || r.siteId === filter.siteId) && (!filter.itemId || r.itemId === filter.itemId));
     const series = deliverySeries(scenario, plan, filter, measure);
@@ -104,6 +107,6 @@ export function createAnalysisView(root: HTMLElement, app: App): { setActive(on:
     root.append(wrap);
   }
 
-  app.subscribe((e) => { if (e === 'plan' || e === 'structure' || e === 'values') render(); });
+  app.subscribe((e) => { if (e === 'plan' || e === 'structure' || e === 'values' || e === 'horizon') render(); });
   return { setActive(on) { active = on; render(); } };
 }

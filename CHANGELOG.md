@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### v0.5 measures
+
+- **Three service measures over a horizon** (default 24 h, user-set): waiting proxy in unit-hours (per priority and total; a simple indicator, not a deprivation cost or a measure of harm), time to 90 % of requested units delivered (all units and priority 1; "not reached" is a result), and the worst-served site. Shown separately in results, analysis, comparison, disruption impact and fleet sensitivity; no combined score.
+- A comparison states when two scenarios request different amounts. A unit takes the more urgent of its site's and its cargo item's priority.
+- The horizon is not stored in the scenario file or the browser. No existing figure changes: plans are untouched.
+
 ### v0.4 roads
 
 - **Routing by travel time.** The road graph (format 2) has a speed in km/h on every edge: OpenStreetMap `maxspeed` where usable, otherwise a per-class default (60.8 % of road length, assumption; table in docs/ROAD_DATA.md). Edge time is length / (min(road speed, vehicle maximum speed) x condition factor). Routes are now the fastest, no longer the shortest; legs are computed once per distinct vehicle maximum speed.

@@ -364,3 +364,10 @@ svg.chart .cursor { stroke: var(--text-2); stroke-width: 1; }
 .condition-popup .btn-row { flex-wrap: wrap; }
 .condition-row { flex-wrap: wrap; gap: 6px; }
 .condition-row input { width: 5.5em; }
+
+/* v0.5 service measures */
+.measures { margin: 12px 0; }
+.measure-list { display: grid; grid-template-columns: 1fr; gap: 2px 0; margin: 8px 0; }
+.measure-list dt { font-weight: 600; margin-top: 6px; }
+.measure-list dd { margin: 0; }
+.measure-list dd small { color: var(--muted, inherit); }

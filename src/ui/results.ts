@@ -1,8 +1,10 @@
 import type { App } from '../application/app';
+import { measuresOf } from '../domain/measures';
 import type { Plan, RouteLeg, Scenario } from '../domain/model';
 import type { PlaybackFrame, VehicleStatus } from '../domain/playback';
 import { clear, h } from './dom';
 import { fmtHours, fmtKm, fmtNum, fmtPct } from './format';
+import { measuresBlock } from './measures-view';
 import { kpi, PRIORITY_TEXT, table, utilisationBar } from './widgets';
 
 const STATUS_TEXT: Record<VehicleStatus, string> = {
@@ -50,6 +52,7 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
         kpi('Operating time', fmtHours(m.totalOperatingHours), `incl. ${fmtHours(m.totalHandlingHours)} handling`),
         kpi('Delivered', `${fmtNum(m.deliveredUnits)} units`, `${fmtNum(m.deliveredMassKg)} kg`),
         kpi('Unallocated', `${fmtNum(m.unallocatedUnits)} units`, m.unallocatedUnits > 0 ? 'see reasons below' : 'none')));
+    if (!stale) wrap.append(measuresBlock(app, measuresOf(scenario, plan, app.state.horizonHours), (id) => name.site(scenario, id)));
     if (stats && stats.notes.length > 0) for (const n of stats.notes) wrap.append(h('div', { class: 'notice warn' }, n));
     if (plan.warnings.length) wrap.append(h('ul', { class: 'warnings', 'aria-label': 'Warnings' }, ...plan.warnings.map((w) => h('li', {}, '⚠ ' + w))));
     if (stats) {
@@ -120,7 +123,7 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
         h('li', {}, 'Fictional example data. Not for navigation, dispatch or safety-critical decisions.')));
   }
 
-  app.subscribe((e) => { if (e === 'plan' || e === 'selection' || e === 'structure' || e === 'values') render(); else if (e === 'status') renderBusyOnly(); });
+  app.subscribe((e) => { if (e === 'plan' || e === 'selection' || e === 'structure' || e === 'values' || e === 'horizon') render(); else if (e === 'status') renderBusyOnly(); });
 
   let wasBusy = false;
   function renderBusyOnly(): void {
