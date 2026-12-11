@@ -39,7 +39,7 @@ export function createCaseStudy(root: HTMLElement, app: App, map: MapView, actio
   const steps: Step[] = [
     {
       title: 'A fictional regional relief run', button: 'Load the example and plan',
-      text: () => ['A warehouse in Lahti supplies ten sites in Southeast Finland. You will plan the deliveries on the open road network, then let an invented flood close bridges on the Kymijoki river.', 'The bridges are real map features; the flood and the closures are not. This replaces the current scenario.'],
+      text: () => ['A warehouse in Lahti supplies twenty sites in Southeast Finland. You will plan the deliveries on the open road network, then let an invented flood close bridges on the Kymijoki river.', 'The bridges are real map features; the flood and the closures are not. This replaces the current scenario.'],
       run: () => Promise.resolve(true),
     },
     {

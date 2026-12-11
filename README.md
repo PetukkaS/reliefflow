@@ -4,6 +4,10 @@
 
 ReliefFlow is an independent, public, civilian humanitarian logistics playground, source-available for noncommercial use (see [Licence](#licence)). Edit a depot, delivery sites, cargo and fleet; close roads and see what changes; press **Plan**; inspect loads, trips, times and utilisation; play the plan back on a map; analyse delivery performance and compare alternatives. All example data is fictional.
 
+## Direction
+
+ReliefFlow is being developed as a portfolio piece in humanitarian logistics, around one question: **which hub and fleet setup keeps essential demand served when roads fail?** Road closures work today. Travel-time routing, damaged and congested roads, service measures and stocked hubs are planned and not yet built: see [ROADMAP.md](ROADMAP.md).
+
 > **Preliminary planning and education tool only.** ReliefFlow is not a validated operational routing, dispatch or load-planning system. It does not do heavy-vehicle routing, navigation or safety-critical planning. Do not use its output for real-world operational decisions.
 
 Spec: [docs/SPEC.md](docs/SPEC.md) · Requirement status: [REQUIREMENTS.md](REQUIREMENTS.md) · Architecture: [ARCHITECTURE.md](ARCHITECTURE.md) · Provider terms: [docs/REFERENCES.md](docs/REFERENCES.md) · Changes: [CHANGELOG.md](CHANGELOG.md)
@@ -18,7 +22,7 @@ Spec: [docs/SPEC.md](docs/SPEC.md) · Requirement status: [REQUIREMENTS.md](REQU
 
 ## Using it
 
-1. Open the app; the small fictional flood exercise is loaded. **Planning → Scenario → Example scenarios** also offers the larger Southeast Finland regional exercise (10 sites, 10 cargo items, 16 vehicles). Its original version 1 file is kept at [public/examples/reliefflow-southeast-finland-exercise.json](public/examples/reliefflow-southeast-finland-exercise.json).
+1. Open the app; the small fictional flood exercise is loaded. **Planning → Scenario → Example scenarios** also offers the larger Southeast Finland regional exercise (20 sites, 10 cargo items, 28 vehicles). Its original version 1 file is kept at [public/examples/reliefflow-southeast-finland-exercise.json](public/examples/reliefflow-southeast-finland-exercise.json).
 2. **Planning:** edit sites (with priority), cargo (with priority), fleet and loading/unloading minutes, then press **Plan**. Editing afterwards marks the plan out of date. Invalid values are refused with a message.
 3. **Playback:** play, pause and seek; choose a map overlay (time to first delivery, to a share of demand or to completion; fulfilled or remaining demand; availability of one item).
 4. **Analysis:** vehicle timeline, delivered and remaining over time, site progress and utilisation, filtered by vehicle, site or item.

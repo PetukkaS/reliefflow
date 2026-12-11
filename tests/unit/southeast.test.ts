@@ -16,7 +16,7 @@ const v1 = JSON.parse(v1Text) as { catalogue: object[]; sites: { id: string; dem
 const example = exampleScenario('southeast');
 /** The same exercise on straight-line estimates (tests/unit/road.test.ts covers the road network). */
 const scenario: Scenario = { ...example, settings: { ...example.settings, routingMode: 'estimate' } };
-const requestedUnits = v1.sites.flatMap((s) => s.demand).reduce((n, d) => n + d.quantity, 0);
+const requestedUnits = example.sites.flatMap((s) => s.demand).reduce((n, d) => n + d.quantity, 0);
 const withoutPriority = (x: object): object => Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'priority'));
 const plan = (s: Scenario = scenario): Plan => {
   const r = evaluateScenario(s, emptySnapshot());
@@ -28,7 +28,7 @@ const withFleet = (s: Scenario, change: (count: number) => number): Scenario => 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Southeast Finland exercise', () => {
-  it('imports from v1 without losing data; the v2 example differs only in id, priorities, handling and routing', () => {
+  it('imports from v1 without losing data; the v2 example extends it with more sites and vehicles', () => {
     const migrated = parseScenarioText(v1Text);
     if (!migrated.ok) throw new Error(migrated.errors.join('; '));
     const strip = (s: Scenario): unknown => ({
@@ -36,7 +36,14 @@ describe('Southeast Finland exercise', () => {
       sites: s.sites.map(withoutPriority), catalogue: s.catalogue.map(withoutPriority),
     });
     expect(strip(migrated.scenario)).toEqual({ depot: (v1 as unknown as Scenario).depot, fleet: v1.fleet, sites: v1.sites, catalogue: v1.catalogue });
-    expect(strip(scenario)).toEqual(strip(migrated.scenario));
+    // the example keeps every v1 place, item and vehicle type unchanged and adds sites and vehicles
+    const original = migrated.scenario;
+    expect(scenario.depot).toEqual(original.depot);
+    expect(scenario.catalogue.map(withoutPriority)).toEqual(original.catalogue.map(withoutPriority));
+    expect(scenario.sites.slice(0, original.sites.length).map(withoutPriority)).toEqual(original.sites.map(withoutPriority));
+    expect(scenario.sites).toHaveLength(20);
+    expect(scenario.fleet.map((v) => ({ ...v, count: 0 }))).toEqual(original.fleet.map((v) => ({ ...v, count: 0 })));
+    expect(scenario.fleet.reduce((n, v) => n + v.count, 0)).toBe(28);
     expect(example.settings).toEqual({ routingMode: 'road', loadMinutes: 30, unloadMinutes: 20 });
   });
   it('conserves cargo, respects capacity and never overlaps a vehicle', () => {
