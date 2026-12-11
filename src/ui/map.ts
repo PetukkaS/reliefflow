@@ -9,6 +9,8 @@ import { createNetworkLayers, type AccessRequest } from './network-layers';
 import type { Located } from '../infrastructure/road-network';
 
 const ll = (p: LatLon): L.LatLngTuple => [p.lat, p.lon];
+/** Colour-blind-safe qualitative colours for rounds (Okabe-Ito); the number on the stop pin is the primary cue. */
+const ROUND_COLOURS = ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#E69F00', '#56B4E9', '#8c564b', '#555555'];
 
 /** Plain-DOM tooltip content (Leaflet treats strings as HTML, elements as nodes: use elements for user text). */
 const tip = (text: string): HTMLElement => h('span', {}, text);
@@ -91,6 +93,33 @@ export function createMap(container: HTMLElement, app: App): MapView {
       : leg.status === 'estimate' ? `${dir}: straight-line estimate, ${leg.distanceKm.toFixed(1)} km (${leg.reason})`
       : `${dir}: no road route (${leg.reason})`;
 
+  /** Legs of multi-stop rounds, one line per leg; a selected round is isolated and its stops are numbered. */
+  function drawRounds(trips: readonly Trip[], selectedRound: string | null): void {
+    const scenario = app.state.scenario;
+    const shown = new Set<string>();
+    const colour = (id: string): string => ROUND_COLOURS[(Number(id.replace(/\D/g, '')) || 0) % ROUND_COLOURS.length] as string;
+    for (const t of trips) {
+      const r = t.round;
+      if (!r || (selectedRound !== null && r.id !== selectedRound)) continue;
+      const legs: [RouteLeg, string, string][] = [[t.outboundLeg, `Stop ${r.index + 1} of ${r.count}`, `${r.fromId}>${t.siteId}`]];
+      if (r.index === r.count - 1) legs.push([t.returnLeg, 'Return', `${t.siteId}>home`]);
+      for (const [leg, dir, key] of legs) {
+        if (leg.status === 'unavailable' || leg.geometry.length < 2) continue;
+        const id = `${r.id}|${key}`;
+        if (shown.has(id)) continue;
+        shown.add(id);
+        const line = L.polyline(leg.geometry.map(ll), { ...legStyle(leg), color: colour(r.id), opacity: selectedRound === null ? 0.65 : 0.95, weight: selectedRound === null ? 3 : 5 });
+        line.bindTooltip(tip(`${r.id}, ${t.vehicleInstanceId}: ${legLabel(leg, dir)}`), { sticky: true });
+        line.on('click', () => app.select(t.siteId, t.id));
+        routeLayer.addLayer(line);
+      }
+      if (selectedRound !== null) {
+        const place = scenario.sites.find((x) => x.id === t.siteId);
+        if (place) routeLayer.addLayer(L.marker(ll(place.location), { icon: L.divIcon({ html: h('div', { class: 'stop-pin', style: `background:${colour(r.id)}` }, String(r.index + 1)), className: 'pin-wrap', iconSize: [22, 22], iconAnchor: [11, 30] }), interactive: false, keyboard: false, zIndexOffset: 900 }));
+      }
+    }
+  }
+
   function drawRoutes(): void {
     routeLayer.clearLayers();
     const { plan, scenario, selectedSiteId, selectedTripId } = app.state;
@@ -98,7 +127,8 @@ export function createMap(container: HTMLElement, app: App): MapView {
     const selectedTrip = plan.trips.find((t) => t.id === selectedTripId);
     const focusSite = selectedTrip?.siteId ?? selectedSiteId;
     const first = new Map<string, Trip>();
-    for (const t of plan.trips) if (!first.has(t.siteId)) first.set(t.siteId, t);
+    for (const t of plan.trips) if (t.round === undefined && !first.has(t.siteId)) first.set(t.siteId, t);
+    drawRounds(plan.trips, selectedTrip?.round?.id ?? null);
     for (const [siteId, trip] of first) {
       const dim = focusSite !== null && focusSite !== siteId;
       for (const [leg, dir] of [[trip.outboundLeg, 'Outbound'], [trip.returnLeg, 'Return']] as const) {

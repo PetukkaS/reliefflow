@@ -2,6 +2,10 @@
 
 Static TypeScript/Vite, vanilla DOM, Leaflet; no backend. See SPEC sections 4 to 6.
 
+## v0.7 delivery rounds (implemented)
+
+`domain/vrp.ts` holds pure route primitives (insertion, savings, 2-opt, relocate, exchange, exact references). `domain/scheduler.ts` builds a round with `extendRound`, commits it as chained trips sharing `Trip.round`, and optionally replans after `improveRoutes`. `infrastructure/road-network.ts` serves one-to-many routes (`routes` worker op); `application/planner.ts` prefetches per origin and draws geometry only for used legs. Layer rules unchanged.
+
 ## v0.6.1 allocation policies (implemented)
 
 `scheduler.ts` ranks candidates with `pick(choices, policy, sitePriority, skipped)`: source-level policies (shortest-time, shortest-feasible, load-balanced) pick a source and then the usual load; the others rank every candidate. The result carries an `Allocation` (policy, chosen source, reason, rejected alternatives) onto the trip. `application/experiment.ts` plans several configurations on the same road legs (used by the Comparison view's hub experiment). Schema 5 adds `settings.allocationPolicy`; schema 5 is the single schema through v1.0 and gains optional fields as milestones land (nothing is released as schema 5 before v1.0).

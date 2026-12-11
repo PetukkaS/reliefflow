@@ -373,3 +373,6 @@ svg.chart .cursor { stroke: var(--text-2); stroke-width: 1; }
 .measure-list dt { font-weight: 600; margin-top: 6px; }
 .measure-list dd { margin: 0; }
 .measure-list dd small { color: var(--muted, inherit); }
+
+.stop-pin { width: 22px; height: 22px; border-radius: 50%; color: #fff; font: 700 12px/22px system-ui, sans-serif; text-align: center; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.rounds-note { margin: 4px 0; }

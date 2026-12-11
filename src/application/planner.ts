@@ -1,6 +1,6 @@
 import { estimateLeg } from '../domain/geo';
 import { unitMisfit } from '../domain/load-planner';
-import { distinctSpeeds, legKey, legPairs, PlanningError, type LatLon, type LegMap, type Plan, type RouteLeg, type Scenario, type SiteLegs } from '../domain/model';
+import { distinctSpeeds, legKey, legPairs, PlanningError, usesRounds, type LatLon, type LegMap, type Plan, type RouteLeg, type Scenario, type SiteLegs } from '../domain/model';
 import { planScenario } from '../domain/scheduler';
 import type { RouteResult, RoutingProvider } from '../infrastructure/routing';
 
@@ -70,7 +70,7 @@ export async function resolveLegs(scenario: Scenario, opts: PlanOptions): Promis
   const solves = opts.provider?.local ? speeds.length : Math.min(1, speeds.length);
   const homes = opts.allSites ? (scenario.hubs ?? []).map((x) => x.id) : [...new Set(scenario.fleet.filter((v) => v.count > 0 && v.home !== undefined).map((v) => v.home as string))].sort();
   const transferred = opts.allSites ? (scenario.hubs ?? []).map((x) => x.id) : [...new Set((scenario.transfers ?? []).map((t) => t.hubId))].sort();
-  const pairs = legPairs(scenario, ids, homes, transferred);
+  const pairs = legPairs(scenario, ids, homes, transferred, usesRounds(scenario));
   const total = pairs.length * 2 * solves;
   let done = 0;
   let lastStart = -Infinity;
@@ -78,11 +78,40 @@ export async function resolveLegs(scenario: Scenario, opts: PlanOptions): Promis
   let failures = 0;
   const inflight = new Map<string, Promise<RouteResult>>();
 
+  // built-in network: one search per origin and speed answers every destination (sites need no geometry between each other)
+  const many = new Map<string, RouteResult>();
+  const manyKey = (from: LatLon, to: LatLon, speedKmh: number): string => `${speedKmh}|${from.lat},${from.lon}>${to.lat},${to.lon}`;
+  if (opts.provider?.local && opts.provider.routeMany) {
+    const siteIds = new Set(scenario.sites.map((x) => x.id));
+    for (const speed of speeds) {
+      const groups = new Map<string, { from: LatLon; plain: Map<string, LatLon>; full: Map<string, LatLon> }>();
+      const want = (from: LatLon, to: LatLon, lazy: boolean): void => {
+        const k = `${from.lat},${from.lon}`;
+        const g = groups.get(k) ?? { from, plain: new Map(), full: new Map() };
+        groups.set(k, g);
+        const dk = `${to.lat},${to.lon}`;
+        if (lazy) { if (!g.full.has(dk)) g.plain.set(dk, to); } else { g.full.set(dk, to); g.plain.delete(dk); }
+      };
+      for (const pr of pairs) {
+        const lazy = siteIds.has(pr.originId) && siteIds.has(pr.destId);
+        want(pr.from, pr.to, lazy); want(pr.to, pr.from, lazy);
+      }
+      for (const g of [...groups.values()].sort((a, b) => a.from.lat - b.from.lat || a.from.lon - b.from.lon)) {
+        for (const [tos, geometry] of [[[...g.full.values()], true], [[...g.plain.values()], false]] as const) {
+          if (tos.length === 0) continue;
+          const results = await opts.provider.routeMany(g.from, tos, opts.signal, speed, geometry);
+          tos.forEach((to, i) => many.set(manyKey(g.from, to, speed), results[i] as RouteResult));
+          if (opts.signal.aborted) throw new DOMException('Planning cancelled', 'AbortError');
+        }
+      }
+    }
+  }
+
   const leg = async (from: LatLon, to: LatLon, speedKmh: number, count: boolean): Promise<RouteLeg> => {
     let result: RouteResult | null = null;
     const p = opts.provider;
     if (p?.local) {
-      result = await p.route(from, to, opts.signal, speedKmh);
+      result = many.get(manyKey(from, to, speedKmh)) ?? await p.route(from, to, opts.signal, speedKmh);
       // never plan a road scenario on straight lines because the road data failed to load
       if (result.kind === 'failure') throw new PlanningError(`The road network could not be used (${result.reason}). Try again, or choose estimate-only.`);
     } else if (p) {
@@ -144,8 +173,33 @@ export async function resolveLegs(scenario: Scenario, opts: PlanOptions): Promis
   return { legs, stats };
 }
 
+/**
+ * Legs between two sites are planned without geometry (SPEC 5.13); the legs a plan actually drives are drawn from the
+ * same network afterwards. Distance and time stay those the planner used.
+ */
+export async function fillGeometry(scenario: Scenario, plan: Plan, opts: PlanOptions): Promise<void> {
+  const provider = opts.provider;
+  if (!provider?.local) return;
+  const places = new Map<string, LatLon>([...(scenario.depot ? [[scenario.depot.id, scenario.depot.location] as const] : []), ...(scenario.hubs ?? []).map((x) => [x.id, x.location] as const), ...scenario.sites.map((x) => [x.id, x.location] as const)]);
+  const speeds = new Map(scenario.fleet.map((v) => [v.id, v.maxSpeedKmh]));
+  const found = new Map<string, Promise<RouteResult>>();
+  for (const t of plan.trips) {
+    const leg = t.outboundLeg;
+    if (t.round === undefined || leg.status !== 'road' || leg.geometry.length > 0) continue;
+    const from = places.get(t.round.fromId);
+    const to = places.get(t.siteId);
+    const speed = speeds.get(t.vehicleInstanceId.split('#')[0] as string);
+    if (!from || !to || speed === undefined) continue;
+    const k = `${speed}|${t.round.fromId}>${t.siteId}`;
+    if (!found.has(k)) found.set(k, provider.route(from, to, opts.signal, speed));
+    const r = await (found.get(k) as Promise<RouteResult>);
+    if (r.kind === 'ok') t.outboundLeg = { ...leg, geometry: r.geometry };
+  }
+}
+
 export async function runPlan(scenario: Scenario, revision: number, opts: PlanOptions): Promise<PlanOutcome> {
   const { legs, stats } = await resolveLegs(scenario, opts);
   const plan = planScenario(scenario, legs as LegMap, revision);
+  await fillGeometry(scenario, plan, opts);
   return { plan, stats, legs };
 }

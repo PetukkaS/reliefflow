@@ -19,7 +19,7 @@ Question: which hub and fleet setup keeps essential demand served when roads fai
 | v0.5 Measures | Waiting proxy (unmet units x hours), time to 90 % delivered, worst-served site, by priority | Two scenarios compare on all three | Implemented (in main) |
 | v0.6 Hubs | Stocked hubs, vehicles with home bases and a drive-time limit, then truck resupply | Stock is conserved and vehicles return home | Implemented (in main) |
 | v0.6.1 Allocation | Source allocation policies, hub experiment, identity and Finnish scenario revision | Hubs beat no hubs under earliest completion, reproducibly | Implemented (branch, 2026-12-11) |
-| v0.7 Rounds | Multi-stop trips | Load is correct at every stop | Proposed |
+| v0.7 Rounds | Multi-stop trips | Load is correct at every stop | Implemented (branch, 2026-12-11) |
 | v0.8 Uncertainty | Seeded random road failures | Setups compare across many runs | Proposed |
 | v1.0 Portfolio | A case outside Finland and a short written study | A new reader understands the question and the result | Proposed |
 

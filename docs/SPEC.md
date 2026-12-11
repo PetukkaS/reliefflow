@@ -158,6 +158,24 @@ Except for the first three policies, candidates carrying the site's most urgent 
 
 Acceptance: the Southeast Finland hub experiment (same demand, 28 vehicles, road conditions; no hubs, hubs with shortest-time, hubs with earliest-completion) is computed on demand, never stored (`application/experiment.ts`, Comparison view).
 
+### 5.13 v0.7 multi-stop delivery rounds (owner brief, 2026-12-11)
+
+`settings.routing = {strategy, maxStops, maxRoundHours?, maxRoundKm?, improve}`. Absent or `single` keeps every earlier plan identical (golden tests). With another strategy a vehicle loads once at its source, serves up to `maxStops` sites in order and returns after the last one. A round is stored as a chain of trips, one per stop, sharing `Trip.round = {id, index, count, fromId, onboard}`; `onboard` is the cargo still on the vehicle when it leaves `fromId`, so capacity, conservation and unload amounts are checked at every stop (`checkInvariants`, `checkRounds`). Hub stock for the whole round is withdrawn when the round starts. A stop may receive a partial delivery; the remainder is served by a later trip or round.
+
+| Strategy | Construction |
+|---|---|
+| `single` | One site per trip (baseline) |
+| `nearest-neighbour` | Add the feasible unserved site nearest to the last stop |
+| `savings` | Clarke-Wright savings merge of single-stop routes |
+| `cheapest-insertion` | Insert the site where it adds the least driving time |
+| `priority-insertion` | As above with the added time weighted 0.5, 1, 2 for priority 1, 2, 3 |
+
+Limits per round: stops, hours, kilometres, vehicle capacity, hub drive limit; a site appears once per round. Optional local search (`improve`) applies 2-opt, relocate, exchange and inter-round relocate/exchange (same source only) to the routes, replans the schedule and keeps the result only if the final delivery is not later and driving time is lower; otherwise it is discarded and reported. Costs are road-network travel times between sites (one-to-many routing per origin).
+
+Relation to the literature: a single-source round is a capacitated VRP (CVRP); several vehicle types with different capacities make it a heterogeneous fleet VRP (HFVRP); hubs and the depot as sources make it multi-depot (MDVRP); partial deliveries over several rounds correspond to a split-delivery VRP (SDVRP). ReliefFlow solves these with greedy construction and local search. **No solution is claimed optimal.** `domain/vrp.ts` holds exact reference solvers for tiny instances only (Held-Karp up to 12 stops; exhaustive CVRP up to 10 customers), used in tests to measure the heuristic gap (seeded random instances: savings 1.2 % mean gap, 0.34 % after local search).
+
+Acceptance: the rounds experiment (Comparison view, computed on demand) plans Southeast Finland with single stops and four strategies on the full and a quarter fleet. Multi-stop is not always better: see CHANGELOG v0.7.0.
+
 ## 6. Architecture and technology
 
 TypeScript strict, vanilla HTML/CSS, Vite, Leaflet, npm, Vitest, JSON Schema validation (Ajv or a single small equivalent with schema as source of truth), ESLint, optional limited Playwright browser tests. No framework, store library, backend, Docker, WASM or solver in MVP. Current supported Node LTS compatible with chosen packages; commit package-lock.json and document exact major/minimum. Use relative/base-aware asset URLs including example JSON and Leaflet markers; test under repository path. No inline secret or CDN script dependency required. Domain has no DOM, browser storage, Leaflet, clock, fetch or global state dependencies; pass route data and inputs explicitly. Application orchestrates; infrastructure handles networking and persistence; UI renders and collects events. Pure algorithms are candidates for eventual Rust/WASM port, but no interop abstraction until warranted.

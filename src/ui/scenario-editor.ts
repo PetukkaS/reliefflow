@@ -2,9 +2,9 @@ import type { App } from '../application/app';
 import { EXAMPLES, type ExampleKey } from '../application/examples';
 import { SPEED_RANGE } from '../domain/road-graph';
 import { unitRoom, vehicleRoom } from '../domain/validation';
-import { ALLOCATION_POLICIES, DEFAULT_ALLOCATION_POLICY, LIMITS, type AllocationPolicy, type CatalogueItem, type Hub, type Priority, type Site, type Transfer, type VehicleType } from '../domain/model';
+import { ALLOCATION_POLICIES, DEFAULT_ALLOCATION_POLICY, DEFAULT_ROUTING, LIMITS, ROUTING_STRATEGIES, type RoutingSettings, type RoutingStrategy, type AllocationPolicy, type CatalogueItem, type Hub, type Priority, type Site, type Transfer, type VehicleType } from '../domain/model';
 import { clear, h, icon, iconButton } from './dom';
-import { POLICY_TEXT } from './format';
+import { POLICY_TEXT, ROUTING_TEXT } from './format';
 import type { MapView } from './map';
 import { createNetworkTab } from './network-tab';
 import { PRIORITY_OPTIONS, select } from './widgets';
@@ -177,6 +177,31 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
       }),
       h('small', { class: 'hint' }, POLICY_TEXT[policy].help),
       h('small', { class: 'hint' }, 'Decides which depot or hub, and so which vehicle, serves each site. Stock and vehicles are never reserved twice. The baseline is kept so earlier results can be reproduced.')));
+    const routing = settings.routing ?? DEFAULT_ROUTING;
+    const setRouting = (change: Partial<RoutingSettings>): void => {
+      const next = { ...routing, ...change };
+      for (const k of ['maxRoundHours', 'maxRoundKm'] as const) if (next[k] === undefined) delete next[k];
+      if (next.strategy === 'single') { delete settings.routing; } else settings.routing = next;
+      app.edited('structure');
+    };
+    const optional = (label: string, key: 'maxRoundHours' | 'maxRoundKm', max: number): HTMLElement => {
+      const input = h('input', { type: 'number', min: '0', max: String(max), step: 'any', value: routing[key] === undefined ? '' : String(routing[key]), 'aria-label': label, placeholder: 'no limit' });
+      input.addEventListener('change', () => { const v = input.value.trim() === '' ? undefined : Number(input.value); if (v === undefined || (v > 0 && v <= max)) setRouting({ [key]: v }); else input.value = routing[key] === undefined ? '' : String(routing[key]); });
+      return h('label', { class: 'field' }, h('span', {}, label), input);
+    };
+    const improveBox = h('input', { type: 'checkbox', checked: routing.improve, disabled: routing.strategy === 'single' });
+    improveBox.addEventListener('change', () => setRouting({ improve: improveBox.checked }));
+    const stops = h('input', { type: 'number', min: '1', max: String(LIMITS.stops), step: '1', value: String(routing.maxStops), 'aria-label': 'Maximum stops per round', disabled: routing.strategy === 'single' });
+    stops.addEventListener('change', () => { const v = Number(stops.value); if (Number.isInteger(v) && v >= 1 && v <= LIMITS.stops) setRouting({ maxStops: v }); else stops.value = String(routing.maxStops); });
+    box.append(h('section', { class: 'card' }, h('h3', {}, 'Delivery rounds'),
+      select('Routing strategy', ROUTING_STRATEGIES.map((x) => [x, ROUTING_TEXT[x].name] as [string, string]), routing.strategy, (v) => {
+        const strategy = v as RoutingStrategy;
+        setRouting({ strategy, maxStops: strategy === 'single' ? 1 : Math.max(2, routing.maxStops) });
+      }),
+      h('small', { class: 'hint' }, ROUTING_TEXT[routing.strategy].help),
+      h('div', { class: 'row2' }, h('label', { class: 'field' }, h('span', {}, 'Maximum stops per round'), stops), optional('Longest round (hours)', 'maxRoundHours', 720)),
+      h('div', { class: 'row2' }, optional('Longest round driving distance (km)', 'maxRoundKm', 100000), h('label', { class: 'check' }, improveBox, 'Improve with local search (2-opt, relocate, exchange)')),
+      h('small', { class: 'hint' }, 'Rounds need routes between sites, so road planning takes longer. Heuristics: no optimality guarantee.')));
     for (const v of app.state.scenario.fleet) box.append(vehicleCard(v));
     box.append(h('button', { type: 'button', class: 'btn primary', onclick: () => { app.addVehicle(); } }, icon('plus', 16), 'Add vehicle type'));
     return box;

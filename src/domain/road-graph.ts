@@ -345,14 +345,29 @@ export type GraphRoute =
  * are deterministic. Unreachable places and closed-off roads give 'no-route'.
  */
 export function route(graph: RoadGraph, from: LatLon, to: LatLon, vmaxKmh: number, state: RoadState = OPEN_ROADS): GraphRoute {
+  return routesFrom(graph, from, [to], vmaxKmh, state, true)[0] as GraphRoute;
+}
+
+/**
+ * Routes from one origin to many destinations with a single search (the search tree does not depend on the destination).
+ * `geometry` false leaves the geometry empty: planning needs only distance and time, and playback fetches the few legs it uses.
+ */
+export function routesFrom(graph: RoadGraph, from: LatLon, tos: readonly LatLon[], vmaxKmh: number, state: RoadState = OPEN_ROADS, geometry = true): GraphRoute[] {
   const a = snap(graph, from);
+  const seeds = a ? ends(graph.edges[a.edge] as RoadEdge, a.edge, a, state, true, vmaxKmh) : [];
+  const tree = a ? dijkstra(graph, seeds, state, vmaxKmh) : null;
+  return tos.map((to) => {
+    if (!a || !tree) return { kind: 'no-route', reason: `no road in the dataset within ${MAX_ACCESS_M / 1000} km of the start` } as GraphRoute;
+    return routeTo(graph, a, seeds, tree, to, vmaxKmh, state, geometry);
+  });
+}
+
+function routeTo(graph: RoadGraph, a: Snap, seeds: readonly End[], tree: Tree, to: LatLon, vmaxKmh: number, state: RoadState, withGeometry: boolean): GraphRoute {
   const b = snap(graph, to);
-  if (!a || !b) return { kind: 'no-route', reason: `no road in the dataset within ${MAX_ACCESS_M / 1000} km of the ${a ? 'destination' : 'start'}` };
+  if (!b) return { kind: 'no-route', reason: `no road in the dataset within ${MAX_ACCESS_M / 1000} km of the destination` };
   const accessKm = (a.accessM + b.accessM) / 1000;
   const startEdge = graph.edges[a.edge] as RoadEdge;
   const endEdge = graph.edges[b.edge] as RoadEdge;
-  const seeds = ends(startEdge, a.edge, a, state, true, vmaxKmh);
-  const tree = dijkstra(graph, seeds, state, vmaxKmh);
 
   let best: { hours: number; metres: number; end: End | null } | null = null;
   if (a.edge === b.edge && (!startEdge.oneway || b.at >= a.at)) {
@@ -366,6 +381,7 @@ export function route(graph: RoadGraph, from: LatLon, to: LatLon, vmaxKmh: numbe
   }
   if (!best) return { kind: 'no-route', reason: state.blocked.size > 0 ? 'no car route avoiding the closed roads' : 'no car route in the road dataset' };
 
+  if (!withGeometry) return { kind: 'ok', geometry: [], distanceKm: best.metres / 1000, hours: best.hours, accessKm };
   let geometry: LatLon[];
   if (best.end === null) geometry = slice(startEdge, a.at, b.at);
   else {

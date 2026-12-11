@@ -76,7 +76,7 @@ export function buildPlayback(plan: Plan, depot: LatLon, vehicles: readonly { id
     const outbound = legPath(t.outboundLeg);
     const inbound = legPath(t.returnLeg);
     if (!outbound) unusable++;
-    if (!inbound) unusable++;
+    if (!inbound && t.returnLeg.distanceKm > 0) unusable++; // a chained stop has no return leg of its own
     byVehicle.get(t.vehicleInstanceId)?.push({ tripId: t.id, siteId: t.siteId, start, depart, arrive, delivered, end: tripEnd, outbound, inbound });
     if (!isTransfer(t)) for (const l of t.load) deliveries.push({ t: delivered, tripId: t.id, siteId: t.siteId, itemId: l.itemId, quantity: l.quantity });
     end = Math.max(end, tripEnd);

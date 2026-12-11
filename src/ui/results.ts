@@ -99,6 +99,7 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
     wrap.append(table(['Vehicle', 'Trips', 'Drive', 'Handling', 'Back at depot', 'Playback'], vrows));
 
     wrap.append(h('h3', {}, 'Trips'));
+    wrap.append(...roundsSection(scenario, plan));
     const why = (t: Plan['trips'][number]): HTMLElement | string => {
       const a = t.allocation;
       if (!a) return '';
@@ -106,7 +107,7 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
         a.alternatives.length ? h('ul', {}, ...a.alternatives.map((x) => h('li', {}, `${x.source}: ${x.reason}`))) : h('small', {}, 'No other source was possible.'));
     };
     const trows = plan.trips.map((t) => [
-      t.id, `${t.vehicleInstanceId}: ${name.site(scenario, t.originId ?? scenario.depot?.id ?? '')} → ${name.site(scenario, t.siteId)}${isTransfer(t) ? ' (transfer, not final delivery)' : ''}`,
+      t.id, `${t.round ? `${t.round.id} stop ${t.round.index + 1}/${t.round.count}, ` : ''}${t.vehicleInstanceId}: ${name.site(scenario, t.originId ?? scenario.depot?.id ?? '')} → ${name.site(scenario, t.siteId)}${isTransfer(t) ? ' (transfer, not final delivery)' : ''}`,
       t.load.map((l) => `${l.quantity} × ${name.item(scenario, l.itemId)}`).join(', '),
       `${fmtKm(t.distanceKm)} · ${fmtHours(t.driveHours)}`, `load ${fmtHours(t.startHours)}, ${isTransfer(t) ? 'unloaded at hub' : 'delivered'} ${fmtHours(t.phases.unload.endHours)}, back ${fmtHours(t.endHours)}`,
       `out: ${legText(t.outboundLeg)}; back: ${legText(t.returnLeg)}`,
@@ -116,6 +117,30 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
     wrap.append(table(['Trip', 'Route', 'Load', 'Distance · time', 'Schedule', 'Legs', 'Mass / vol / slots', 'Why this source'], trows, (i) => { const t = plan.trips[i]; if (t) app.select(t.siteId, t.id); },
       plan.trips.findIndex((t) => t.id === app.state.selectedTripId)));
     root.append(wrap, explain());
+  }
+
+  /** Inspection of multi-stop rounds: stops, delivered quantities and the load still on board after each stop. */
+  function roundsSection(scenario: Scenario, plan: Plan): HTMLElement[] {
+    const groups = new Map<string, Plan['trips']>();
+    for (const t of plan.trips) if (t.round) groups.set(t.round.id, [...(groups.get(t.round.id) ?? []), t]);
+    if (groups.size === 0) return [];
+    const items = new Map(scenario.catalogue.map((i) => [i.id, i]));
+    const mass = (lines: readonly { itemId: string; quantity: number }[]): number => lines.reduce((n, l) => n + l.quantity * (items.get(l.itemId)?.massKg ?? 0), 0);
+    const rows = [...groups.values()].map((g) => {
+      const first = g[0] as Plan['trips'][number];
+      const last = g[g.length - 1] as Plan['trips'][number];
+      const onboardAfter = g.map((t) => mass(t.round?.onboard ?? []) - mass(t.load));
+      const km = g.reduce((n, t) => n + t.distanceKm, 0);
+      return [first.round?.id ?? '', first.vehicleInstanceId, name.site(scenario, first.originId ?? scenario.depot?.id ?? ''),
+        g.map((t, i) => `${i + 1}. ${name.site(scenario, t.siteId)}`).join(' → '),
+        g.map((t) => `${fmtNum(mass(t.load))} kg`).join(' · '), onboardAfter.map((m) => `${fmtNum(m)} kg`).join(' · '),
+        `${fmtKm(km)} · ${fmtHours(last.endHours - first.startHours)}`, fmtPct(mass(first.round?.onboard ?? []) / first.capacityLimit.massKg)];
+    });
+    return [h('h3', {}, `Delivery rounds (${rows.length})`),
+      h('p', { class: 'muted small rounds-note' }, 'A vehicle loads once, serves the stops in order and returns. Cargo delivered at a stop no longer occupies capacity on later legs. Select a round to isolate it on the map.'),
+      table(['Round', 'Vehicle', 'From', 'Stops', 'Delivered per stop', 'On board after each stop', 'Distance · time', 'Load at start (mass)'], rows, (i) => { const g = [...groups.values()][i]; const t = g?.[0]; if (t) app.select(t.siteId, t.id); },
+        [...groups.values()].findIndex((g) => g.some((t) => t.id === app.state.selectedTripId))),
+      ...(plan.improvement ? [h('p', { class: 'muted small' }, plan.improvement.passes < 0 ? 'Local search found moves but the replanned schedule was no better, so it was discarded.' : `Local search: ${plan.improvement.twoOpt} 2-opt, ${plan.improvement.relocate} relocation, ${plan.improvement.exchange} exchange, ${plan.improvement.interRelocate} inter-round relocation, ${plan.improvement.interExchange} inter-round exchange moves.`)] : [])];
   }
 
   function detourTable(scenario: Scenario, plan: Plan): HTMLElement {

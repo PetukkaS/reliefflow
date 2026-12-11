@@ -7,7 +7,7 @@ const NOTICES = { 'LICENSE.txt': 'LICENSE', 'NOTICE.txt': 'NOTICE', 'THIRD_PARTY
 // base './' keeps all asset URLs relative so the build works under any GitHub Pages subpath.
 export default defineConfig({
   base: './',
-  build: { target: 'es2022', sourcemap: false },
+  build: { target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 700 },
   plugins: [
     {
       name: 'licence-notices',

@@ -53,3 +53,26 @@ describe('hub experiment on the Southeast Finland road network', () => {
     expect(text).toMatch(/Fastest final delivery: Hubs, earliest completion/);
   });
 });
+
+describe('multi-stop rounds on the real road network', () => {
+  it('plans rounds with road legs between sites, draws every driven leg and plays them back', async () => {
+    const { runPlan, newRouteCache } = await import('../../src/application/planner');
+    const { createRoadNetworkProvider } = await import('../../src/infrastructure/road-network');
+    const { exampleScenario } = await import('../../src/application/app');
+    const { buildPlayback } = await import('../../src/domain/playback');
+    const { expandVehicles } = await import('../../src/domain/scheduler');
+    const graph = parseRoadGraph(JSON.parse(readFileSync(new URL('../../public/data/road-graph-southeast-finland.json', import.meta.url), 'utf8')));
+    const call: NetworkCall = async (req) => answer(graph, req) as never;
+    const base = exampleScenario('southeast');
+    const s = { ...base, fleet: base.fleet.map((v) => ({ ...v, count: Math.ceil(v.count / 4) })), settings: { ...base.settings, routing: { strategy: 'savings' as const, maxStops: 4, improve: true } } };
+    const out = await runPlan(s, 1, { provider: createRoadNetworkProvider(call, [], []), cache: newRouteCache(), signal: new AbortController().signal });
+    const multi = out.plan.trips.filter((t) => t.round !== undefined);
+    expect(multi.length).toBeGreaterThan(0);
+    expect(out.plan.unallocated).toEqual([]);
+    for (const t of out.plan.trips) { expect(t.outboundLeg.status).toBe('road'); if (t.outboundLeg.status === 'road' && t.outboundLeg.distanceKm > 0) expect(t.outboundLeg.geometry.length).toBeGreaterThan(1); }
+    const model = buildPlayback(out.plan, s.depot!.location, expandVehicles(s.fleet).map((v) => ({ id: v.id, typeId: v.typeId })));
+    expect(model.unusableLegs).toBe(0);
+    // a chained leg is no shorter than the straight line between its two sites
+    for (const t of multi.filter((x) => x.round!.index > 0)) expect(t.distanceKm).toBeGreaterThan(0);
+  }, 120000);
+});

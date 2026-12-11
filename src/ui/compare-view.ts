@@ -9,7 +9,7 @@ import { distinctSpeeds, LIMITS, PlanningError, type LegMap, type Scenario } fro
 import type { SavedScenario } from '../infrastructure/persistence';
 import { clear, dialog, h, icon, keepFocus } from './dom';
 import { conditionText, fmtHours, fmtNum, fmtPct } from './format';
-import { createExperimentCard } from './experiment-card';
+import { createExperimentCard, ROUNDS_SPEC } from './experiment-card';
 import { horizonField, PROXY_UNIT, proxyText, timeText } from './measures-view';
 import { select, table } from './widgets';
 
@@ -56,6 +56,7 @@ export interface CompareActions { exportScenario(s: Scenario): void; confirmDisc
 export function createCompareView(root: HTMLElement, app: App, actions: CompareActions): { setActive(on: boolean): void } {
   let active = false;
   const experiment = createExperimentCard(app);
+  const roundsExperiment = createExperimentCard(app, ROUNDS_SPEC);
   let baseId = EDITOR;
   let otherId = EDITOR;
   let sensId = EDITOR;
@@ -320,7 +321,7 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
     }
     clear(root);
     const disruption = disruptionCard();
-    root.append(h('h2', { class: 'panel-title' }, 'Scenario comparison'), ...(disruption ? [disruption] : []), experiment, libraryCard(), comparisonCard(), sensitivityCard());
+    root.append(h('h2', { class: 'panel-title' }, 'Scenario comparison'), ...(disruption ? [disruption] : []), experiment, roundsExperiment, libraryCard(), comparisonCard(), sensitivityCard());
   }
 
   app.subscribe((e) => {

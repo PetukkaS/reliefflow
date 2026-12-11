@@ -58,6 +58,10 @@ On Windows run npm from PowerShell or the VS Code tasks; a lowercase drive lette
 
 The road data is a static file from the same site; routing happens in your browser. Data stays in your browser (localStorage keys `reliefflow.*`, including saved scenarios and their road distances) unless you export it. No backend, account or analytics. Map tiles come from openstreetmap.org. Coordinates are sent to a routing server only in the localhost case above.
 
+## Delivery rounds (v0.7)
+
+A vehicle can serve several sites in one round (**Fleet → Delivery rounds**: nearest-neighbour, Clarke-Wright savings, cheapest or priority-aware insertion, optional local search), with the load on board shown after every stop. These are heuristics; none is claimed optimal (SPEC 5.13). On the Southeast Finland exercise multi-stop rounds reduce driving by up to 5 % but, with the full fleet, finish 1.9 to 3.4 h later than single-stop trips; with a quarter fleet savings rounds finish 1.1 h earlier. One fictional scenario.
+
 ## Hubs and source allocation (v0.6, v0.6.1)
 
 Hubs hold stock; vehicle types can be based at a hub and limited to a one-way drive time; trucks can resupply hubs from the depot. Which source serves a site is a planning parameter (**Fleet → Source allocation**): the v0.6 shortest-travel-time rule is kept as a reproducible baseline next to six alternatives (SPEC 5.12), and every trip explains why its source won. The **Comparison → Guided experiment** plans the Southeast Finland exercise without hubs, with hubs and the baseline rule, and with hubs and earliest completion, on the same demand, 28 vehicles and roads. In this build: 13.7 h, 33.3 h and 12.2 h to final delivery. The same hubs hurt or help depending on the allocation rule: network configuration and allocation policy have to be evaluated together. One fictional scenario, not a general result.

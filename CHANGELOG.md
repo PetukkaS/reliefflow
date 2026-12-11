@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### v0.7.0 multi-stop delivery rounds
+
+- **Rounds** (SPEC 5.13): strategies nearest-neighbour, Clarke-Wright savings, cheapest insertion, priority-aware insertion, plus optional local search (2-opt, relocate, exchange, inter-round moves). Limits: stops, round hours, round kilometres, capacity. Load on board is explicit after every stop; partial deliveries; conservation and capacity verified per stop by `checkInvariants`. Single-stop plans are unchanged (golden tests).
+- **Performance**: one-to-many routing (`routesFrom`, worker op `routes`) and geometry drawn only for legs actually used. Nine Southeast Finland plans take 16 to 19 s.
+- **UI**: Planning > Fleet > Delivery rounds; "Delivery rounds" table in results (stops, delivered, on board after each stop, distance, time); selecting a round isolates it on the map and numbers its stops; Comparison > rounds experiment.
+- **Measured (Southeast Finland, road graph, max 4 stops).** Full 28-vehicle fleet: single stop 13.7 h final delivery, 21,135 km, waiting proxy 20,419; nearest-neighbour 17.1 h, 20,654 km, 21,683; savings 15.6 h, 20,038 km, 21,549; cheapest insertion 15.8 h, 20,107 km, 21,704; priority insertion 15.8 h, 20,106 km, 21,529. Quarter fleet: single 47.0 h, 21,251 km, 54,445; nearest-neighbour 47.5 h, 20,981 km, 53,250; savings 45.9 h, 20,170 km, 53,382; cheapest 52.3 h, 22,040 km, 52,648; priority 49.8 h, 21,314 km, 52,490. **Finding: multi-stop rounds cut driving by up to 5 % but delayed the final delivery by 1.9 to 3.4 h with the full fleet, because the last stop of a chain waits for the earlier ones; with scarce vehicles savings rounds finished 1.1 h earlier and every strategy lowered the waiting proxy, but cheapest insertion finished 5.3 h later.** One fictional scenario; local search made no change on these instances.
+- Heuristic quality (seeded random instances against exact solvers, `tests/unit/vrp.test.ts`): savings 1.2 % mean gap, 0.34 % after local search.
+- Tests: 224 unit tests, browser smoke test 108 checks.
+
 ### v0.6.1 baseline, identity and allocation policies
 
 - **Repository reconciliation.** `feature/v0.4-roads`, `feature/v0.5-measures` and `feature/v0.6-hubs` are fully contained in main (0 commits ahead); main (5b90738) passed CI. The only discrepancy was stale text: `package.json` said 0.3.0 and ROADMAP and ARCHITECTURE called v0.4 and v0.5 unmerged. Fixed. Verified baseline before changes: `npm run check` 185 tests, build passed.

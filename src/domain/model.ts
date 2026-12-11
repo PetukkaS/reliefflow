@@ -36,7 +36,25 @@ export const SCHEMA_VERSION = 5;
 export const ALLOCATION_POLICIES = ['shortest-time', 'shortest-feasible', 'earliest-delivery', 'earliest-completion', 'capacity-aware', 'priority-weighted', 'load-balanced'] as const;
 export type AllocationPolicy = (typeof ALLOCATION_POLICIES)[number];
 export const DEFAULT_ALLOCATION_POLICY: AllocationPolicy = 'shortest-time';
-export interface Settings { routingMode: RoutingMode; loadMinutes: number; unloadMinutes: number; allocationPolicy?: AllocationPolicy }
+/**
+ * How stops are combined into delivery rounds (SPEC 5.13). 'single' is one destination per trip (v0.6) and the default.
+ * Rounds load everything at the source, visit up to `maxStops` sites in sequence, then return home.
+ */
+export const ROUTING_STRATEGIES = ['single', 'nearest-neighbour', 'savings', 'cheapest-insertion', 'priority-insertion'] as const;
+export type RoutingStrategy = (typeof ROUTING_STRATEGIES)[number];
+export interface RoutingSettings {
+  strategy: RoutingStrategy; maxStops: number;
+  /** Longest round: load, all driving and unloading (hours); absent = no limit. */
+  maxRoundHours?: number;
+  /** Longest driving distance of one round (km); absent = no limit. */
+  maxRoundKm?: number;
+  /** Apply 2-opt, relocation and exchange (inside and between rounds) after construction. */
+  improve: boolean;
+}
+export const DEFAULT_ROUTING: RoutingSettings = { strategy: 'single', maxStops: 1, improve: false };
+/** Rounds with more than one stop are possible, so legs between sites are needed. */
+export const usesRounds = (s: Pick<Scenario, 'settings'>): boolean => (s.settings.routing?.strategy ?? 'single') !== 'single' && (s.settings.routing?.maxStops ?? 1) > 1;
+export interface Settings { routingMode: RoutingMode; loadMinutes: number; unloadMinutes: number; allocationPolicy?: AllocationPolicy; routing?: RoutingSettings }
 /**
  * A manual disruption. 'road' closes the road section at a point (road-network routing only);
  * 'site' closes the connection to one delivery site in every routing mode.
@@ -64,7 +82,7 @@ export interface Scenario {
 
 export const LIMITS = {
   fileBytes: 1024 * 1024, sites: 50, catalogue: 100, fleet: 25, vehicles: 100,
-  totalUnits: 10000, trips: 10000, demandLines: 100, handlingMinutes: 1440, savedScenarios: 20, closures: 50, conditions: 50, hubs: 10, transfers: 30,
+  totalUnits: 10000, trips: 10000, demandLines: 100, stops: 20, handlingMinutes: 1440, savedScenarios: 20, closures: 50, conditions: 50, hubs: 10, transfers: 30,
 } as const;
 
 // ---- derived ----
@@ -91,11 +109,12 @@ export const distinctSpeeds = (s: Scenario, all: boolean): number[] =>
 /** A place trips can start from: the depot, or a hub where vehicles are based. */
 export const homeIdOf = (s: Scenario, type: Pick<VehicleType, 'home'>): string => type.home ?? s.depot?.id ?? '';
 export interface LegPair { originId: string; destId: string; from: LatLon; to: LatLon }
+/** The sites a round may visit in sequence need legs between them as well (SPEC 5.13). */
 /**
  * Directed origin-destination pairs whose legs a plan may need: depot to sites, each listed hub to the sites,
  * and depot to each listed hub (transfers). Without hubs this is the depot-to-site list of earlier versions, in the same order.
  */
-export function legPairs(s: Scenario, siteIds: readonly string[], originHubIds: readonly string[], transferHubIds: readonly string[]): LegPair[] {
+export function legPairs(s: Scenario, siteIds: readonly string[], originHubIds: readonly string[], transferHubIds: readonly string[], betweenSites = false): LegPair[] {
   const depot = s.depot;
   if (!depot) return [];
   const out: LegPair[] = [];
@@ -105,6 +124,10 @@ export function legPairs(s: Scenario, siteIds: readonly string[], originHubIds: 
     for (const x of sites) out.push({ originId: hub.id, destId: x.id, from: hub.location, to: x.location });
   }
   for (const hub of (s.hubs ?? []).filter((x) => transferHubIds.includes(x.id))) out.push({ originId: depot.id, destId: hub.id, from: depot.location, to: hub.location });
+  if (betweenSites) {
+    const ordered = [...sites].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    for (const [i, a] of ordered.entries()) for (const b of ordered.slice(i + 1)) out.push({ originId: a.id, destId: b.id, from: a.location, to: b.location });
+  }
   return out;
 }
 /** Driving time of one leg for a vehicle type: the network's own time when the leg has one, else distance / average speed. */
@@ -137,6 +160,13 @@ export interface Trip {
   speedKmh: number;
   /** Why this source was chosen (deliveries only). */
   allocation?: Allocation;
+  /**
+   * Present on the stops of a multi-stop round (absent = a round of one stop). The trips of a round share `id`, are
+   * ordered by `index` and chain in time: stop k+1 starts when stop k finishes unloading. `onboard` is the load on the
+   * vehicle when it leaves `fromId` for this stop: everything not yet delivered, so cargo delivered earlier no longer
+   * takes capacity. Loading happens once, before stop 0; the return leg belongs to the last stop.
+   */
+  round?: { id: string; index: number; count: number; fromId: string; onboard: LoadLine[] };
 }
 /** Why a delivery trip uses its source and vehicle under the allocation policy, and why up to six alternatives lost. */
 export interface Allocation { policy: AllocationPolicy; source: string; reason: string; alternatives: { source: string; reason: string }[] }
@@ -159,6 +189,8 @@ export interface PlanMetrics {
 }
 export interface Plan {
   trips: Trip[]; unallocated: Unallocated[]; metrics: PlanMetrics; warnings: string[]; scenarioRevision: number;
+  /** Moves the local search applied (a negative `passes` means its result was discarded as no better). Absent when not run. */
+  improvement?: { twoOpt: number; relocate: number; exchange: number; interRelocate: number; interExchange: number; passes: number };
 }
 
 export const isTransfer = (t: Pick<Trip, 'kind'>): boolean => t.kind === 'transfer';

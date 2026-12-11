@@ -489,6 +489,25 @@ try {
   await page.getByRole('button', { name: 'Add hub at map centre' }).click();
   check('a hub is added from the Hubs tab', (await page.locator('#editor .hub-card').count()) === 3 && (await page.locator('.pin-hub').count()) === 3);
 
+  // v0.7: delivery rounds on the road network
+  await view('Planning');
+  await page.getByRole('tab', { name: 'Fleet' }).click();
+  await page.getByLabel('Routing strategy').selectOption('savings');
+  await page.click('#plan-btn');
+  await page.waitForSelector('#results h3:has-text("Delivery rounds")', { timeout: 180000 });
+  const roundsText = await page.locator('#results').textContent();
+  check('multi-stop plan lists rounds with the load on board after each stop', /On board after each stop/.test(roundsText) && /round-\d+ stop 1\//.test(roundsText));
+  await page.locator('#results table:has(th:has-text("On board after each stop")) tbody tr button.link').first().click();
+  check('selecting a round numbers its stops on the map', (await page.locator('.stop-pin').count()) >= 2);
+  await page.getByRole('tab', { name: 'Fleet' }).click();
+  await page.getByLabel('Routing strategy').selectOption('single');
+  await view('Comparison');
+  await page.click('#run-rounds-experiment');
+  await page.waitForSelector('#rounds-experiment table', { timeout: 240000 });
+  const rx = await page.locator('#rounds-experiment').textContent();
+  check('rounds experiment compares single-stop with four strategies in two fleets', /Clarke-Wright savings/.test(rx) && /Full fleet: \d of 4/.test(rx) && /Reduced fleet: \d of 4/.test(rx));
+  await view('Planning');
+
   // v0.6.1: guided hub experiment in the Comparison view
   await view('Comparison');
   await page.click('#run-hub-experiment');

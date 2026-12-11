@@ -1,6 +1,6 @@
 import { amounts, deliveryRecords, siteService } from './analysis';
 import { estimateLeg } from './geo';
-import { distinctSpeeds, isTransfer, legKey, legPairs, LIMITS, PlanningError, type CapacityUse, type LatLon, type LegMap, type Plan, type RouteLeg, type Scenario, type SiteLegs } from './model';
+import { distinctSpeeds, isTransfer, usesRounds, legKey, legPairs, LIMITS, PlanningError, type CapacityUse, type LatLon, type LegMap, type Plan, type RouteLeg, type Scenario, type SiteLegs } from './model';
 import { computeMeasures, DEFAULT_HORIZON_HOURS, type Measures } from './measures';
 import { planScenario } from './scheduler';
 
@@ -25,7 +25,7 @@ export const pairKey = (a: LatLon, b: LatLon): string => `${a.lat.toFixed(6)},${
 /** Directed pairs a plan may need: depot and hub origins to sites, and depot to hubs (SPEC 5.11). */
 function pairs(s: Scenario): { originId: string; siteId: string; out: [LatLon, LatLon]; back: [LatLon, LatLon] }[] {
   const hubs = (s.hubs ?? []).map((x) => x.id);
-  return legPairs(s, s.sites.map((x) => x.id), hubs, hubs).map((p) => ({ originId: p.originId, siteId: p.destId, out: [p.from, p.to], back: [p.to, p.from] }));
+  return legPairs(s, s.sites.map((x) => x.id), hubs, hubs, usesRounds(s)).map((p) => ({ originId: p.originId, siteId: p.destId, out: [p.from, p.to], back: [p.to, p.from] }));
 }
 
 /** Adds the road and no-route legs of a calculated plan to a snapshot (returns a new snapshot). */
