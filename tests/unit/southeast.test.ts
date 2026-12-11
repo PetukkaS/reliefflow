@@ -9,7 +9,7 @@ import { expandVehicles } from '../../src/domain/scheduler';
 import { parseScenarioText } from '../../src/domain/validation';
 import { exportJson } from '../../src/infrastructure/persistence';
 import { OSRM_PROVIDER_ID, roadRoutingAllowed } from '../../src/infrastructure/routing';
-import { legsFor } from '../fixtures/helpers';
+import { legsFor, withoutKey } from '../fixtures/helpers';
 
 const v1Text = readFileSync(new URL('../../public/examples/reliefflow-southeast-finland-exercise.json', import.meta.url), 'utf8');
 const v1 = JSON.parse(v1Text) as { catalogue: object[]; sites: { id: string; demand: { quantity: number }[] }[]; fleet: object[] };
@@ -31,8 +31,10 @@ describe('Southeast Finland exercise', () => {
   it('imports from v1 without losing data; the v2 example extends it with more sites and vehicles', () => {
     const migrated = parseScenarioText(v1Text);
     if (!migrated.ok) throw new Error(migrated.errors.join('; '));
+    const withoutMaxSpeed = (v: Scenario['fleet'][number]): object => withoutKey(v, 'maxSpeedKmh'); // added by the schema 3 migration
+    expect(migrated.scenario.fleet.every((v) => v.maxSpeedKmh === 80)).toBe(true);
     const strip = (s: Scenario): unknown => ({
-      depot: s.depot, fleet: s.fleet,
+      depot: s.depot, fleet: s.fleet.map(withoutMaxSpeed),
       sites: s.sites.map(withoutPriority), catalogue: s.catalogue.map(withoutPriority),
     });
     expect(strip(migrated.scenario)).toEqual({ depot: (v1 as unknown as Scenario).depot, fleet: v1.fleet, sites: v1.sites, catalogue: v1.catalogue });
@@ -129,13 +131,13 @@ describe('Southeast Finland exercise', () => {
     app.saveCurrent('Base', 'copy');
     app.duplicateSaved(app.state.library[0]!.scenario.id);
     app.state.library[1]!.scenario.fleet[0]!.count = 1;
-    expect(app.state.library[0]!.scenario.fleet).toEqual(v1.fleet);
+    expect(app.state.library[0]!.scenario.fleet.map((v) => withoutKey(v, 'maxSpeedKmh'))).toEqual(v1.fleet);
     expect(store.get('reliefflow.scenario.v1')).toBe(v1Text);
   });
 });
 
 describe('stored road routes and live routing availability', () => {
-  const legs = legsFor(scenario.sites.map((s) => s.id), 25);
+  const legs = legsFor(scenario.sites.map((s) => s.id), 25, [80], scenario.depot!.id);
   const snapshot = captureRoutes(emptySnapshot(), scenario, legs, '2026-12-03T00:00:00Z', OSRM_PROVIDER_ID);
 
   it('drops legs for moved places, and everything when the depot moves or the mode is estimate', () => {

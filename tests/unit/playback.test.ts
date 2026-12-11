@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { expandVehicles, planScenario } from '../../src/domain/scheduler';
 import { buildPath, buildPlayback, evaluate, pointAt } from '../../src/domain/playback';
-import type { LatLon, LegMap, RouteLeg } from '../../src/domain/model';
+import { legKey, type LatLon, type LegMap, type RouteLeg } from '../../src/domain/model';
 import { legsFor, scenario, truck } from '../fixtures/helpers';
 
 const DEPOT: LatLon = { lat: 60, lon: 25 };
@@ -32,7 +32,7 @@ describe('path interpolation', () => {
 
 describe('playback evaluator', () => {
   // Trip: 10 km each way at 50 km/h = 720 s out, 720 s back. Geometry runs depot->site->depot.
-  const legs: LegMap = new Map([['s1', { outbound: leg([DEPOT, SITE], 10), inbound: leg([SITE, DEPOT], 10) }]]);
+  const legs: LegMap = new Map([[legKey('depot', 's1', 80), { outbound: leg([DEPOT, SITE], 10), inbound: leg([SITE, DEPOT], 10) }]]);
 
   it('states at departure, mid-leg, arrival, return, completion', () => {
     const { m } = model(legs);
@@ -82,7 +82,7 @@ describe('playback evaluator', () => {
   });
 
   it('zero-length legs do not divide by zero', () => {
-    const z = new Map<string, { outbound: RouteLeg; inbound: RouteLeg }>([['s1', { outbound: leg([DEPOT, DEPOT], 0), inbound: leg([DEPOT, DEPOT], 0) }]]);
+    const z = new Map<string, { outbound: RouteLeg; inbound: RouteLeg }>([[legKey('depot', 's1', 80), { outbound: leg([DEPOT, DEPOT], 0), inbound: leg([DEPOT, DEPOT], 0) }]]);
     const { m } = model(z);
     expect(m.endSeconds).toBe(0);
     const f = evaluate(m, 0);
@@ -91,7 +91,7 @@ describe('playback evaluator', () => {
   });
 
   it('missing geometry is flagged, not invented', () => {
-    const noGeo = new Map<string, { outbound: RouteLeg; inbound: RouteLeg }>([['s1', { outbound: leg([DEPOT], 10), inbound: leg([SITE, DEPOT], 10) }]]);
+    const noGeo = new Map<string, { outbound: RouteLeg; inbound: RouteLeg }>([[legKey('depot', 's1', 80), { outbound: leg([DEPOT], 10), inbound: leg([SITE, DEPOT], 10) }]]);
     const { m } = model(noGeo);
     expect(m.unusableLegs).toBe(1);
     const f = evaluate(m, 100);

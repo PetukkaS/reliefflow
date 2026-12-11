@@ -1,6 +1,6 @@
 import { amounts, siteService } from './analysis';
 import { estimateLeg } from './geo';
-import { LIMITS, PlanningError, type CapacityUse, type LatLon, type LegMap, type Plan, type RouteLeg, type Scenario, type SiteLegs } from './model';
+import { distinctSpeeds, legKey, LIMITS, PlanningError, type CapacityUse, type LatLon, type LegMap, type Plan, type RouteLeg, type Scenario, type SiteLegs } from './model';
 import { planScenario } from './scheduler';
 
 /**
@@ -38,8 +38,10 @@ export function captureRoutes(previous: RouteSnapshot, scenario: Scenario, legs:
     if (leg.status === 'estimate' && !leg.noRoute) return;
     out[pairKey(a, b)] = leg.status === 'road' ? { status: 'road', distanceKm: leg.distanceKm, capturedAt, provider } : { status: 'unavailable', capturedAt, provider };
   };
+  const depotId = scenario.depot?.id ?? '';
   for (const p of pairs(scenario)) {
-    const found = legs.get(p.siteId);
+    // stored routes (OSRM) do not depend on the vehicle, so any speed's legs will do
+    const found = distinctSpeeds(scenario, true).map((v) => legs.get(legKey(depotId, p.siteId, v))).find((l) => l !== undefined);
     if (!found) continue;
     add(...p.out, found.outbound);
     add(...p.back, found.inbound);
@@ -66,12 +68,18 @@ export interface Provenance { road: number; estimate: number; unavailable: numbe
 export function legsFromSnapshot(scenario: Scenario, snapshot: RouteSnapshot, network?: LegMap): { legs: LegMap; provenance: Provenance } {
   const legs = new Map<string, SiteLegs>();
   const provenance: Provenance = { road: 0, estimate: 0, unavailable: 0 };
+  const depotId = scenario.depot?.id ?? '';
+  const speeds = distinctSpeeds(scenario, true);
   if (network && scenario.settings.routingMode === 'road') {
     for (const p of pairs(scenario)) {
-      const found = network.get(p.siteId);
-      if (!found) continue;
-      legs.set(p.siteId, found);
-      for (const l of [found.outbound, found.inbound]) provenance[l.status]++;
+      let counted = false;
+      for (const v of speeds) {
+        const found = network.get(legKey(depotId, p.siteId, v));
+        if (!found) continue;
+        legs.set(legKey(depotId, p.siteId, v), found);
+        if (!counted) for (const l of [found.outbound, found.inbound]) provenance[l.status]++;
+        counted = true;
+      }
     }
     return { legs, provenance };
   }
@@ -90,7 +98,10 @@ export function legsFromSnapshot(scenario: Scenario, snapshot: RouteSnapshot, ne
     provenance.estimate++;
     return estimateLeg(a, b, useRoad ? 'no stored road route' : 'estimate-only mode');
   };
-  for (const p of pairs(scenario)) legs.set(p.siteId, { outbound: leg(...p.out), inbound: leg(...p.back) });
+  for (const p of pairs(scenario)) {
+    const made = { outbound: leg(...p.out), inbound: leg(...p.back) };
+    for (const v of speeds) legs.set(legKey(depotId, p.siteId, v), made); // not speed dependent: one answer for all
+  }
   return { legs, provenance };
 }
 
@@ -162,11 +173,13 @@ function assumptionNotes(a: Scenario, b: Scenario): string[] {
   if (!same(demand(a), demand(b))) notes.push('Requested demand differs.');
   const cargo = (s: Scenario): unknown => byId(s.catalogue).map((i) => [i.id, i.massKg, i.volumeM3, i.palletSlots]);
   if (!same(cargo(a), cargo(b))) notes.push('Cargo unit definitions differ.');
-  const fleet = (s: Scenario): unknown => byId(s.fleet).map((v) => [v.id, v.count, v.payloadKg, v.cargoVolumeM3, v.palletSlots, v.averageSpeedKmh]);
+  const fleet = (s: Scenario): unknown => byId(s.fleet).map((v) => [v.id, v.count, v.payloadKg, v.cargoVolumeM3, v.palletSlots, v.averageSpeedKmh, v.maxSpeedKmh]);
   if (!same(fleet(a), fleet(b))) notes.push('Fleet differs.');
   if (a.settings.loadMinutes !== b.settings.loadMinutes || a.settings.unloadMinutes !== b.settings.unloadMinutes) notes.push('Handling times differ.');
   const priorities = (s: Scenario): unknown => [byId(s.sites).map((x) => [x.id, x.priority]), byId(s.catalogue).map((i) => [i.id, i.priority])];
   if (!same(priorities(a), priorities(b))) notes.push('Priorities differ.');
+  const conditions = (s: Scenario): unknown => (s.conditions ?? []).map((c) => JSON.stringify([c.kind, c.location, c.factor, c.bearingDeg])).sort();
+  if (!same(conditions(a), conditions(b))) notes.push('Road conditions differ.');
   const closures = (s: Scenario): unknown => (s.closures ?? []).map((c) => (c.kind === 'road' ? [c.kind, c.location] : [c.kind, c.siteId])).map((c) => JSON.stringify(c)).sort();
   if (!same(closures(a), closures(b))) notes.push('Closures differ.');
   return notes;

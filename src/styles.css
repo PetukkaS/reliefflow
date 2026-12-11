@@ -353,3 +353,14 @@ svg.chart .cursor { stroke: var(--text-2); stroke-width: 1; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
 }
+
+/* road conditions: pattern and arrows, never colour alone */
+.swatch-damaged { width: 26px; height: 0; border-top: 4px dashed #c2410c; border-radius: 0; background: none; }
+.swatch-congested { width: 26px; height: 0; border-top: 4px dotted #7e22ce; border-radius: 0; background: none; }
+.condition-arrow { width: 18px; height: 18px; display: grid; place-items: center; font-size: 15px; font-weight: 800; line-height: 1; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; transform-origin: 50% 50%; }
+.condition-arrow-damaged { color: #c2410c; }
+.condition-arrow-congested { color: #7e22ce; }
+.condition-popup { min-width: 220px; }
+.condition-popup .btn-row { flex-wrap: wrap; }
+.condition-row { flex-wrap: wrap; gap: 6px; }
+.condition-row input { width: 5.5em; }

@@ -2,6 +2,14 @@
 
 Static TypeScript/Vite, vanilla DOM, Leaflet; no backend. See SPEC sections 4 to 6.
 
+## v0.4 roads (implemented)
+
+- Graph format 2 carries a speed per edge. `domain/road-graph.ts` runs Dijkstra on time: edge hours = length / (min(edge speed, vehicle maximum speed) x condition factor), with the path's metres carried alongside and a deterministic tie-break by node. `RoadState` holds closed edges and per-direction factors; `OPEN_ROADS` is the open network.
+- Conditions are scenario inputs. `matchConditions` finds the same candidate edges as closures; a stored compass bearing selects the direction. The lowest factor per direction wins.
+- Legs are keyed by `legKey(origin, site, maxSpeedKmh)` and computed once per distinct speed (`distinctSpeeds`). Non-local providers are resolved once and aliased across speeds. The scheduler looks up legs per vehicle type and uses `leg.hours` where present, otherwise distance / average speed.
+- Schema 3 adds `maxSpeedKmh` and `conditions`; migration chain v1 -> v2 -> v3. Browser data is written under new keys (`reliefflow.scenario.v3`, `reliefflow.library.v2`); old keys stay untouched so a rollback loses nothing.
+- Layers are unchanged: domain stays pure; the worker and its request types are infrastructure.
+
 ## v0.3 road network
 
 - `domain/road-graph.ts`: pure graph validation, snapping, closures, shortest paths, accessibility distances.

@@ -58,7 +58,7 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
         ? `Routing: built-in road network, no requests; ${legs} ${app.state.roadData}, data © OpenStreetMap contributors (ODbL). Not truck routing.`
         : `Routing: ${stats.requests} service request(s), ${stats.cacheHits} cached, ${legs}${stats.roadLegs > 0 ? ' Road routes: OSRM demo server, data © OpenStreetMap contributors (ODbL).' : ''}`));
     }
-    if (app.state.detours.size > 0) wrap.append(h('h3', {}, 'Routes changed by road closures'), detourTable(scenario, plan));
+    if (app.state.detours.size > 0) wrap.append(h('h3', {}, 'Routes changed by closures or road conditions'), detourTable(scenario, plan));
 
     wrap.append(h('h3', {}, 'Utilisation (aggregate)'),
       utilisationBar('Mass', m.utilisation.mass, 'kg'),
@@ -115,7 +115,7 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
         h('li', {}, 'Heuristic: trips are assigned one at a time, one site per round trip. The next site is the one with the highest site priority, then the most urgent cargo still waiting, then id. A candidate load is built per vehicle type (higher item priority first, then dominant capacity use, whole units, all modelled limits); among loads carrying the most urgent item level, the vehicle that is back earliest is chosen.'),
         h('li', {}, 'Priorities set the order in which trips are assigned, not a guarantee: a lower-priority delivery can still finish first on a nearer site or a free vehicle. The result is not proven optimal.'),
         h('li', {}, 'Capacity is aggregate mass, volume and pallet positions only. It is not proof of dimensional fit, axle loads, stacking, handling or securement.'),
-        h('li', {}, 'Time = distance ÷ your entered average speed. Estimate legs are straight lines, not roads, and not a lower bound. Loading and unloading take the configured time once per trip; cargo counts as delivered when unloading ends. Depot loading bays are unlimited. No breaks, traffic or driver limits.'),
+        h('li', {}, 'Time on the road network = the sum over road sections of length ÷ (the section\'s speed, capped at the vehicle\'s maximum speed, times any road condition factor); the quickest route is used. Time on straight-line estimates and the external routing server = distance ÷ the entered average speed. Estimate legs are straight lines, not roads, and not a lower bound. Loading and unloading take the configured time once per trip; cargo counts as delivered when unloading ends. Depot loading bays are unlimited. No breaks, traffic or driver limits.'),
         h('li', {}, 'Road network routes are calculated in your browser on a passenger-car extract of OpenStreetMap (Southeast Finland): the shortest car route by distance, timed as distance ÷ your entered speed; speed limits and road class do not affect the choice. No vehicle size or weight limits, turn restrictions or traffic; this is not heavy-vehicle routing and does not establish truck, bridge or flood-road access. The gap between a place and its nearest road is not counted. Playback is a visualisation of the plan, not live tracking.'),
         h('li', {}, 'Fictional example data. Not for navigation, dispatch or safety-critical decisions.')));
   }

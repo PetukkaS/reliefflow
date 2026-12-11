@@ -46,3 +46,14 @@ R-06, R-07, R-09, R-10 and R-14 keep their evidence; the same tests pass with v2
 | R-28 | Playback follows road geometry | Verified | road.test.ts playback |
 | R-29 | Accessibility view | Implemented | road.test.ts drive distances; e2e legend; screenshots inspected |
 | R-30 | Guided case study | Verified | road.test.ts closures on named bridges; e2e walkthrough |
+
+## v0.4 (docs/SPEC.md §5.9)
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R-31 | Graph format 2 with speeds and documented defaults | Verified | tools/test_build_road_graph.py (6 tests); docs/ROAD_DATA.md (60.8 % default share); two builds byte-identical |
+| R-32 | Routing by travel time with vehicle maximum speed; legs once per distinct speed | Verified | tests/unit/road-synthetic.test.ts (longer fast road wins; slower maximum can change the route; no closure or condition makes a leg faster, randomized) |
+| R-33 | Damaged and congested conditions with direction | Verified | road-synthetic.test.ts (outbound changes, return unchanged; one-way roads); tests/unit/conditions.test.ts; e2e walkthrough |
+| R-34 | Schema 3, migration from 1 and 2, maxSpeedKmh 80 stated | Verified | scheduling.test.ts "schema 3"; library.test.ts legacy keys; e2e v0.1 browser data kept |
+| R-35 | Case study unchanged on the new graph | Verified | road.test.ts: closures lie on named bridges, exactly the two Kotka sites unreachable; recorded routes with drive times |
+| R-36 | Planning time of the 20-site example measured in a browser | Verified | docs/ROAD_DATA.md (about 1 s, Chrome, 5 runs) |

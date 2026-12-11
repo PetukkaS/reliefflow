@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCandidateLoad } from '../../src/domain/load-planner';
-import { PlanningError, type LegMap, type Scenario } from '../../src/domain/model';
+import { legKey, PlanningError, type LegMap, type Scenario } from '../../src/domain/model';
 import { planScenario } from '../../src/domain/scheduler';
 import { item, legsFor, roadLeg, scenario, truck } from '../fixtures/helpers';
 
@@ -103,7 +103,7 @@ describe('planScenario', () => {
   });
 
   it('unavailable route leaves cargo unallocated rather than scheduled', () => {
-    const legs: LegMap = new Map([['s1', { outbound: { status: 'unavailable', source: 'osrm', reason: 'NoRoute' }, inbound: roadLeg(5) }]]);
+    const legs: LegMap = new Map([[legKey('depot', 's1', 80), { outbound: { status: 'unavailable', source: 'osrm', reason: 'NoRoute' }, inbound: roadLeg(5) }]]);
     const p = planScenario(scenario(), legs, 1);
     expect(p.trips).toEqual([]);
     expect(p.unallocated).toEqual([expect.objectContaining({ quantity: 10, reason: expect.stringMatching(/no road route/) })]);
@@ -119,7 +119,7 @@ describe('planScenario', () => {
   });
 
   it('asymmetric directed legs are summed separately', () => {
-    const legs: LegMap = new Map([['s1', { outbound: roadLeg(10), inbound: roadLeg(30) }]]);
+    const legs: LegMap = new Map([[legKey('depot', 's1', 80), { outbound: roadLeg(10), inbound: roadLeg(30) }]]);
     const p = planScenario(scenario(), legs, 1);
     expect(p.trips[0]?.distanceKm).toBe(40);
     expect(p.trips[0]?.driveHours).toBeCloseTo(0.8, 12);
@@ -137,7 +137,7 @@ describe('planScenario', () => {
 
   it('estimated legs are counted and flagged', () => {
     const est = { status: 'estimate' as const, geometry: [{ lat: 0, lon: 0 }, { lat: 0, lon: 1 }], distanceKm: 10, source: 'geodesic' as const, reason: 'test' };
-    const p = planScenario(scenario(), new Map([['s1', { outbound: est, inbound: est }]]), 1);
+    const p = planScenario(scenario(), new Map([[legKey('depot', 's1', 80), { outbound: est, inbound: est }]]), 1);
     expect(p.metrics.estimatedTrips).toBe(1);
     expect(p.warnings.join(' ')).toMatch(/straight-line/);
   });

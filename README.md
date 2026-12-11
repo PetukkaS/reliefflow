@@ -6,7 +6,7 @@ ReliefFlow is an independent, public, civilian humanitarian logistics playground
 
 ## Direction
 
-ReliefFlow is being developed as a portfolio piece in humanitarian logistics, around one question: **which hub and fleet setup keeps essential demand served when roads fail?** Road closures work today. Travel-time routing, damaged and congested roads, service measures and stocked hubs are planned and not yet built: see [ROADMAP.md](ROADMAP.md).
+ReliefFlow is being developed as a portfolio piece in humanitarian logistics, around one question: **which hub and fleet setup keeps essential demand served when roads fail?** Road closures, travel-time routing and damaged or congested roads work today. Service measures and stocked hubs are planned and not yet built: see [ROADMAP.md](ROADMAP.md).
 
 > **Preliminary planning and education tool only.** ReliefFlow is not a validated operational routing, dispatch or load-planning system. It does not do heavy-vehicle routing, navigation or safety-critical planning. Do not use its output for real-world operational decisions.
 
@@ -36,12 +36,12 @@ Trips are assigned one at a time. The next site is the one with the highest site
 ### Routing modes
 
 - **Straight-line estimate:** dashed lines, labelled "estimate (straight line)". Not roads. The only network traffic is OpenStreetMap map tiles.
-- **Road network:** a passenger-car road graph of Southeast Finland built from OpenStreetMap, searched in your browser. No key, account or routing request. Routes are the **shortest by distance**. A place with no road within 2 km, or cut off by closures, is reported unreachable; nothing is silently replaced by a straight line. Provenance and rebuild: [docs/ROAD_DATA.md](docs/ROAD_DATA.md).
+- **Road network:** a passenger-car road graph of Southeast Finland built from OpenStreetMap, searched in your browser. No key, account or routing request. Routes are the **fastest by travel time**: each road has a speed (from OpenStreetMap or an assumed default for its class, 60.8 % of the length) and each vehicle a maximum speed. A place with no road within 2 km, or cut off by closures, is reported unreachable; nothing is silently replaced by a straight line. Provenance and rebuild: [docs/ROAD_DATA.md](docs/ROAD_DATA.md).
 - **Outside that area:** the public site reports places as unreachable by road. Only when you serve the app from your own machine (`localhost`) can a scenario without road closures use the public OSRM demo server, after you confirm that coordinates are sent. It is never used from the public site ([references](docs/REFERENCES.md)).
 
 ### Closures and accessibility
 
-In the **Network** tab, close a road by clicking it (or by coordinates), or close the connection to a site. Press **Plan** to recalculate. Results lists the routes that changed; **Comparison** shows the open network against your closures. The accessibility view colours roads by driving time from the depot; in estimate mode it shows straight-line rings instead.
+In the **Network** tab, close a road by clicking it (or by coordinates), close the connection to a site, or mark roads as **damaged** or **congested** (a speed factor, in both directions or one). Vehicle maximum speed is set in the Fleet tab; older files get 80 km/h, an assumption. Press **Plan** to recalculate. Results lists the routes that changed; **Comparison** shows the open network against your closures. The accessibility view colours roads by driving time from the depot; in estimate mode it shows straight-line rings instead.
 
 ## Run locally (Node 20+)
 
@@ -67,7 +67,7 @@ The road data is a static file from the same site; routing happens in your brows
 - Capacity is aggregate mass, volume and pallet positions, not proof of physical fit.
 - One depot with unlimited stock. One site per round trip: no multi-stop trips. No configurable routing server.
 - At about 1024 px width the playback slider in the Planning view is short; the Playback view has a wide one.
-- The 3.4 MB road file (1.2 MB compressed) is downloaded on first road use. Not measured on mobile devices.
+- The 3.8 MB road file (1.3 MB compressed) is downloaded on first road use. Not measured on mobile devices.
 - Map overlay labels can overlap where sites are close; the playback view lists the same values in a table.
 - The timeline draws at most 500 trips at once; filter to see others.
 - The heuristic is greedy and deterministic, not optimal.

@@ -3,7 +3,7 @@ import { deliveryRecords, deliverySeries, overlayEntries, siteService, unitsForF
 import {
   captureRoutes, compareScenarios, difference, emptySnapshot, evaluateScenario, fleetSensitivity, legsFromSnapshot, oldestCapture, pairKey, snapshotFor,
 } from '../../src/domain/comparison';
-import { PlanningError, type LegMap, type Scenario } from '../../src/domain/model';
+import { legKey, PlanningError, type LegMap, type Scenario } from '../../src/domain/model';
 import { planScenario } from '../../src/domain/scheduler';
 import { item, legsFor, roadLeg, scenario, truck } from '../fixtures/helpers';
 
@@ -77,7 +77,7 @@ describe('map overlay state', () => {
 
 describe('route snapshots and comparison', () => {
   const road: Scenario = { ...scenario(), settings: { routingMode: 'road', loadMinutes: 0, unloadMinutes: 0 } };
-  const legs: LegMap = new Map([['s1', { outbound: roadLeg(30), inbound: roadLeg(40) }]]);
+  const legs: LegMap = new Map([[legKey('depot', 's1', 80), { outbound: roadLeg(30), inbound: roadLeg(40) }]]);
   const snapshot = captureRoutes(emptySnapshot(), road, legs, '2026-12-02T00:00:00Z', 'test-provider');
 
   it('stores road distances without geometry and reuses them', () => {
@@ -95,13 +95,13 @@ describe('route snapshots and comparison', () => {
     expect(c.notes.join(' ')).toMatch(/no stored road route/);
   });
   it('keeps unavailable routes unavailable', () => {
-    const none = captureRoutes(emptySnapshot(), road, new Map([['s1', { outbound: { status: 'unavailable', source: 'osrm', reason: 'x' }, inbound: roadLeg(1) }]]), 'now', 'test-provider');
+    const none = captureRoutes(emptySnapshot(), road, new Map([[legKey('depot', 's1', 80), { outbound: { status: 'unavailable', source: 'osrm', reason: 'x' }, inbound: roadLeg(1) }]]), 'now', 'test-provider');
     const e = evaluateScenario(road, none);
     expect(e).toMatchObject({ ok: true, value: { summary: { trips: 0, fleetCompletionHours: null, finalDeliveryHours: null, vehicleUtilisation: null } } });
     expect(e.ok && e.value.plan.unallocated[0]?.reason).toMatch(/no road route/);
   });
   it('uses one distance per connection on both sides and says when stored routes conflict', () => {
-    const other = captureRoutes(emptySnapshot(), road, new Map([['s1', { outbound: roadLeg(99), inbound: roadLeg(40) }]]), 'later', 'test-provider');
+    const other = captureRoutes(emptySnapshot(), road, new Map([[legKey('depot', 's1', 80), { outbound: roadLeg(99), inbound: roadLeg(40) }]]), 'later', 'test-provider');
     const c = compareScenarios({ scenario: road, routes: snapshot }, { scenario: road, routes: other });
     expect(c.baseline.ok && c.other.ok && [c.baseline.value.summary.distanceKm, c.other.value.summary.distanceKm]).toEqual([70, 70]);
     expect(c.notes).toEqual([expect.stringMatching(/Stored road routes differ for 1/)]);

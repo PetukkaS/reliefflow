@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### v0.4 roads
+
+- **Routing by travel time.** The road graph (format 2) has a speed in km/h on every edge: OpenStreetMap `maxspeed` where usable, otherwise a per-class default (60.8 % of road length, assumption; table in docs/ROAD_DATA.md). Edge time is length / (min(road speed, vehicle maximum speed) x condition factor). Routes are now the fastest, no longer the shortest; legs are computed once per distinct vehicle maximum speed.
+- **Vehicles have a maximum speed** (`maxSpeedKmh`, 5 to 140). `averageSpeedKmh` stays for straight-line and OSRM modes. Files and browser data from earlier versions load with `maxSpeedKmh` = 80 km/h, an assumption stated in the editor.
+- **Damaged and congested road sections**, each with a speed factor 0.05 to 1 (starting values 0.3 and 0.4, assumptions, editable) and a direction (both, or one heading). One-way roads accept only their own direction; the lowest factor wins where several apply. Click a road, choose the direction, keep clicking. Conditions are drawn with a pattern as well as colour, with arrows. Comparison, accessibility view and playback use the new times.
+- **Scenario schema version 3** (`conditions`, `maxSpeedKmh`); versions 1 and 2 are still read. Browser data is written to `reliefflow.scenario.v3` and `reliefflow.library.v2`; the old keys are read and never modified. Version 0.3 cannot read version 3 files.
+- **New road data**: format 2 graph from the OpenStreetMap France Finland extract of 2026-12-11 (Geofabrik was unreachable); 50,938 nodes and 63,899 edges. `tests/fixtures/southeast-road-routes.json` re-recorded, now with drive times. The case study still leaves exactly the two Kotka sites unreachable.
+- **Figures changed.** All Southeast Finland figures differ from 0.3: routes are fastest rather than shortest, the snapshot is newer and speeds apply (for example Hamina clinic from the depot: 114.1 km in 1.53 h; 109.2 km in 0.3).
+- **Fixed**: a cancelled plan could show progress again and leave the Plan button disabled; the popup for choosing a road direction could open under a side panel.
+- Planning the 20-site example takes about 1 s in Chrome including graph start-up (docs/ROAD_DATA.md).
+
 - Southeast Finland example enlarged from 10 to 20 sites and from 16 to 28 vehicles. The original ten sites and the version 1 file are unchanged; figures differ from 0.3.0.
 - Roadmap redirected towards a humanitarian logistics portfolio.
 

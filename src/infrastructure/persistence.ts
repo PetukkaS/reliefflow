@@ -3,10 +3,12 @@ import { LIMITS, type Scenario } from '../domain/model';
 import { parseScenarioText, validateScenario, type ValidationResult } from '../domain/validation';
 import { OSRM_PROVIDER_ID } from './routing';
 
-const KEY = 'reliefflow.scenario.v2';
-/** Written by v0.1; read for migration and never modified or removed. */
-const KEY_V1 = 'reliefflow.scenario.v1';
-const LIBRARY_KEY = 'reliefflow.library.v1';
+const KEY = 'reliefflow.scenario.v3';
+/** Written by v0.2 and v0.3 (schema 2) and by v0.1 (schema 1); read for migration, never modified or removed. */
+const LEGACY_KEYS = ['reliefflow.scenario.v2', 'reliefflow.scenario.v1'] as const;
+const LIBRARY_KEY = 'reliefflow.library.v2';
+/** Saved list of v0.2 and v0.3; read for migration, never modified or removed. */
+const LEGACY_LIBRARY_KEY = 'reliefflow.library.v1';
 const THEME_KEY = 'reliefflow.theme';
 
 export type ThemePref = 'system' | 'light' | 'dark';
@@ -39,11 +41,11 @@ function write(key: string, value: string): boolean {
 
 export function loadStored(): ValidationResult | null {
   try {
-    const current = localStorage.getItem(KEY);
-    const raw = current ?? localStorage.getItem(KEY_V1);
-    if (raw === null) return null;
+    const key = [KEY, ...LEGACY_KEYS].find((k) => localStorage.getItem(k) !== null);
+    const raw = key === undefined ? null : localStorage.getItem(key);
+    if (key === undefined || raw === null) return null;
     const result = parseScenarioText(raw);
-    if (!result.ok) setAside(current === null ? KEY_V1 : KEY, raw);
+    if (!result.ok) setAside(key, raw);
     return result;
   } catch {
     return null; // storage unavailable: caller falls back to the example
@@ -76,7 +78,11 @@ export interface LibraryLoad { entries: SavedScenario[]; rejected: number }
 
 export function loadLibrary(): LibraryLoad {
   let raw: string | null;
-  try { raw = localStorage.getItem(LIBRARY_KEY); } catch { return { entries: [], rejected: 0 }; }
+  let key: string = LIBRARY_KEY;
+  try {
+    raw = localStorage.getItem(LIBRARY_KEY);
+    if (raw === null) { raw = localStorage.getItem(LEGACY_LIBRARY_KEY); key = LEGACY_LIBRARY_KEY; }
+  } catch { return { entries: [], rejected: 0 }; }
   if (raw === null) return { entries: [], rejected: 0 };
   let list: unknown;
   try {
@@ -85,7 +91,7 @@ export function loadLibrary(): LibraryLoad {
   } catch {
     list = null;
   }
-  if (!Array.isArray(list)) { setAside(LIBRARY_KEY, raw); return { entries: [], rejected: 1 }; }
+  if (!Array.isArray(list)) { setAside(key, raw); return { entries: [], rejected: 1 }; }
   const entries: SavedScenario[] = [];
   let rejected = Math.max(0, list.length - LIMITS.savedScenarios);
   for (const item of list.slice(0, LIMITS.savedScenarios) as unknown[]) {
@@ -94,7 +100,7 @@ export function loadLibrary(): LibraryLoad {
       entries.push({ scenario: result.scenario, routes: parseRoutes(result.scenario, item.routes) });
     } else rejected++;
   }
-  if (rejected > 0) setAside(LIBRARY_KEY, raw);
+  if (rejected > 0) setAside(key, raw);
   return { entries, rejected };
 }
 

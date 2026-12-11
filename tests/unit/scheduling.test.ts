@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { estimateLeg } from '../../src/domain/geo';
-import { PHASE_KINDS, type LegMap, type Plan, type Priority, type Scenario } from '../../src/domain/model';
+import { distinctSpeeds, legKey, PHASE_KINDS, type LegMap, type Plan, type Priority, type Scenario } from '../../src/domain/model';
 import { buildPlayback, evaluate } from '../../src/domain/playback';
 import { expandVehicles, planScenario } from '../../src/domain/scheduler';
 import { parseScenarioText } from '../../src/domain/validation';
-import { item, legsFor, roadLeg, scenario, truck } from '../fixtures/helpers';
+import { item, legsFor, roadLeg, scenario, truck, withoutKey } from '../fixtures/helpers';
 
 const fixture = (name: string): string => readFileSync(new URL(`../fixtures/${name}`, import.meta.url), 'utf8');
 const load = (text: string): Scenario => {
@@ -14,9 +14,9 @@ const load = (text: string): Scenario => {
   return r.scenario;
 };
 const southeast = readFileSync(new URL('../../public/examples/reliefflow-southeast-finland-exercise.json', import.meta.url), 'utf8');
-const geodesicLegs = (s: Scenario): LegMap => new Map(s.sites.map((x) => {
+const geodesicLegs = (s: Scenario): LegMap => new Map(s.sites.flatMap((x) => {
   const depot = s.depot as NonNullable<Scenario['depot']>;
-  return [x.id, { outbound: estimateLeg(depot.location, x.location, 'fixture'), inbound: estimateLeg(x.location, depot.location, 'fixture') }];
+  return distinctSpeeds(s, true).map((v) => [legKey(depot.id, x.id, v), { outbound: estimateLeg(depot.location, x.location, 'fixture'), inbound: estimateLeg(x.location, depot.location, 'fixture') }] as const);
 }));
 const handling = (loadMinutes: number, unloadMinutes: number) => ({ routingMode: 'estimate' as const, loadMinutes, unloadMinutes });
 const site = (id: string, priority: Priority, demand: [string, number][]) =>
@@ -47,7 +47,7 @@ describe('v1 compatibility: zero handling and equal priorities reproduce the v0.
   for (const [name, text] of [['flood-relief-v1.json', fixture('flood-relief-v1.json')], ['southeast-finland-v1', southeast]] as const) {
     it(name, () => {
       const s = load(text);
-      expect(s.schemaVersion).toBe(2);
+      expect(s.schemaVersion).toBe(3);
       const p = planScenario(s, geodesicLegs(s), 1);
       expect({
         trips: p.trips.map((t) => [t.vehicleInstanceId, t.siteId, t.load.map((l) => `${l.itemId}:${l.quantity}`).join(','), t.startHours, t.endHours]),
@@ -78,7 +78,48 @@ describe('schema migration', () => {
     expect(parseScenarioText(JSON.stringify({ ...ok, settings: handling(-1, 0) })).ok).toBe(false);
     expect(parseScenarioText(JSON.stringify({ ...ok, settings: handling(0, 1441) })).ok).toBe(false);
     expect(parseScenarioText(JSON.stringify({ ...ok, sites: [{ ...ok.sites[0], priority: 4 }] })).ok).toBe(false);
-    expect(parseScenarioText(JSON.stringify({ ...ok, schemaVersion: 3 }))).toMatchObject({ ok: false, errors: [expect.stringMatching(/Unsupported/)] });
+    expect(parseScenarioText(JSON.stringify({ ...ok, schemaVersion: 4 }))).toMatchObject({ ok: false, errors: [expect.stringMatching(/Unsupported/)] });
+  });
+});
+
+describe('schema 3: maximum speed and road conditions', () => {
+  const v3 = scenario();
+  const withCondition = (over: object): string => JSON.stringify({ ...v3, conditions: [{ id: 'k1', name: 'Damaged road', kind: 'damaged', location: { lat: 60, lon: 25 }, factor: 0.3, bearingDeg: 90, ...over }] });
+  it('migrates v1 and v2 files with a maximum speed of 80 km/h and changes nothing else', () => {
+    const v1 = JSON.parse(fixture('flood-relief-v1.json'));
+    const fromV1 = load(JSON.stringify(v1));
+    expect(fromV1.fleet.map((v) => v.maxSpeedKmh)).toEqual(v1.fleet.map(() => 80));
+    expect(fromV1.fleet.map((v) => v.averageSpeedKmh)).toEqual(v1.fleet.map((v: { averageSpeedKmh: number }) => v.averageSpeedKmh));
+    const v2: Record<string, unknown> = { ...fromV1, schemaVersion: 2, fleet: fromV1.fleet.map((v) => withoutKey(v, 'maxSpeedKmh')) };
+    delete v2.conditions;
+    const fromV2 = load(JSON.stringify(v2));
+    expect(fromV2).toEqual(fromV1);
+    expect(fromV2.conditions).toBeUndefined();
+    expect(load(JSON.stringify(fromV2))).toEqual(fromV2);
+  });
+  it('keeps closures in a v2 file when migrating', () => {
+    const closures = [{ id: 'c1', name: 'Bridge', kind: 'road', location: { lat: 60.1, lon: 25.1 } }];
+    const vehicle = withoutKey(v3.fleet[0]!, 'maxSpeedKmh');
+    const migrated = load(JSON.stringify({ ...v3, schemaVersion: 2, fleet: [vehicle], closures }));
+    expect(migrated.closures).toEqual(closures);
+    expect(migrated.fleet[0]?.maxSpeedKmh).toBe(80);
+  });
+  it('accepts road conditions and rejects invalid ones', () => {
+    expect(parseScenarioText(withCondition({})).ok).toBe(true);
+    expect(parseScenarioText(withCondition({ bearingDeg: null, factor: 1 })).ok).toBe(true);
+    for (const bad of [{ factor: 0.04 }, { factor: 1.01 }, { factor: 'x' }, { bearingDeg: 360 }, { bearingDeg: -1 }, { kind: 'flooded' }, { location: { lat: 91, lon: 0 } }, { extra: 1 }]) {
+      expect(parseScenarioText(withCondition(bad)).ok, JSON.stringify(bad)).toBe(false);
+    }
+    const twice = JSON.stringify({ ...v3, conditions: JSON.parse(withCondition({})).conditions.concat(JSON.parse(withCondition({})).conditions) });
+    expect(parseScenarioText(twice)).toMatchObject({ ok: false, errors: [expect.stringMatching(/Duplicate road condition id/)] });
+    const many = JSON.stringify({ ...v3, conditions: Array.from({ length: 51 }, (_, i) => ({ ...JSON.parse(withCondition({})).conditions[0], id: `k${i}` })) });
+    expect(parseScenarioText(many).ok).toBe(false);
+  });
+  it('rejects a vehicle without a usable maximum speed', () => {
+    for (const bad of [undefined, 0, 4, 141, 'fast']) {
+      const fleet = [{ ...v3.fleet[0], maxSpeedKmh: bad }];
+      expect(parseScenarioText(JSON.stringify({ ...v3, fleet })).ok, String(bad)).toBe(false);
+    }
   });
 });
 
@@ -118,11 +159,11 @@ describe('handling phases', () => {
     expect(at(100)).toEqual(early); // seeking backwards
   });
   it('zero-duration phases are kept and cause no gaps or NaN', () => {
-    const z = planScenario(scenario({ settings: handling(0, 0) }), new Map([['s1', { outbound: roadLeg(0), inbound: roadLeg(0) }]]), 1);
+    const z = planScenario(scenario({ settings: handling(0, 0) }), new Map([[legKey('depot', 's1', 80), { outbound: roadLeg(0), inbound: roadLeg(0) }]]), 1);
     const t = z.trips[0]!;
     expect(PHASE_KINDS.every((k) => t.phases[k].startHours === 0 && t.phases[k].endHours === 0)).toBe(true);
     expect(z.metrics.finalDeliveryHours).toBe(0);
-    const onlyHandling = planScenario(scenario({ settings: handling(0, 30) }), new Map([['s1', { outbound: roadLeg(0), inbound: roadLeg(0) }]]), 1);
+    const onlyHandling = planScenario(scenario({ settings: handling(0, 30) }), new Map([[legKey('depot', 's1', 80), { outbound: roadLeg(0), inbound: roadLeg(0) }]]), 1);
     expect(onlyHandling.trips[0]?.phases.unload.endHours).toBe(0.5);
     expect(onlyHandling.trips[0]?.endHours).toBe(0.5);
   });

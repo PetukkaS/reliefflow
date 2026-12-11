@@ -1,5 +1,6 @@
 import type { App } from '../application/app';
 import { EXAMPLES, type ExampleKey } from '../application/examples';
+import { SPEED_RANGE } from '../domain/road-graph';
 import { unitRoom, vehicleRoom } from '../domain/validation';
 import { LIMITS, type CatalogueItem, type Priority, type Site, type VehicleType } from '../domain/model';
 import { clear, h, icon, iconButton } from './dom';
@@ -179,7 +180,10 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
         field({ label: 'Count', type: 'number', step: '1', value: v.count, parse: within(num(0, LIMITS.vehicles, { int: true }), () => vehicleRoom(app.state.scenario) + v.count, 'vehicles'), apply: (x) => { v.count = x; } }, app)),
       h('div', { class: 'row2' },
         field({ label: 'Payload (kg)', type: 'number', step: 'any', value: v.payloadKg, parse: req(num(0, 100000, { exclusiveMin: true })), apply: (x) => { v.payloadKg = x; } }, app),
-        field({ label: 'Average speed (km/h)', type: 'number', step: 'any', value: v.averageSpeedKmh, parse: req(num(0, 130, { exclusiveMin: true })), apply: (x) => { v.averageSpeedKmh = x; } }, app)),
+        field({ label: 'Maximum speed (km/h)', type: 'number', step: 'any', value: v.maxSpeedKmh, parse: req(num(SPEED_RANGE.min, SPEED_RANGE.max)), apply: (x) => { v.maxSpeedKmh = x; } }, app)),
+      h('div', { class: 'row2' },
+        field({ label: 'Average speed (km/h)', type: 'number', step: 'any', value: v.averageSpeedKmh, parse: req(num(0, 130, { exclusiveMin: true })), apply: (x) => { v.averageSpeedKmh = x; } }, app),
+        h('small', { class: 'hint' }, 'Road network: the vehicle drives at each road\'s speed (OSM maxspeed or a default for its class), never faster than its maximum speed. Average speed times straight-line estimates and the external routing server only. Files saved before v0.4 were given a maximum of 80 km/h (an assumption: check it).')),
       h('div', { class: 'row2' },
         field({ label: 'Cargo volume (m³)', type: 'number', step: 'any', placeholder: 'not modelled', value: v.cargoVolumeM3, parse: num(0, 10000, { exclusiveMin: true, nullable: true }), apply: (x) => { v.cargoVolumeM3 = x; } }, app),
         field({ label: 'Pallet positions', type: 'number', step: '1', placeholder: 'not modelled', value: v.palletSlots, parse: num(0, 1000, { int: true, nullable: true }), apply: (x) => { v.palletSlots = x; } }, app)));

@@ -125,7 +125,7 @@ try {
   const file = join(dir, 'export.json');
   await dl.saveAs(file);
   const exported = JSON.parse(await readFile(file, 'utf8'));
-  check('export is versioned JSON of inputs only', exported.schemaVersion === 2 && !('trips' in exported) && exported.fleet[0].count === 3);
+  check('export is versioned JSON of inputs only', exported.schemaVersion === 3 && exported.fleet.every((v) => v.maxSpeedKmh === 80) && !('trips' in exported) && exported.fleet[0].count === 3);
 
   // invalid import preserves state
   const bad2 = join(dir, 'bad.json');
@@ -291,12 +291,12 @@ try {
   const loadMinutes = old.getByLabel('Preparation and loading (min)');
   await old.getByRole('tab', { name: 'Fleet' }).click();
   await loadMinutes.fill('5'); await loadMinutes.press('Tab');
-  const stored = await old.evaluate(() => [localStorage.getItem('reliefflow.scenario.v1'), localStorage.getItem('reliefflow.scenario.v2')]);
+  const stored = await old.evaluate(() => [localStorage.getItem('reliefflow.scenario.v1'), localStorage.getItem('reliefflow.scenario.v3')]);
   const was = JSON.parse(await readFile(v1, 'utf8'));
   const now = JSON.parse(stored[1]);
   const bare = (list) => list.map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'priority')));
   check('migrated browser data keeps every site, item and vehicle; v0.1 data untouched', stored[0] === await readFile(v1, 'utf8')
-    && JSON.stringify([bare(now.sites), bare(now.catalogue), now.fleet, now.depot]) === JSON.stringify([was.sites, was.catalogue, was.fleet, was.depot]));
+    && JSON.stringify([bare(now.sites), bare(now.catalogue), now.fleet.map((v) => Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'maxSpeedKmh'))), now.depot]) === JSON.stringify([was.sites, was.catalogue, was.fleet, was.depot]));
   await old.close();
 
   // themes and viewports: no horizontal overflow, view switcher reachable
@@ -447,8 +447,9 @@ try {
   const seFile = join(dir, 'se.json');
   await seDl.saveAs(seFile);
   const seExport = JSON.parse(await readFile(seFile, 'utf8'));
-  check('Southeast: export holds inputs only', seExport.schemaVersion === 2 && seExport.fleet[0].count === 2 && !('routes' in seExport) && !('trips' in seExport));
+  check('Southeast: export holds inputs only', seExport.schemaVersion === 3 && seExport.fleet[0].count === 2 && !('routes' in seExport) && !('trips' in seExport));
   await page.setInputFiles('#compare input[type=file]', seFile);
+  await page.waitForFunction(() => document.querySelectorAll('.saved').length === 4, null, { timeout: 5000 }).catch(() => undefined); // import reads the file asynchronously
   check('Southeast: exported file imports into the saved list', (await page.locator('.saved').count()) === 4);
   check('Southeast: no routing requests', osrmRequests === osrmBeforeSe);
 
@@ -539,6 +540,53 @@ try {
   await card.getByRole('button', { name: 'Remove closures and finish' }).click();
   check('case study ends with the closures removed', await card.isHidden() && (await pub.locator('.closure-pin').count()) === 0);
   check('v0.3 walkthrough sent no routing requests', osrmRequests === osrmBeforePublic);
+
+  // ---------- v0.4: road conditions on the public host ----------
+  await tab('Fleet');
+  check('fleet shows the maximum speed, with the migration default stated', (await pub.getByLabel('Maximum speed (km/h)').first().inputValue()) === '80'
+    && /80 km\/h \(an assumption/.test(await pub.locator('#editor-panel').textContent()));
+  await tab('Network');
+  const kpisOf = () => pub.locator('#results .kpis').textContent();
+  const drivingBefore = await kpisOf();
+  const depotBox = await pub.locator('.pin-depot').boundingBox();
+  await pub.getByRole('button', { name: 'Mark roads on the map' }).click();
+  await pub.mouse.click(depotBox.x + depotBox.width / 2, depotBox.y + depotBox.height / 2 + 90);
+  await pub.locator('.condition-popup button').first().waitFor();
+  check('clicking a road offers only valid directions', (await pub.locator('.condition-popup button').count()) >= 1);
+  await pub.locator('.condition-popup button', { hasText: /Both directions|Towards/ }).first().click();
+  await pub.locator('.condition-row').first().waitFor();
+  check('a damaged section is drawn dashed with a direction arrow', (await pub.locator('path.condition-damaged').count()) >= 1
+    && (await pub.locator('path.condition-damaged').first().getAttribute('stroke-dasharray')) === '12 8' && (await pub.locator('.condition-arrow').count()) >= 1);
+  check('the tool stays on for the next click', (await pub.getByRole('button', { name: /Click roads on the map/ }).count()) === 1);
+  await pub.getByLabel('Condition to mark').selectOption('congested');
+  check('congested starts at the assumed factor 0.4', (await pub.getByLabel('Speed factor for new conditions').inputValue()) === '0.4');
+  await pub.mouse.click(depotBox.x + depotBox.width / 2 + 120, depotBox.y + depotBox.height / 2 + 150);
+  await pub.locator('.condition-popup button').first().waitFor();
+  await pub.locator('.condition-popup button').first().click();
+  await pub.waitForFunction(() => document.querySelectorAll('.condition-row').length === 2);
+  check('a second click adds a congested (dotted) section without reopening the tool', (await pub.locator('path.condition-congested').count()) >= 1
+    && (await pub.locator('path.condition-congested').first().getAttribute('stroke-dasharray')) === '1 9');
+  await pub.screenshot({ path: join(process.cwd(), '.local', 'v04-conditions.png') });
+  await pub.keyboard.press('Escape');
+  check('Escape switches the tool off', (await pub.getByRole('button', { name: 'Mark roads on the map' }).count()) === 1);
+  await pub.getByLabel(/^Speed factor of Damaged/).first().fill('0.2');
+  await pub.getByLabel(/^Speed factor of Damaged/).first().press('Tab');
+  check('a condition factor can be edited', (await pub.locator('.condition-row').first().textContent()).includes('speed × 0.2'));
+  await pub.click('#plan-btn');
+  await pub.waitForFunction(() => { const r = document.querySelector('#results'); return r.querySelector('.kpis') && !r.querySelector('.spinner') && !/Out of date/.test(r.textContent); }, null, { timeout: 60000 });
+  check('planning with conditions changes the results', (await kpisOf()) !== drivingBefore, `${drivingBefore} -> ${await kpisOf()}`);
+  await pub.getByLabel('Show drive time on the road network').check();
+  await pub.waitForSelector('#map canvas');
+  check('the accessibility legend mentions road conditions', (await pub.locator('.legend li', { hasText: 'closures or road conditions' }).count()) === 1);
+  await pub.getByLabel('Show drive time on the road network').uncheck();
+  await pub.locator('#views').getByRole('button', { name: 'Comparison', exact: true }).click();
+  await pub.locator('#disruption table').first().waitFor({ timeout: 30000 });
+  check('comparison sets the open network against the road conditions', /2 road condition/.test(await pub.locator('#disruption summary').textContent()) && (await pub.locator('#disruption th', { hasText: 'With disruptions' }).count()) === 1);
+  await pub.locator('#views').getByRole('button', { name: 'Planning', exact: true }).click();
+  await tab('Network');
+  await pub.getByRole('button', { name: 'Remove all' }).first().click();
+  check('conditions can be removed', (await pub.locator('.condition-row').count()) === 0 && (await pub.locator('.condition-arrow').count()) === 0);
+  check('v0.4 walkthrough sent no routing requests', osrmRequests === osrmBeforePublic);
   await pub.close();
 
   check('no unexpected external requests', external.length === 0, external.join(','));

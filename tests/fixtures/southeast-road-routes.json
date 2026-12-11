@@ -1,165 +1,205 @@
 {
- "snapshot": "2026-12-09T21:20:55Z",
+ "snapshot": "2026-12-11T01:43:28Z",
  "routes": {
   "clinic-hamina out": {
-   "km": 109.247,
-   "points": 461
+   "km": 114.128,
+   "hours": 1.5318,
+   "points": 415
   },
   "clinic-hamina back": {
-   "km": 108.56,
-   "points": 457
+   "km": 113.866,
+   "hours": 1.5223,
+   "points": 411
   },
   "clinic-heinola out": {
-   "km": 36.2,
-   "points": 127
+   "km": 37.722,
+   "hours": 0.4917,
+   "points": 129
   },
   "clinic-heinola back": {
-   "km": 36.27,
-   "points": 127
+   "km": 36.947,
+   "hours": 0.4898,
+   "points": 122
   },
   "clinic-kotka out": {
-   "km": 107.174,
-   "points": 433
+   "km": 109.997,
+   "hours": 1.4881,
+   "points": 426
   },
   "clinic-kotka back": {
-   "km": 106.762,
-   "points": 434
+   "km": 108.607,
+   "hours": 1.4868,
+   "points": 420
   },
   "clinic-kouvola out": {
    "km": 64.778,
-   "points": 269
+   "hours": 0.8922,
+   "points": 284
   },
   "clinic-kouvola back": {
-   "km": 64.214,
-   "points": 268
+   "km": 64.213,
+   "hours": 0.8811,
+   "points": 279
   },
   "clinic-lappeenranta out": {
-   "km": 149.525,
-   "points": 413
+   "km": 149.527,
+   "hours": 1.9358,
+   "points": 430
   },
   "clinic-lappeenranta back": {
-   "km": 148.754,
-   "points": 411
+   "km": 149.22,
+   "hours": 1.9191,
+   "points": 418
   },
   "dist-hamina out": {
-   "km": 109.069,
-   "points": 459
+   "km": 113.08,
+   "hours": 1.511,
+   "points": 406
   },
   "dist-hamina back": {
-   "km": 108.513,
-   "points": 459
+   "km": 112.893,
+   "hours": 1.5028,
+   "points": 399
   },
   "dist-imatra out": {
-   "km": 183.076,
-   "points": 477
+   "km": 183.077,
+   "hours": 2.3569,
+   "points": 497
   },
   "dist-imatra back": {
-   "km": 182.365,
-   "points": 487
+   "km": 182.436,
+   "hours": 2.3442,
+   "points": 494
   },
   "dist-kotka out": {
-   "km": 103.915,
+   "km": 105.757,
+   "hours": 1.4301,
    "points": 407
   },
   "dist-kotka back": {
-   "km": 103.36,
-   "points": 400
+   "km": 104.956,
+   "hours": 1.4316,
+   "points": 401
   },
   "dist-kouvola out": {
    "km": 62.513,
-   "points": 253
+   "hours": 0.8439,
+   "points": 268
   },
   "dist-kouvola back": {
-   "km": 62.346,
-   "points": 258
+   "km": 62.345,
+   "hours": 0.8407,
+   "points": 269
   },
   "dist-lappeenranta out": {
-   "km": 148.521,
-   "points": 444
+   "km": 148.973,
+   "hours": 1.9283,
+   "points": 433
   },
   "dist-lappeenranta back": {
-   "km": 147.663,
-   "points": 424
+   "km": 148.22,
+   "hours": 1.9174,
+   "points": 417
   },
   "dist-mikkeli out": {
-   "km": 129.564,
-   "points": 360
+   "km": 131.783,
+   "hours": 1.6719,
+   "points": 357
   },
   "dist-mikkeli back": {
-   "km": 129.788,
-   "points": 363
+   "km": 130.814,
+   "hours": 1.6553,
+   "points": 349
   },
   "dist-porvoo out": {
-   "km": 75.329,
-   "points": 337
+   "km": 79.405,
+   "hours": 1.057,
+   "points": 243
   },
   "dist-porvoo back": {
-   "km": 75.33,
-   "points": 329
+   "km": 80.231,
+   "hours": 1.0538,
+   "points": 236
   },
   "shelter-hollola out": {
-   "km": 10.251,
-   "points": 60
-  },
-  "shelter-hollola back": {
-   "km": 10.332,
+   "km": 10.446,
+   "hours": 0.1648,
    "points": 54
   },
+  "shelter-hollola back": {
+   "km": 11.191,
+   "hours": 0.1782,
+   "points": 67
+  },
   "shelter-kausala out": {
-   "km": 42.28,
-   "points": 164
+   "km": 42.279,
+   "hours": 0.5581,
+   "points": 175
   },
   "shelter-kausala back": {
-   "km": 41.746,
-   "points": 163
+   "km": 41.744,
+   "hours": 0.5491,
+   "points": 170
   },
   "shelter-loviisa out": {
-   "km": 76.641,
-   "points": 319
+   "km": 77.488,
+   "hours": 1.1878,
+   "points": 333
   },
   "shelter-loviisa back": {
-   "km": 76.686,
-   "points": 312
+   "km": 77.021,
+   "hours": 1.1812,
+   "points": 331
   },
   "shelter-luumaki out": {
-   "km": 110.186,
-   "points": 331
+   "km": 110.188,
+   "hours": 1.4351,
+   "points": 348
   },
   "shelter-luumaki back": {
    "km": 109.87,
-   "points": 329
+   "hours": 1.4316,
+   "points": 345
   },
   "shelter-nastola out": {
-   "km": 18.995,
-   "points": 121
+   "km": 19.023,
+   "hours": 0.2798,
+   "points": 120
   },
   "shelter-nastola back": {
    "km": 18.402,
-   "points": 103
+   "hours": 0.2668,
+   "points": 107
   },
   "shelter-orimattila out": {
-   "km": 18.651,
-   "points": 82
+   "km": 18.649,
+   "hours": 0.2689,
+   "points": 88
   },
   "shelter-orimattila back": {
-   "km": 18.636,
-   "points": 72
+   "km": 18.635,
+   "hours": 0.2688,
+   "points": 86
   },
   "shelter-savitaipale out": {
-   "km": 133.372,
-   "points": 517
+   "km": 137.045,
+   "hours": 1.8053,
+   "points": 505
   },
   "shelter-savitaipale back": {
-   "km": 133.501,
-   "points": 523
+   "km": 136.165,
+   "hours": 1.7923,
+   "points": 498
   },
   "shelter-virolahti out": {
-   "km": 139.86,
-   "points": 558
+   "km": 146.469,
+   "hours": 1.9391,
+   "points": 491
   },
   "shelter-virolahti back": {
-   "km": 138.97,
-   "points": 560
+   "km": 145.879,
+   "hours": 1.9289,
+   "points": 501
   }
  }
 }

@@ -4,7 +4,9 @@ import type { App } from '../application/app';
 import type { LatLon, RouteLeg, Trip } from '../domain/model';
 import type { VehicleState } from '../domain/playback';
 import { h, icon } from './dom';
+import { arrowOf, compass } from './format';
 import { createNetworkLayers, type AccessRequest } from './network-layers';
+import type { Located } from '../infrastructure/road-network';
 
 const ll = (p: LatLon): L.LatLngTuple => [p.lat, p.lon];
 
@@ -79,7 +81,7 @@ export function createMap(container: HTMLElement, app: App): MapView {
     return { className: 'route route-none', weight: 3, dashArray: '2 8' };
   };
   const legLabel = (leg: RouteLeg, dir: string): string =>
-    leg.status === 'road' ? `${dir}: road route, ${leg.distanceKm.toFixed(1)} km${leg.accessKm === undefined ? '' : `, ${leg.accessKm.toFixed(2)} km between places and road not included`}`
+    leg.status === 'road' ? `${dir}: road route, ${leg.distanceKm.toFixed(1)} km${leg.hours === undefined ? '' : `, ${(leg.hours * 60).toFixed(0)} min`}${leg.accessKm === undefined ? '' : `, ${leg.accessKm.toFixed(2)} km between places and road not included`}`
       : leg.status === 'estimate' ? `${dir}: straight-line estimate, ${leg.distanceKm.toFixed(1)} km (${leg.reason})`
       : `${dir}: no road route (${leg.reason})`;
 
@@ -118,6 +120,23 @@ export function createMap(container: HTMLElement, app: App): MapView {
     map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [wide ? 400 : 40, 90], paddingBottomRight: [wide ? 420 : 40, 110], maxZoom: 13 });
   }
 
+  /** Offers the directions a condition can take on the located road; the tool stays on for the next click. */
+  function offerDirections(found: Located): void {
+    const { kind, factor } = app.state.conditionTool;
+    const add = (bearing: number | null): void => { app.addCondition(found, bearing); map.closePopup(); };
+    const way = (bearing: number): HTMLElement =>
+      h('button', { type: 'button', class: 'btn', onclick: () => add(bearing) }, `${arrowOf(bearing)} Towards ${compass(bearing)}`);
+    const back = (found.bearingDeg + 180) % 360;
+    const box = h('div', { class: 'condition-popup' },
+      h('strong', {}, found.name || 'Unnamed road'),
+      h('p', { class: 'muted small' }, `${found.oneway ? 'One-way' : 'Two-way'} road, normal speed ${found.speedKmh} km/h. Adds ${kind} (speed × ${factor}). Choose the slowed direction:`),
+      h('div', { class: 'btn-row' },
+        ...(found.oneway ? [way(found.bearingDeg)] : [h('button', { type: 'button', class: 'btn', onclick: () => add(null) }, '↔ Both directions'), way(found.bearingDeg), way(back)])));
+    // keep the popup clear of the side panels that float over the map
+    const covered = (id: string): number => { const el = document.getElementById(id); return el && el.offsetParent !== null ? el.getBoundingClientRect().width + 16 : 16; };
+    L.popup({ closeOnClick: false, autoPan: true, autoPanPaddingTopLeft: L.point(covered('panel-left'), 16), autoPanPaddingBottomRight: L.point(covered('panel-right'), 16) }).setLatLng(ll(found.point)).setContent(box).openOn(map);
+  }
+
   map.on('click', (e: L.LeafletMouseEvent) => {
     const p = { lat: e.latlng.lat, lon: e.latlng.lng };
     if (app.state.placing === 'site') { app.addSite(p); app.setPlacing(null); }
@@ -127,6 +146,9 @@ export function createMap(container: HTMLElement, app: App): MapView {
       const metresPerPixel = map.distance(e.latlng, map.containerPointToLatLng(e.containerPoint.add([10, 0]))) / 10;
       app.setPlacing(null);
       void app.closeRoad(p, Math.max(100, Math.min(1500, metresPerPixel * 12)));
+    } else if (app.state.placing === 'condition') {
+      const metresPerPixel = map.distance(e.latlng, map.containerPointToLatLng(e.containerPoint.add([10, 0]))) / 10;
+      void app.locateRoad(p, Math.max(100, Math.min(1500, metresPerPixel * 12))).then((found) => { if (found && app.state.placing === 'condition') offerDirections(found); });
     }
   });
 
@@ -137,7 +159,10 @@ export function createMap(container: HTMLElement, app: App): MapView {
     if (e === 'structure' || e === 'values' || e === 'selection') drawPins();
     if (e === 'plan' || e === 'selection' || e === 'structure') drawRoutes();
     if (e !== 'status' && e !== 'library') network.draw();
-    if (e === 'status') container.classList.toggle('placing', app.state.placing !== null);
+    if (e === 'status') {
+      container.classList.toggle('placing', app.state.placing !== null);
+      if (app.state.placing !== 'condition') map.closePopup();
+    }
   });
 
   drawPins();

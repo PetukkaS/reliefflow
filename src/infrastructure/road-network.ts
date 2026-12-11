@@ -1,4 +1,4 @@
-import { accessDistances, GRAPH_MAX_BYTES, matchClosures, parseRoadGraph, route, snap, type GraphRoute, type RoadGraph, type RoadGraphMeta } from '../domain/road-graph';
+import { accessHours, SPEED_RANGE, GRAPH_MAX_BYTES, matchClosures, matchConditions, parseRoadGraph, route, snap, type ConditionPoint, type GraphRoute, type RoadGraph, type RoadGraphMeta, type RoadState } from '../domain/road-graph';
 import type { LatLon } from '../domain/model';
 import type { RouteResult, RoutingProvider } from './routing';
 
@@ -11,37 +11,63 @@ const LOAD_TIMEOUT_MS = 30000;
 const CALL_TIMEOUT_MS = 45000;
 
 export interface ClosureShape { lines: LatLon[][]; name: string; bridge: boolean }
-export interface AccessField { /** Driving km to each road, in the order of `shapes`; null = unreachable or closed. */ km: (number | null)[] }
+/** Road sections a condition slows, each with the directions affected (forward = along the drawn line). */
+export interface ConditionShape { name: string; bridge: boolean; parts: { line: LatLon[]; forward: boolean; backward: boolean }[] }
+export interface AccessField { /** Driving hours to each road, in the order of `shapes`; null = unreachable or closed. */ hours: (number | null)[] }
+
+/** What changes the network: closure points and conditions. Both are matched to roads inside the worker. */
+export interface NetworkChanges { closures: LatLon[]; conditions: ConditionPoint[] }
 
 export type NetworkRequest =
   | { op: 'meta' }
-  | { op: 'route'; from: LatLon; to: LatLon; closures: LatLon[] }
+  | ({ op: 'route'; from: LatLon; to: LatLon; speedKmh: number } & NetworkChanges)
   | { op: 'closures'; closures: LatLon[] }
+  | { op: 'conditions'; conditions: ConditionPoint[] }
   | { op: 'locate'; point: LatLon; withinM: number }
   | { op: 'shapes' }
-  | { op: 'access'; from: LatLon; closures: LatLon[] };
+  | ({ op: 'access'; from: LatLon; speedKmh: number } & NetworkChanges);
 
-export interface Located { point: LatLon; name: string; bridge: boolean; offM: number }
+/** `bearingDeg` = heading of the road's own direction at the point; `oneway` roads offer only that direction. */
+export interface Located { point: LatLon; name: string; bridge: boolean; offM: number; oneway: boolean; bearingDeg: number; speedKmh: number }
 
 interface Answers {
-  meta: RoadGraphMeta; route: GraphRoute; closures: ClosureShape[]; locate: Located | null; shapes: LatLon[][]; access: AccessField | null;
+  meta: RoadGraphMeta; route: GraphRoute; closures: ClosureShape[]; conditions: ConditionShape[]; locate: Located | null; shapes: LatLon[][]; access: AccessField | null;
 }
+
+/** Closures and conditions as the routing sees them. */
+export function roadState(graph: RoadGraph, changes: NetworkChanges): RoadState {
+  // one plan sends many requests with the same changes: matching them scans every edge, so keep the last result
+  const key = JSON.stringify([changes.closures, changes.conditions]);
+  if (lastState && lastState.graph === graph && lastState.key === key) return lastState.state;
+  const state = { blocked: matchClosures(graph, changes.closures).blocked, factors: matchConditions(graph, changes.conditions).factors };
+  lastState = { graph, key, state };
+  return state;
+}
+let lastState: { graph: RoadGraph; key: string; state: RoadState } | null = null;
+
+const validSpeed = (v: number): number => {
+  if (!(v >= SPEED_RANGE.min && v <= SPEED_RANGE.max)) throw new Error(`Vehicle speed must be ${SPEED_RANGE.min} to ${SPEED_RANGE.max} km/h.`);
+  return v;
+};
 
 /** Pure request handling, shared by the worker and the tests. */
 export function answer(graph: RoadGraph, req: NetworkRequest): Answers[NetworkRequest['op']] {
   switch (req.op) {
     case 'meta': return graph.meta;
-    case 'route': return route(graph, req.from, req.to, matchClosures(graph, req.closures).blocked);
+    case 'route': return route(graph, req.from, req.to, validSpeed(req.speedKmh), roadState(graph, req));
     case 'closures': return matchClosures(graph, req.closures).matches.map((m) => ({ name: m.name, bridge: m.bridge, lines: m.edges.map((i) => graph.edges[i]?.line ?? []) }));
+    case 'conditions': return matchConditions(graph, req.conditions).matches.map((m) => ({
+      name: m.name, bridge: m.bridge, parts: m.edges.map((x) => ({ line: graph.edges[x.edge]?.line ?? [], forward: x.forward, backward: x.backward })),
+    }));
     case 'locate': {
       const s = snap(graph, req.point);
       const edge = s && s.accessM <= req.withinM ? graph.edges[s.edge] : undefined;
-      return s && edge ? { point: s.point, name: edge.name, bridge: edge.bridge, offM: s.accessM } : null;
+      return s && edge ? { point: s.point, name: edge.name, bridge: edge.bridge, offM: s.accessM, oneway: edge.oneway, bearingDeg: s.bearing, speedKmh: edge.speedKmh } : null;
     }
     case 'shapes': return graph.edges.map((e) => e.line);
     case 'access': {
-      const km = accessDistances(graph, req.from, matchClosures(graph, req.closures).blocked);
-      return km && { km: km.map((x) => (Number.isFinite(x) ? x : null)) };
+      const hours = accessHours(graph, req.from, validSpeed(req.speedKmh), roadState(graph, req));
+      return hours && { hours: hours.map((x) => (Number.isFinite(x) ? x : null)) };
     }
   }
 }
@@ -90,21 +116,24 @@ export function workerCall(start: () => Worker, url: () => string): NetworkCall 
   });
 }
 
-const hash = (points: readonly LatLon[]): string => points.map((p) => `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`).sort().join(';');
+const at = (p: LatLon): string => `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;
+const hash = (closures: readonly LatLon[], conditions: readonly ConditionPoint[]): string =>
+  [...closures.map(at).sort(), '|', ...conditions.map((c) => `${at(c.location)}x${c.factor}@${c.bearingDeg ?? 'both'}`).sort()].join(';');
 
-/** The road network as a routing provider, with the given road closure points applied. */
-export function createRoadNetworkProvider(call: NetworkCall, closures: readonly LatLon[]): RoutingProvider {
+/** The road network as a routing provider, with the given road closure points and conditions applied. */
+export function createRoadNetworkProvider(call: NetworkCall, closures: readonly LatLon[], conditions: readonly ConditionPoint[] = []): RoutingProvider {
   return {
-    id: `graph:${hash(closures)}`,
+    id: `graph:${hash(closures, conditions)}`,
     source: 'graph',
     local: true,
     // a straight line must never stand in for a detour around a closure
     allowEstimate: closures.length === 0,
-    async route(from, to, signal): Promise<RouteResult> {
+    async route(from, to, signal, speedKmh): Promise<RouteResult> {
       if (signal.aborted) throw new DOMException('Planning cancelled', 'AbortError');
+      if (speedKmh === undefined) return { kind: 'failure', reason: 'no vehicle speed given for the road network' };
       try {
-        const r = await call({ op: 'route', from, to, closures: [...closures] });
-        return r.kind === 'ok' ? { kind: 'ok', geometry: r.geometry, distanceKm: r.distanceKm, accessKm: r.accessKm } : r;
+        const r = await call({ op: 'route', from, to, speedKmh, closures: [...closures], conditions: [...conditions] });
+        return r.kind === 'ok' ? { kind: 'ok', geometry: r.geometry, distanceKm: r.distanceKm, accessKm: r.accessKm, hours: r.hours } : r;
       } catch (e) {
         return { kind: 'failure', reason: e instanceof Error ? e.message : 'road network error' };
       }

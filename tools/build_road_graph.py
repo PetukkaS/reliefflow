@@ -5,10 +5,12 @@ Reproduce (needs Python 3.10+ and pyosmium 4.4.0; not an application dependency)
   python tools/build_road_graph.py finland-YYMMDD.osm.pbf public/data/road-graph-southeast-finland.json
 
 The output is a Derivative Database of OpenStreetMap data, offered under ODbL 1.0.
-Format (validated by src/domain/road-graph.ts):
+Format 2 (validated by src/domain/road-graph.ts):
   nodes: [lat, lon, ...] as integers of 1e-5 degrees
-  edges: [from, to, metres, flags, name index, [dlat, dlon, ...] intermediate points]
+  edges: [from, to, metres, flags, name index, [dlat, dlon, ...] intermediate points, speed km/h]
   flags: 1 = one-way (from -> to only), 2 = bridge
+Speed is OSM maxspeed where usable, otherwise the default for the highway class (HIGHWAY_SPEEDS below).
+Segments with different speeds are never merged into one edge.
 """
 
 import argparse
@@ -27,6 +29,35 @@ CLASS_SETS = {
 }
 SIMPLIFY_M = 15.0
 CLOSED = {'no', 'private', 'agricultural', 'forestry', 'military'}
+
+# The one table of default speeds (km/h) for roads without a usable maxspeed tag. These are planning assumptions,
+# not Finnish speed limits: the same table is documented in docs/ROAD_DATA.md and recorded in the graph's meta.
+HIGHWAY_SPEEDS = {
+    'motorway': 100, 'motorway_link': 60,
+    'trunk': 80, 'trunk_link': 50,
+    'primary': 80, 'primary_link': 50,
+    'secondary': 70, 'secondary_link': 50,
+    'tertiary': 60, 'tertiary_link': 40,
+    'unclassified': 50,
+}
+SPEED_MIN, SPEED_MAX = 5, 140  # accepted range; the application validates the same
+# symbolic maxspeed values used in Finland
+SYMBOLIC_SPEEDS = {'FI:urban': 50, 'FI:rural': 80, 'FI:motorway': 120}
+
+
+def usable_speed(value):
+    """km/h from an OSM maxspeed value, or None when it is missing, symbolic without a known meaning or out of range."""
+    if value is None:
+        return None
+    value = value.strip()
+    if value in SYMBOLIC_SPEEDS:
+        return SYMBOLIC_SPEEDS[value]
+    number, _, unit = value.partition(' ')
+    if not number.isdigit() or unit not in ('', 'km/h', 'mph'):
+        return None  # lists, 'none', 'signals', conditional or free-text values
+    speed = int(number) * (1.609344 if unit == 'mph' else 1)
+    speed = round(speed)
+    return speed if SPEED_MIN <= speed <= SPEED_MAX else None
 
 
 def metres(a, b):
@@ -73,7 +104,12 @@ def read_segments(path, classes):
         way_direction = direction(tags, highway)
         name = ' '.join(x for x in (tags.get('ref', '').replace(';', '/'), tags.get('name', '')) if x)[:80]
         bridge = tags.get('bridge') not in (None, 'no')
-        attributes = (2 if bridge else 0, name)
+        speed = usable_speed(tags.get('maxspeed'))
+        defaulted = speed is None
+        if defaulted:
+            speed = HIGHWAY_SPEEDS[highway]
+        # speed and its origin are attributes, so segments that differ in either are never merged
+        attributes = (2 if bridge else 0, name, speed, defaulted)
         previous = None
         for node in obj.nodes:
             if not node.location.valid():
@@ -221,7 +257,7 @@ def main():
 
     coords, segments = read_segments(args.extract, CLASS_SETS[args.classes])
     chains = largest_strong_component(contract(segments))
-    chains.sort(key=lambda c: (coords[c[0][0]], coords[c[0][-1]], len(c[0]), c[2][1]))
+    chains.sort(key=lambda c: (coords[c[0][0]], coords[c[0][-1]], len(c[0]), c[2][1], c[2][2]))
 
     node_index, nodes, names, name_index, edges = {}, [], [''], {'': 0}, []
 
@@ -231,9 +267,13 @@ def main():
             nodes.extend(coords[ref])
         return node_index[ref]
 
-    for chain, one_way, (bridge, name) in chains:
+    defaulted_m, total_m = 0.0, 0.0
+    for chain, one_way, (bridge, name, speed, defaulted) in chains:
         points = [coords[r] for r in chain]
         length = sum(metres(a, b) for a, b in zip(points, points[1:]))
+        total_m += length
+        if defaulted:
+            defaulted_m += length
         if name not in name_index:
             name_index[name] = len(names)
             names.append(name)
@@ -243,10 +283,10 @@ def main():
         for p in middle:
             deltas += [p[0] - last[0], p[1] - last[1]]
             last = p
-        edges.append([a, b, max(1, round(length)), (1 if one_way else 0) | bridge, name_index[name], deltas])
+        edges.append([a, b, max(1, round(length)), (1 if one_way else 0) | bridge, name_index[name], deltas, speed])
 
     graph = {
-        'format': 1,
+        'format': 2,
         'meta': {
             'region': 'Southeast Finland',
             'source': args.source_url,
@@ -257,6 +297,8 @@ def main():
             'profile': 'passenger car; no truck, weight, height or turn restrictions',
             'classes': CLASS_SETS[args.classes],
             'simplifyMetres': SIMPLIFY_M,
+            'speedDefaults': HIGHWAY_SPEEDS,
+            'defaultSpeedShare': round(defaulted_m / total_m, 4) if total_m else 0.0,
             'bbox': list(BBOX),
         },
         'names': names,
@@ -267,6 +309,7 @@ def main():
         json.dump(graph, f, ensure_ascii=False, separators=(',', ':'))
         f.write('\n')
     print(f'{args.classes}: {len(node_index)} nodes, {len(edges)} edges, {sum(len(e[5]) // 2 for e in edges)} shape points, snapshot {snapshot}')
+    print(f'road length {total_m / 1000:.0f} km, of which {100 * defaulted_m / total_m:.1f} % used a default speed' if total_m else 'no roads')
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 # Roadmap
 
-See SPEC §7 for acceptance criteria. Current release: v0.3.0 (preview). v0.4 to v0.6 are approved; no later release is started.
+See SPEC §7 for acceptance criteria. Current release: v0.3.0 (preview). v0.4 is implemented on `feature/v0.4-roads` and awaits the owner's merge; v0.5 and v0.6 are approved; no later release is started.
 
 - [x] 1A map and scenario
 - [x] 1B pure planner, estimate-only results and basic playback
@@ -11,11 +11,11 @@ See SPEC §7 for acceptance criteria. Current release: v0.3.0 (preview). v0.4 to
 
 ## Next: humanitarian logistics portfolio (set 2026-12-11)
 
-Question: which hub and fleet setup keeps essential demand served when roads fail? This replaces the earlier v0.4 and v0.5 content. v0.4 to v0.6 are approved for implementation; none is started.
+Question: which hub and fleet setup keeps essential demand served when roads fail? This replaces the earlier v0.4 and v0.5 content. v0.4 to v0.6 are approved for implementation.
 
 | Version | Content | Done when | Status |
 |---|---|---|---|
-| v0.4 Roads | Road speeds, routing by travel time, damaged and congested sections per direction, closures | Traffic in one direction slows only that direction | Approved |
+| v0.4 Roads | Road speeds, routing by travel time, damaged and congested sections per direction, closures | Traffic in one direction slows only that direction | Implemented (unmerged, 2026-12-11) |
 | v0.5 Measures | Waiting proxy (unmet units x hours), time to 90 % delivered, worst-served site, by priority | Two scenarios compare on all three | Approved |
 | v0.6 Hubs | Stocked hubs, vehicles with home bases and a drive-time limit, then truck resupply | Stock is conserved and vehicles return home | Approved |
 | v0.7 Rounds | Multi-stop trips | Load is correct at every stop | Proposed |

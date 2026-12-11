@@ -108,7 +108,7 @@ export function createCaseStudy(root: HTMLElement, app: App, map: MapView, actio
     if (card.hidden) return;
     if (ok) {
       step++;
-      const speed = app.state.scenario.fleet[0]?.averageSpeedKmh;
+      const speed = app.state.scenario.fleet[0]?.maxSpeedKmh;
       map.showAccess(speed !== undefined && coloured() ? { speedKmh: speed } : null);
     }
     render();
