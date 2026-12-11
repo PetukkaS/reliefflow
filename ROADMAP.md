@@ -1,6 +1,6 @@
 # Roadmap
 
-See SPEC §7 for acceptance criteria. Current release: v0.3.0 (preview). No later release is started or approved.
+See SPEC §7 for acceptance criteria. Current release: v0.3.0 (preview). v0.4 to v0.6 are approved; no later release is started.
 
 - [x] 1A map and scenario
 - [x] 1B pure planner, estimate-only results and basic playback
