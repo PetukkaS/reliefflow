@@ -1,8 +1,9 @@
 import { buildCandidateLoad, limitOf, unitMisfit, type CandidateLoad } from './load-planner';
+import { bestInsertion, improveRoutes, savingsRoutes, type ImproveStats, type Route } from './vrp';
 import { computeMetrics } from './metrics';
 import {
-  DEFAULT_PRIORITY, isTransfer, LIMITS, legHours, legKey, PHASE_KINDS, PlanningError,
-  type CatalogueItem, type LegMap, type Plan, type Scenario, type Site, type Trip, type Unallocated, type VehicleInstance, type VehicleType,
+  DEFAULT_ALLOCATION_POLICY, DEFAULT_PRIORITY, DEFAULT_ROUTING, isTransfer, LIMITS, legHours, legKey, PHASE_KINDS, PlanningError,
+  type AllocationPolicy, type Allocation, type CapacityUse, type CatalogueItem, type LegMap, type LoadLine, type Plan, type Scenario, type Site, type Trip, type Unallocated, type VehicleInstance, type VehicleType,
 } from './model';
 import { planningReadiness, semanticErrors } from './validation';
 
@@ -33,6 +34,8 @@ function infeasibleReason(item: CatalogueItem, active: readonly VehicleType[]): 
 interface Choice {
   type: VehicleType; instance: VehicleInstance; load: CandidateLoad; start: number; finish: number; hours: number; outHours: number; carriesTop: boolean;
   out: Trip['outboundLeg']; back: Trip['returnLeg']; source: string;
+  /** The source holds (or will hold) enough of every item the site still needs; always true for the depot. */
+  covers: boolean;
 }
 interface Pending { site: Site; remaining: Map<string, number> }
 
@@ -126,11 +129,12 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
     return { usable, blocked, tooFar };
   };
 
+  const policy: AllocationPolicy = scenario.settings.allocationPolicy ?? DEFAULT_ALLOCATION_POLICY;
   const loadHours = scenario.settings.loadMinutes / 60;
   const unloadHours = scenario.settings.unloadMinutes / 60;
 
   /** One candidate trip of `type` from `source`, loading `load` at the earliest time its stock and vehicle allow. */
-  const candidate = (type: VehicleType, source: string, load: CandidateLoad, out: Trip['outboundLeg'], back: Trip['returnLeg'], carriesTop: boolean): Choice | null => {
+  const candidate = (type: VehicleType, source: string, load: CandidateLoad, out: Trip['outboundLeg'], back: Trip['returnLeg'], carriesTop: boolean, covers = true): Choice | null => {
     // identical instances of a type: the earliest-free one (lowest index on ties) is always best
     const mine = instances.filter((i) => i.typeId === type.id);
     const instance = mine.reduce((p, c) => ((availability.get(c.id) ?? 0) < (availability.get(p.id) ?? 0) ? c : p));
@@ -147,42 +151,178 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
     if (!Number.isFinite((start + loadHours + hours + unloadHours) * 3600)) {
       throw new PlanningError(`The driving time for vehicle type ${type.name} is too large to schedule; check its speeds.`);
     }
-    return { type, instance, load, start, finish: start + (loadHours + hours + unloadHours), hours, outHours, carriesTop, out, back, source };
+    return { type, instance, load, start, finish: start + (loadHours + hours + unloadHours), hours, outHours, carriesTop, out, back, source, covers };
   };
 
-  /** The best candidate: the source with the shortest one-way drive first, then the usual preference within it. */
-  const pick = (choices: readonly Choice[]): Choice | null => {
+  /** Mean time at which the vehicles based at a source are free: how much work it has already been given. */
+  const busyOf = (source: string): number => {
+    const own = instances.filter((i) => homeOf(active.find((t) => t.id === i.typeId) as VehicleType) === source);
+    return own.length === 0 ? 0 : own.reduce((n, i) => n + (availability.get(i.id) ?? 0), 0) / own.length;
+  };
+  const fmtH = (x: number): string => `${x.toFixed(2)} h`;
+  /** Source-level policies pick the source first, then the usual load; the others rank every candidate. */
+  const SOURCE_LEVEL: ReadonlySet<AllocationPolicy> = new Set(['shortest-time', 'shortest-feasible', 'load-balanced']);
+  /** Ranking value (lower is better) and its description, per policy (SPEC 5.12). */
+  const keyOf = (c: Choice, policy: AllocationPolicy, sitePriority: number, sourceNearest: number): { key: number; text: string } => {
+    const staticHours = loadHours + c.outHours + unloadHours;
+    const mass = Math.max(c.load.use.massKg, 1e-9);
+    switch (policy) {
+      case 'shortest-time': case 'shortest-feasible': return { key: sourceNearest, text: `one-way drive ${fmtH(sourceNearest)}` };
+      case 'load-balanced': { const v = busyOf(c.source) + sourceNearest; return { key: v, text: `busy until ${fmtH(busyOf(c.source))} on average plus one-way drive ${fmtH(sourceNearest)}` }; }
+      case 'earliest-delivery': return { key: staticHours, text: `delivery ${fmtH(staticHours)} after loading starts, ignoring queues` };
+      case 'earliest-completion': return { key: c.finish, text: `vehicle back at ${fmtH(c.finish)}` };
+      case 'capacity-aware': return { key: c.finish / mass, text: `${fmtH(c.finish)} for ${Math.round(c.load.use.massKg)} kg` };
+      case 'priority-weighted': {
+        const alpha = (Math.min(Math.max(sitePriority, 1), 3) - 1) / 2; // priority 1: pure time; 3: time per kg
+        return { key: c.finish / mass ** alpha, text: `${fmtH(c.finish)} for ${Math.round(c.load.use.massKg)} kg (time weight ${(1 - alpha).toFixed(1)})` };
+      }
+    }
+  };
+  /**
+   * The best candidate under the allocation policy, with the reasons. The default policy is the v0.6 rule: the source
+   * with the shortest one-way drive first, then the usual preference within it. Candidates already respect stock,
+   * vehicle capacity, drive-time limits and (through `start`) vehicle availability, so none reserves a resource twice.
+   */
+  type Rank = { choice: Choice; key: number; text: string };
+  /** Source-level policies compare the key only (ties by source id, as in v0.6); the others prefer the most urgent item first. */
+  const beats = (a: Rank, b: Rank, policy: AllocationPolicy): boolean => {
+    if (!SOURCE_LEVEL.has(policy) && a.choice.carriesTop !== b.choice.carriesTop) return a.choice.carriesTop;
+    if (Math.abs(a.key - b.key) > EPS) return a.key < b.key;
+    return SOURCE_LEVEL.has(policy) ? false : isBetter(a.choice, b.choice);
+  };
+  const pick = (choices: readonly Choice[], policy: AllocationPolicy, sitePriority: number, skipped: readonly { source: string; reason: string }[] = []): { best: Choice; allocation: Allocation } | null => {
+    let pool = choices;
+    let note = '';
+    const dropped: { source: string; reason: string }[] = [];
+    if (policy === 'shortest-feasible') {
+      const covering = choices.filter((c) => c.covers);
+      if (covering.length > 0) {
+        pool = covering;
+        for (const c of choices) if (!c.covers && !dropped.some((x) => x.source === c.source)) dropped.push({ source: c.source, reason: 'its stock does not cover the whole remaining demand' });
+      } else note = ' (no source covers the whole demand; nearest source used)';
+    }
+    if (pool.length === 0) return null;
     const nearest = new Map<string, number>();
-    for (const c of choices) nearest.set(c.source, Math.min(nearest.get(c.source) ?? Infinity, c.outHours));
-    const sources = [...nearest.keys()].sort((a, b) => ((nearest.get(a) as number) - (nearest.get(b) as number)) || cmp(a, b));
-    const first = sources.find((x) => Math.abs((nearest.get(x) as number) - (nearest.get(sources[0] as string) as number)) <= EPS) as string | undefined;
-    if (first === undefined) return null;
-    let best: Choice | null = null;
-    for (const c of choices) if (c.source === first && isBetter(c, best)) best = c;
-    return best;
+    for (const c of pool) nearest.set(c.source, Math.min(nearest.get(c.source) ?? Infinity, c.outHours));
+    const ranked = new Map<string, Rank>(); // best candidate per source
+    if (SOURCE_LEVEL.has(policy)) {
+      const sources = [...nearest.keys()].sort((x, y) => cmp(x, y));
+      const keys = new Map(sources.map((x) => [x, keyOf(pool.find((c) => c.source === x) as Choice, policy, sitePriority, nearest.get(x) as number)]));
+      for (const x of sources) {
+        let best: Choice | null = null;
+        for (const c of pool) if (c.source === x && isBetter(c, best)) best = c;
+        ranked.set(x, { choice: best as Choice, ...(keys.get(x) as { key: number; text: string }) });
+      }
+    } else {
+      for (const c of pool) {
+        const k = keyOf(c, policy, sitePriority, nearest.get(c.source) as number);
+        const held = ranked.get(c.source);
+        if (!held || beats({ choice: c, ...k }, held, policy)) ranked.set(c.source, { choice: c, ...k });
+      }
+    }
+    const order = [...ranked.entries()].sort(([ax, a], [bx, b]) => (beats(a, b, policy) ? -1 : beats(b, a, policy) ? 1 : cmp(ax, bx)));
+    const [bestSource, bestRank] = order[0] as [string, Rank];
+    const alternatives = [
+      ...order.slice(1).map(([x, r]) => ({ source: nameOfSource(x), reason: r.choice.carriesTop !== bestRank.choice.carriesTop ? 'does not carry the most urgent item' : `${r.text}, against ${bestRank.text}` })),
+      ...[...dropped, ...skipped].map((x) => ({ source: nameOfSource(x.source), reason: x.reason })),
+    ].slice(0, 6);
+    return { best: bestRank.choice, allocation: { policy, source: nameOfSource(bestSource), reason: `${bestRank.text}${note}`, alternatives } };
   };
 
-  /** Writes the trip and its stock movements. */
-  const commit = (best: Choice, siteId: string, kind: 'delivery' | 'transfer'): void => {
-    availability.set(best.instance.id, best.finish);
-    const departs = best.start + loadHours;
-    const { out, back } = best;
-    const arrives = Math.min(best.finish, departs + best.outHours);
-    const unloaded = Math.min(best.finish, arrives + unloadHours);
-    if (best.source !== depotOf.id) for (const line of best.load.lines) ledger(best.source, line.itemId).events.push({ t: best.start, q: -line.quantity });
-    if (kind === 'transfer') for (const line of best.load.lines) ledger(siteId, line.itemId).events.push({ t: unloaded, q: line.quantity });
-    trips.push({
-      id: `trip-${trips.length + 1}`, vehicleInstanceId: best.instance.id, siteId, load: best.load.lines,
-      ...(best.source === depotOf.id ? {} : { originId: best.source }), ...(kind === 'transfer' ? { kind } : {}),
-      outboundLeg: out, returnLeg: back, distanceKm: out.distanceKm + back.distanceKm, driveHours: best.hours, handlingHours: loadHours + unloadHours,
-      startHours: best.start, endHours: best.finish,
-      phases: {
-        load: { startHours: best.start, endHours: departs }, outbound: { startHours: departs, endHours: arrives },
-        unload: { startHours: arrives, endHours: unloaded }, return: { startHours: unloaded, endHours: best.finish },
-      },
-      capacityUsed: best.load.use, capacityLimit: limitOf(best.type),
-      speedKmh: best.hours > 0 ? (out.distanceKm + back.distanceKm) / best.hours : best.type.averageSpeedKmh,
-    });
+  /** One round: a vehicle loads once at the source, serves the stops in order and returns. A single stop is the v0.6 trip. */
+  interface RoundSpec {
+    instanceId: string; type: VehicleType; source: string; kind: 'delivery' | 'transfer';
+    stops: { siteId: string; load: LoadLine[] }[]; allocation?: Allocation;
+  }
+  const rounds: RoundSpec[] = [];
+  const routing = scenario.settings.routing ?? DEFAULT_ROUTING;
+  const multiStop = routing.strategy !== 'single' && routing.maxStops > 1;
+  const ZERO_LEG: Trip['returnLeg'] = { status: 'road', geometry: [], distanceKm: 0, source: 'graph', hours: 0 };
+  const useOf = (lines: readonly LoadLine[]): CapacityUse => {
+    const u = { massKg: 0, volumeM3: 0, slots: 0 };
+    for (const l of lines) { const it = catalogue.get(l.itemId) as CatalogueItem; u.massKg += l.quantity * it.massKg; u.volumeM3 += l.quantity * it.volumeM3; u.slots += l.quantity * it.palletSlots; }
+    return u;
+  };
+  const merge = (lists: readonly (readonly LoadLine[])[]): LoadLine[] => {
+    const m = new Map<string, number>();
+    for (const list of lists) for (const l of list) m.set(l.itemId, (m.get(l.itemId) ?? 0) + l.quantity);
+    return [...m].map(([itemId, quantity]) => ({ itemId, quantity }));
+  };
+  /** Directed leg between two places of one round (source or sites), for the vehicle's speed; null when no road route exists. */
+  const legBetween = (a: string, b: string, type: VehicleType): Trip['outboundLeg'] | null => {
+    const direct = legs.get(legKey(a, b, type.maxSpeedKmh));
+    const reverse = legs.get(legKey(b, a, type.maxSpeedKmh));
+    const leg = direct ? direct.outbound : reverse ? reverse.inbound : undefined;
+    if (!leg) throw new PlanningError(`No route data between ${a} and ${b} (vehicle type ${type.name}); rounds need legs between sites.`);
+    return leg.status === 'unavailable' ? null : (leg as Trip['outboundLeg']);
+  };
+  const costOf = (type: VehicleType) => (a: string, b: string): number => {
+    if (a === b) return 0; // candidate moves may put one site twice in a route; `canHold` refuses those
+    const leg = legBetween(a, b, type);
+    return leg ? legHours(leg, type.averageSpeedKmh) : Infinity;
+  };
+
+  /** Writes the round's trips, one per stop, and its stock movements; starts when the vehicle and the stock allow. */
+  const commitRound = (spec: RoundSpec): void => {
+    const { type, source } = spec;
+    const total = merge(spec.stops.map((x) => x.load));
+    let start = availability.get(spec.instanceId) ?? 0;
+    if (source !== depotOf.id) {
+      for (const line of total) {
+        const t = earliestWithdrawal(ledger(source, line.itemId), line.quantity, start);
+        if (t === null) throw new PlanningError(`Hub ${source} never holds ${line.quantity} of ${line.itemId}`);
+        start = Math.max(start, t);
+      }
+    }
+    const outs = spec.stops.map((x, i) => legBetween(i === 0 ? source : (spec.stops[i - 1] as { siteId: string }).siteId, x.siteId, type) as Trip['outboundLeg']);
+    const back = legBetween((spec.stops[spec.stops.length - 1] as { siteId: string }).siteId, source, type) as Trip['returnLeg'];
+    const n = spec.stops.length;
+    let driveTotal = 0;
+    for (const o of outs) driveTotal += legHours(o, type.averageSpeedKmh);
+    driveTotal += legHours(back, type.averageSpeedKmh);
+    if (n === 1) driveTotal = legHours(outs[0] as Trip['outboundLeg'], type.averageSpeedKmh) + legHours(back, type.averageSpeedKmh); // same sum as v0.6
+    const finish = start + (loadHours + driveTotal + n * unloadHours);
+    if (!Number.isFinite(finish * 3600)) throw new PlanningError(`The driving time for vehicle type ${type.name} is too large to schedule; check its speeds.`);
+    availability.set(spec.instanceId, finish);
+    if (source !== depotOf.id) for (const line of total) ledger(source, line.itemId).events.push({ t: start, q: -line.quantity });
+    const roundId = `round-${rounds.indexOf(spec) + 1}`;
+    let clock = start;
+    let remaining = total;
+    for (const [i, stop] of spec.stops.entries()) {
+      const out = outs[i] as Trip['outboundLeg'];
+      const outHours = legHours(out, type.averageSpeedKmh);
+      const last = i === n - 1;
+      const departs = clock + (i === 0 ? loadHours : 0);
+      const arrives = Math.min(finish, departs + outHours);
+      const unloaded = Math.min(finish, arrives + unloadHours);
+      const legBack = last ? back : ZERO_LEG;
+      const backHours = last ? legHours(back, type.averageSpeedKmh) : 0;
+      const end = last ? finish : unloaded;
+      if (spec.kind === 'transfer') for (const line of stop.load) ledger(stop.siteId, line.itemId).events.push({ t: unloaded, q: line.quantity });
+      const drive = n === 1 ? driveTotal : outHours + backHours;
+      const onboard = remaining;
+      trips.push({
+        id: `trip-${trips.length + 1}`, vehicleInstanceId: spec.instanceId, siteId: stop.siteId, load: stop.load,
+        ...(source === depotOf.id ? {} : { originId: source }), ...(spec.kind === 'transfer' ? { kind: 'transfer' as const } : {}), ...(spec.allocation && i === 0 ? { allocation: spec.allocation } : {}),
+        ...(n > 1 ? { round: { id: roundId, index: i, count: n, fromId: i === 0 ? source : (spec.stops[i - 1] as { siteId: string }).siteId, onboard } } : {}),
+        outboundLeg: out, returnLeg: legBack, distanceKm: out.distanceKm + legBack.distanceKm, driveHours: drive, handlingHours: (i === 0 ? loadHours : 0) + unloadHours,
+        startHours: clock, endHours: end,
+        phases: {
+          load: { startHours: clock, endHours: departs }, outbound: { startHours: departs, endHours: arrives },
+          unload: { startHours: arrives, endHours: unloaded }, return: { startHours: unloaded, endHours: end },
+        },
+        capacityUsed: n === 1 ? useOf(stop.load) : useOf(onboard), capacityLimit: limitOf(type),
+        speedKmh: drive > 0 ? (out.distanceKm + legBack.distanceKm) / drive : type.averageSpeedKmh,
+      });
+      remaining = merge([remaining.map((l) => ({ itemId: l.itemId, quantity: l.quantity - (stop.load.find((x) => x.itemId === l.itemId)?.quantity ?? 0) })).filter((l) => l.quantity > 0)]);
+      clock = unloaded;
+    }
+  };
+  /** v0.6 trip writer: the best candidate as a round of one stop. */
+  const commit = (best: Choice, siteId: string, kind: 'delivery' | 'transfer', allocation?: Allocation): void => {
+    const spec: RoundSpec = { instanceId: best.instance.id, type: best.type, source: best.source, kind, stops: [{ siteId, load: best.load.lines }], ...(allocation ? { allocation } : {}) };
+    rounds.push(spec);
+    commitRound(spec);
   };
 
   // manual transfers depot -> hub come first: their arrivals make the hub stock that later loads depend on
@@ -200,10 +340,10 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
         const c = load ? candidate(u.type, u.source, load, u.out, u.back, true) : null;
         if (c) choices.push(c);
       }
-      const best = pick(choices);
-      if (!best) break;
-      commit(best, hub.id, 'transfer');
-      left -= best.load.units;
+      const picked = pick(choices, 'shortest-time', 2);
+      if (!picked) break;
+      commit(picked.best, hub.id, 'transfer');
+      left -= picked.best.load.units;
     }
     if (left > 0) {
       const why = usable.length === 0 ? (blocked ? `no road route (${blocked})` : `beyond the drive-time limit of ${tooFar.join(', ')}`)
@@ -247,6 +387,173 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
 
   const topPriority = (p: Pending): number => Math.min(...[...p.remaining.keys()].map((id) => catalogue.get(id)?.priority ?? DEFAULT_PRIORITY));
   // site priority, then the most urgent item still waiting there; ties keep queue order (site id)
+  /** Round time (hours, loading once, driving and unloading at every stop) and driving distance of a stop sequence; null if a leg has no route. */
+  const roundStats = (type: VehicleType, source: string, ids: readonly string[]): { hours: number; km: number } | null => {
+    let at = source;
+    let hours = loadHours + ids.length * unloadHours;
+    let km = 0;
+    for (const id of [...ids, source]) {
+      const leg = legBetween(at, id, type);
+      if (!leg) return null;
+      hours += legHours(leg, type.averageSpeedKmh);
+      km += leg.distanceKm;
+      at = id;
+    }
+    return { hours, km };
+  };
+  const roundOk = (type: VehicleType, source: string, ids: readonly string[]): boolean => {
+    if (ids.length > routing.maxStops) return false;
+    const st = roundStats(type, source, ids);
+    if (!st) return false;
+    if (routing.maxRoundHours !== undefined && st.hours > routing.maxRoundHours * (1 + 1e-9)) return false;
+    if (routing.maxRoundKm !== undefined && st.km > routing.maxRoundKm * (1 + 1e-9)) return false;
+    return true;
+  };
+  const fitsVehicle = (type: VehicleType, use: CapacityUse): boolean => {
+    const l = limitOf(type);
+    return use.massKg <= l.massKg * (1 + 1e-9) && (l.volumeM3 === null || use.volumeM3 <= l.volumeM3 * (1 + 1e-9)) && (l.slots === null || use.slots <= l.slots);
+  };
+  const WEIGHT: Record<number, number> = { 1: 0.5, 2: 1, 3: 2 };
+
+  /**
+   * Adds stops to the round that starts with the seed stop (SPEC 5.13): other waiting sites that the same vehicle can
+   * reach from the same source, with the stock still unreserved at a hub and the capacity still unused. The last stop may
+   * receive a partial delivery (split delivery). Mutates `spec` and the waiting demand.
+   */
+  const extendRound = (spec: RoundSpec, seed: Pending): void => {
+    const { type, source } = spec;
+    const stockLeft = (itemId: string, taken: ReadonlyMap<string, number>): number => (source === depotOf.id ? Infinity : eventualStock(ledger(source, itemId)) - (taken.get(itemId) ?? 0));
+    const takenOf = (): Map<string, number> => new Map(merge(spec.stops.map((x) => x.load)).map((l) => [l.itemId, l.quantity]));
+    const admit = (p: Pending, base: CapacityUse, taken: ReadonlyMap<string, number>): CandidateLoad | null => {
+      const wanted = new Map<string, number>();
+      for (const [id, q] of p.remaining) { const have = Math.min(q, stockLeft(id, taken)); if (have > 0) wanted.set(id, have); }
+      return wanted.size === 0 ? null : buildCandidateLoad(catalogue, wanted, type, base);
+    };
+    const eligible = (): Pending[] => queue.filter((p) => p !== seed && p.remaining.size > 0
+      && reach(p.site.id).usable.some((u) => u.type.id === type.id && u.source === source)).sort((a, b) => cmp(a.site.id, b.site.id));
+    const add = (p: Pending, load: CandidateLoad, pos: number): void => {
+      spec.stops.splice(pos, 0, { siteId: p.site.id, load: load.lines });
+      for (const line of load.lines) {
+        const left = (p.remaining.get(line.itemId) ?? 0) - line.quantity;
+        if (left < 0) throw new PlanningError('Invariant violated: over-allocation');
+        if (left === 0) p.remaining.delete(line.itemId); else p.remaining.set(line.itemId, left);
+      }
+      if (p.remaining.size === 0) queue.splice(queue.indexOf(p), 1);
+    };
+    const ids = (): string[] => spec.stops.map((x) => x.siteId);
+    const cost = costOf(type);
+    const strategy = routing.strategy;
+
+    if (strategy === 'nearest-neighbour') {
+      for (;;) {
+        let best: { p: Pending; load: CandidateLoad; h: number } | null = null;
+        const taken = takenOf();
+        const used = useOf(merge(spec.stops.map((x) => x.load)));
+        for (const p of eligible()) {
+          const load = admit(p, used, taken);
+          if (!load || !roundOk(type, source, [...ids(), p.site.id])) continue;
+          const h = cost(ids()[ids().length - 1] as string, p.site.id);
+          if (best === null || h < best.h - 1e-12) best = { p, load, h };
+        }
+        if (!best) break;
+        add(best.p, best.load, spec.stops.length);
+      }
+    } else if (strategy === 'cheapest-insertion' || strategy === 'priority-insertion') {
+      for (;;) {
+        let best: { p: Pending; load: CandidateLoad; pos: number; key: number } | null = null;
+        const taken = takenOf();
+        const used = useOf(merge(spec.stops.map((x) => x.load)));
+        for (const p of eligible()) {
+          const load = admit(p, used, taken);
+          if (!load) continue;
+          const ins = bestInsertion(source, ids(), p.site.id, cost, (seq) => roundOk(type, source, seq));
+          if (!ins) continue;
+          const key = ins.delta * (strategy === 'priority-insertion' ? (WEIGHT[p.site.priority] ?? 1) : 1);
+          if (best === null || key < best.key - 1e-12) best = { p, load, pos: ins.pos, key };
+        }
+        if (!best) break;
+        add(best.p, best.load, best.pos);
+      }
+    } else if (strategy === 'savings') {
+      const seedLoad = merge([spec.stops[0]?.load ?? []]);
+      const taken0 = takenOf();
+      const loads = new Map<string, CandidateLoad>();
+      const base = useOf(seedLoad);
+      for (const p of eligible()) {
+        const load = admit(p, { massKg: 0, volumeM3: 0, slots: 0 }, taken0);
+        const full = load && [...p.remaining].every(([id, q]) => (load.lines.find((l) => l.itemId === id)?.quantity ?? 0) === q); // whole-site deliveries only
+        if (load && full && fitsVehicle(type, { massKg: base.massKg + load.use.massKg, volumeM3: base.volumeM3 + load.use.volumeM3, slots: base.slots + load.use.slots })) loads.set(p.site.id, load);
+      }
+      const fits = (stopIds: readonly string[]): boolean => {
+        const parts = stopIds.map((id) => (id === seed.site.id ? seedLoad : (loads.get(id) as CandidateLoad).lines));
+        const total = merge(parts);
+        return fitsVehicle(type, useOf(total)) && total.every((l) => l.quantity <= stockLeft(l.itemId, new Map())) && roundOk(type, source, stopIds);
+      };
+      const routes = savingsRoutes(source, [seed.site.id, ...loads.keys()], cost, fits);
+      const mine = routes.find((r) => r.includes(seed.site.id)) ?? [seed.site.id];
+      const sequence = mine.map((id) => ({ siteId: id, load: id === seed.site.id ? (spec.stops[0] as { load: LoadLine[] }).load : (loads.get(id) as CandidateLoad).lines }));
+      for (const x of mine) if (x !== seed.site.id) add(queue.find((p) => p.site.id === x) as Pending, loads.get(x) as CandidateLoad, spec.stops.length);
+      spec.stops = sequence; // the savings order, with the same loads
+    }
+  };
+
+  /** Reorders and exchanges stops after construction, then replays the schedule; kept only if it is no worse. */
+  let improvement: ImproveStats | null = null;
+  const improve = (): void => {
+    const deliveries = rounds.filter((r) => r.kind === 'delivery');
+    if (deliveries.length === 0) return;
+    const before = computeMetrics(scenario, instances, trips, unallocated);
+    const savedTrips = trips.slice();
+    const savedAvail = new Map(availability);
+    const savedEvents = new Map([...ledgers].map(([k, l]) => [k, l.events.slice()]));
+    const savedRounds = rounds.slice(); // specs are never mutated after commit; rebuilt ones are new objects
+    const routes: Route<{ id: string; load: LoadLine[] }>[] = deliveries.map((r) => ({ depot: r.source, stops: r.stops.map((x) => ({ id: x.siteId, load: x.load })) }));
+    const holds = (ri: number, stops: readonly { id: string; load: LoadLine[] }[]): boolean => {
+      const r = deliveries[ri] as RoundSpec;
+      if (stops.length === 0) return true;
+      const total = merge(stops.map((x) => x.load));
+      if (!fitsVehicle(r.type, useOf(total))) return false;
+      const ids = stops.map((x) => x.id);
+      if (new Set(ids).size !== ids.length) return false; // one stop per site in a round
+      try { return roundOk(r.type, r.source, ids); } catch { return false; }
+    };
+    const result = improveRoutes(routes, (ri) => costOf((deliveries[ri] as RoundSpec).type), holds, 50);
+    improvement = result.stats;
+    const moves = result.stats.twoOpt + result.stats.relocate + result.stats.exchange + result.stats.interRelocate + result.stats.interExchange;
+    if (moves === 0) return;
+    const rebuilt = rebuild(deliveries, result.routes);
+    const restore = (): void => {
+      trips.length = 0; trips.push(...savedTrips);
+      for (const [k, v] of savedAvail) availability.set(k, v);
+      for (const [k, l] of ledgers) l.events = savedEvents.get(k) ?? [];
+      rounds.length = 0; rounds.push(...savedRounds);
+    };
+    try {
+      trips.length = 0;
+      for (const k of availability.keys()) availability.set(k, 0);
+      for (const l of ledgers.values()) l.events = [];
+      const order: RoundSpec[] = [];
+      for (const r of savedRounds) { const used = r.kind === 'transfer' ? r : rebuilt.get(r); if (used) order.push(used); }
+      rounds.length = 0; rounds.push(...order);
+      for (const r of order) commitRound(r);
+      const after = computeMetrics(scenario, instances, trips, unallocated);
+      const better = after.makespanHours < before.makespanHours - 1e-9 || (after.makespanHours <= before.makespanHours + 1e-9 && after.totalDriveHours < before.totalDriveHours - 1e-9);
+      if (!better) { restore(); improvement = { ...result.stats, passes: -result.stats.passes }; }
+    } catch (e) {
+      restore();
+      if (!(e instanceof PlanningError)) throw e;
+    }
+  };
+  /** Maps the improved routes back to round specs (same vehicle, source and allocation; stops replaced); emptied rounds are dropped. */
+  const rebuild = (deliveries: readonly RoundSpec[], routes: readonly Route<{ id: string; load: LoadLine[] }>[]): Map<RoundSpec, RoundSpec> => {
+    const out = new Map<RoundSpec, RoundSpec>();
+    for (const [i, r] of deliveries.entries()) {
+      const route = routes[i];
+      if (route && route.stops.length > 0) out.set(r, { ...r, stops: route.stops.map((x) => ({ siteId: x.id, load: x.load })) });
+    }
+    return out;
+  };
+
   const urgency = (a: Pending, b: Pending): number => a.site.priority - b.site.priority || topPriority(a) - topPriority(b);
 
   while (queue.length > 0) {
@@ -255,23 +562,26 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
     const { site, remaining } = next;
     const top = topPriority(next);
     const choices: Choice[] = [];
+    const skipped: { source: string; reason: string }[] = [];
     const { usable } = reach(site.id);
     for (const u of usable) {
       // a hub can give only what it holds or will receive; the rest of the demand waits for other sources
       let wanted: ReadonlyMap<string, number> = remaining;
+      let covers = true;
       if (u.source !== depotOf.id) {
         const capped = new Map<string, number>();
-        for (const [id, q] of remaining) { const have = Math.min(q, eventualStock(ledger(u.source, id))); if (have > 0) capped.set(id, have); }
+        for (const [id, q] of remaining) { const have = Math.min(q, eventualStock(ledger(u.source, id))); if (have > 0) capped.set(id, have); if (have < q) covers = false; }
         wanted = capped;
       }
       const load = buildCandidateLoad(catalogue, wanted, u.type);
-      if (!load) continue;
+      if (!load) { if (!skipped.some((x) => x.source === u.source)) skipped.push({ source: u.source, reason: wanted.size === 0 ? 'no stock of the requested items' : `${u.type.name} cannot carry a unit` }); continue; }
       const carriesTop = load.lines.some((line) => catalogue.get(line.itemId)?.priority === top);
-      const c = candidate(u.type, u.source, load, u.out, u.back, carriesTop);
+      const c = candidate(u.type, u.source, load, u.out, u.back, carriesTop, covers);
       if (c) choices.push(c);
     }
-    const best = pick(choices);
-    if (!best) {
+    const picked = pick(choices, policy, site.priority, skipped.filter((x) => !choices.some((c) => c.source === x.source)));
+    const best = picked?.best ?? null;
+    if (!best || !picked) {
       // nothing can be loaded for the rest: no source has the stock
       const where = [...new Set(usable.map((u) => u.source))].map(nameOfSource).join(', ');
       for (const [itemId, quantity] of remaining) unallocated.push({ siteId: site.id, itemId, quantity, reason: `no stock at ${where}` });
@@ -285,13 +595,17 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
       else remaining.set(line.itemId, left);
     }
     if (remaining.size === 0) queue.splice(queue.indexOf(next), 1);
-    commit(best, site.id, 'delivery');
+    const spec: RoundSpec = { instanceId: best.instance.id, type: best.type, source: best.source, kind: 'delivery', stops: [{ siteId: site.id, load: best.load.lines }], allocation: picked.allocation };
+    rounds.push(spec);
+    if (multiStop) extendRound(spec, next);
+    commitRound(spec);
   }
+  if (multiStop && routing.improve) improve();
 
   const metrics = computeMetrics(scenario, instances, trips, unallocated);
   if (metrics.estimatedTrips > 0) warnings.push(`${metrics.estimatedTrips} of ${trips.length} trips use straight-line estimates, not driving routes.`);
   if (unallocated.length > 0) warnings.push('Some demand is unallocated; the makespan covers assigned trips only.');
-  const plan: Plan = { trips, unallocated, warnings, scenarioRevision: revision, metrics };
+  const plan: Plan = { trips, unallocated, warnings, scenarioRevision: revision, metrics, ...(improvement ? { improvement } : {}) };
   checkInvariants(scenario, plan);
   return plan;
 }
@@ -304,6 +618,7 @@ export function checkInvariants(scenario: Scenario, plan: Plan): void {
   for (const u of plan.unallocated) bal.set(`${u.siteId}|${u.itemId}`, (bal.get(`${u.siteId}|${u.itemId}`) ?? 0) - u.quantity);
   for (const [k, v] of bal) if (v !== 0) throw new PlanningError(`Invariant violated: conservation ${k} off by ${v}`);
   checkStock(scenario, plan);
+  checkRounds(plan);
   const ids = new Set<string>();
   const lastEnd = new Map<string, number>();
   for (const t of plan.trips) {
@@ -311,7 +626,8 @@ export function checkInvariants(scenario: Scenario, plan: Plan): void {
     ids.add(t.id);
     const items = new Map(scenario.catalogue.map((i) => [i.id, i]));
     const c = { massKg: 0, volumeM3: 0, slots: 0 };
-    for (const line of t.load) { // recompute from the load lines, independent of the planner's own accounting
+    // a round loads once: the vehicle carries everything not yet delivered when it leaves for this stop
+    for (const line of t.round?.onboard ?? t.load) { // recompute from the load lines, independent of the planner's own accounting
       const it = items.get(line.itemId);
       if (!it) throw new PlanningError('Invariant violated: unknown item in load');
       c.massKg += line.quantity * it.massKg; c.volumeM3 += line.quantity * it.volumeM3; c.slots += line.quantity * it.palletSlots;
@@ -330,6 +646,31 @@ export function checkInvariants(scenario: Scenario, plan: Plan): void {
     }
     if (clock !== t.endHours) throw new PlanningError('Invariant violated: trip phases');
     if (!Number.isFinite(t.endHours) || t.endHours < t.startHours) throw new PlanningError('Invariant violated: schedule');
+  }
+}
+
+/** Round structure: chained trips of one vehicle and source, and the load state at every stop (SPEC 5.13). */
+function checkRounds(plan: Plan): void {
+  const groups = new Map<string, Trip[]>();
+  for (const t of plan.trips) if (t.round) groups.set(t.round.id, [...(groups.get(t.round.id) ?? []), t]);
+  for (const [id, list] of groups) {
+    list.sort((a, b) => (a.round?.index ?? 0) - (b.round?.index ?? 0));
+    const first = list[0] as Trip;
+    if (list.length !== first.round?.count || list.some((t, i) => t.round?.index !== i || t.round?.count !== list.length)) throw new PlanningError(`Invariant violated: round ${id} is incomplete`);
+    const carried = new Map<string, number>(first.round?.onboard.map((l) => [l.itemId, l.quantity]));
+    for (const [i, t] of list.entries()) {
+      if (t.vehicleInstanceId !== first.vehicleInstanceId || t.originId !== first.originId) throw new PlanningError(`Invariant violated: round ${id} changes vehicle or source`);
+      if (i > 0 && (t.startHours !== (list[i - 1] as Trip).endHours || t.round?.fromId !== (list[i - 1] as Trip).siteId)) throw new PlanningError(`Invariant violated: round ${id} is not chained`);
+      const onboard = new Map(t.round?.onboard.map((l) => [l.itemId, l.quantity]));
+      for (const [item, q] of carried) if ((onboard.get(item) ?? 0) !== q) throw new PlanningError(`Invariant violated: load state of round ${id} at stop ${i + 1}`);
+      if (onboard.size !== carried.size) throw new PlanningError(`Invariant violated: load state of round ${id} at stop ${i + 1}`);
+      for (const l of t.load) {
+        const left = (carried.get(l.itemId) ?? 0) - l.quantity;
+        if (left < 0) throw new PlanningError(`Invariant violated: round ${id} delivers more ${l.itemId} than it carries`);
+        if (left === 0) carried.delete(l.itemId); else carried.set(l.itemId, left);
+      }
+    }
+    if (carried.size > 0) throw new PlanningError(`Invariant violated: round ${id} returns with cargo`);
   }
 }
 
@@ -368,10 +709,9 @@ function checkStock(scenario: Scenario, plan: Plan): void {
     events.set(k, list);
   };
   for (const t of plan.trips) {
-    for (const l of t.load) {
-      if (isTransfer(t)) push(t.siteId, l.itemId, t.phases.unload.endHours, l.quantity);
-      else if (t.originId !== undefined) push(t.originId, l.itemId, t.startHours, -l.quantity);
-    }
+    for (const l of t.load) if (isTransfer(t)) push(t.siteId, l.itemId, t.phases.unload.endHours, l.quantity);
+    // the whole round load leaves the source when the round starts (its first stop)
+    if (!isTransfer(t) && t.originId !== undefined && (t.round === undefined || t.round.index === 0)) for (const l of t.round?.onboard ?? t.load) push(t.originId, l.itemId, t.startHours, -l.quantity);
   }
   const initial = new Map<string, number>();
   for (const hub of scenario.hubs ?? []) for (const l of hub.stock) initial.set(`${hub.id}|${l.itemId}`, l.quantity);

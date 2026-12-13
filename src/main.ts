@@ -10,6 +10,7 @@ import { createPlayback } from './ui/playback-controller';
 import { createAnalysisView } from './ui/analysis-view';
 import { createCaseStudy } from './ui/case-study';
 import { createCompareView } from './ui/compare-view';
+import { createResilienceView } from './ui/resilience-view';
 import { createResults } from './ui/results';
 import { createServicePanel } from './ui/service-panel';
 import { createEditor } from './ui/scenario-editor';
@@ -31,11 +32,10 @@ async function confirmDiscard(what: string): Promise<boolean> {
     { label: 'Cancel', value: 'cancel' }, { label: 'Continue', value: 'ok', primary: true }])) === 'ok';
 }
 
-function showDisclaimer(): void {
-  void dialog('Preview for planning and education only', [
-    h('p', {}, 'ReliefFlow is a preliminary planning and education tool, not a validated operational routing, dispatch or load-planning system. Do not use it for navigation, heavy-vehicle routing or safety-critical decisions.'),
-    h('p', {}, 'Example data is fictional. Straight-line estimates are not roads, and car road routes do not prove truck, bridge or flood-road access.'),
-    h('p', {}, 'The road network is a passenger-car extract of OpenStreetMap for Southeast Finland. It does not check vehicle size or weight, turn restrictions, traffic, or the real condition of any road. Closures are your own assumptions.'),
+function showAbout(): void {
+  void dialog('About ReliefFlow', [
+    h('p', {}, 'ReliefFlow is an experimental humanitarian logistics planning and analysis application. It plans deliveries from depots and hubs on a built-in road network and measures the result.'),
+    h('p', {}, 'Limitations: the models and the bundled fictional scenarios are not operationally validated. Road routes are passenger-car routes without vehicle size, weight or turn restrictions, so they do not establish truck or bridge access. Closures and demand are your own assumptions.'),
     h('p', {}, 'Road data © OpenStreetMap contributors, ',
       h('a', { href: 'https://opendatacommons.org/licenses/odbl/1-0/', target: '_blank', rel: 'noopener' }, 'Open Database License 1.0'), '. ',
       h('a', { href: 'data/README.txt', target: '_blank', rel: 'noopener' }, 'About the data file'), '.'),
@@ -63,6 +63,7 @@ const service = createServicePanel($('service'), app, map);
 createPlayback($('playback'), app, map, (frame, time) => { results.updateLive(frame); service.update(time); });
 const analysis = createAnalysisView($('analysis'), app);
 const compare = createCompareView($('compare'), app, { exportScenario: exportFile, confirmDiscard });
+const resilience = createResilienceView($('resilience'), app, map);
 const caseStudy = createCaseStudy($('app'), app, map, { setView: (v) => setView(v), confirmDiscard });
 
 // ---- toolbar ----
@@ -73,7 +74,7 @@ const modeSel = h('select', { id: 'mode', 'aria-label': 'Routing mode' },
 const unavail = h('label', { class: 'check small', hidden: true }, h('input', { type: 'checkbox', id: 'unavail' }), 'If no road route, use hypothetical straight line');
 const nameEl = h('span', { class: 'scenario-name' });
 $('toolbar').append(
-  h('div', { class: 'brand' }, h('span', { class: 'logo', 'aria-hidden': 'true' }, icon('route', 18)), h('strong', {}, 'ReliefFlow'), h('button', { type: 'button', class: 'disclaimer', 'aria-haspopup': 'dialog', onclick: showDisclaimer }, 'Education only'), nameEl),
+  h('div', { class: 'brand' }, h('span', { class: 'logo', 'aria-hidden': 'true' }, icon('route', 18)), h('strong', {}, 'ReliefFlow'), h('button', { type: 'button', class: 'disclaimer', 'aria-haspopup': 'dialog', onclick: showAbout }, 'About'), nameEl),
   h('div', { class: 'toolbar-mid' }, h('label', { class: 'visually-hidden', for: 'mode' }, 'Routing mode'), modeSel, unavail),
   h('div', { class: 'toolbar-end' }, planBtn, cancelBtn, createThemeSwitch()));
 
@@ -111,7 +112,7 @@ planBtn.addEventListener('click', () => {
 });
 
 // ---- views ----
-const VIEWS = [['plan', 'Planning'], ['playback', 'Playback'], ['analysis', 'Analysis'], ['compare', 'Comparison']] as const;
+const VIEWS = [['plan', 'Planning'], ['playback', 'Playback'], ['analysis', 'Analysis'], ['compare', 'Comparison'], ['resilience', 'Resilience']] as const;
 type View = (typeof VIEWS)[number][0];
 const viewButtons = VIEWS.map(([id, label]) => [id, h('button', { type: 'button', class: 'tab', onclick: () => setView(id) }, label)] as const);
 $('views').append(...viewButtons.map(([, b]) => b));
@@ -121,12 +122,14 @@ function setView(view: View): void {
   for (const [id, b] of viewButtons) b.setAttribute('aria-current', id === view ? 'page' : 'false');
   $('results').hidden = view === 'playback';
   $('service').hidden = view !== 'playback';
-  $('sheet').hidden = view !== 'analysis' && view !== 'compare';
+  $('sheet').hidden = view !== 'analysis' && view !== 'compare' && view !== 'resilience';
   $('analysis').hidden = view !== 'analysis';
   $('compare').hidden = view !== 'compare';
+  $('resilience').hidden = view !== 'resilience';
   service.setActive(view === 'playback');
   analysis.setActive(view === 'analysis');
   compare.setActive(view === 'compare');
+  resilience.setActive(view === 'resilience');
 }
 setView('plan');
 

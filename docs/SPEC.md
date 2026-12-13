@@ -4,7 +4,7 @@ Version 0.4 (in development) | 2026-12-11. §1 to §5.3 describe the v0.1 baseli
 
 ## 1. Purpose and boundaries
 
-ReliefFlow is an independent, public, browser-based humanitarian logistics playground for education and preliminary practical relief planning. It models civilian supplies delivered from warehouses to shelters, villages and distribution sites. It is not a navigation, certified vehicle-loading, dispatch, or safety-critical decision system. All example facilities and cargo values are fictional planning assumptions. Do not copy requirements, code, business data or terminology from other projects.
+ReliefFlow is an independent, public, browser-based, experimental humanitarian logistics planning and analysis application. It models civilian supplies delivered from warehouses to shelters, villages and distribution sites. It is not a navigation, certified vehicle-loading, dispatch, or safety-critical decision system. All example facilities and cargo values are fictional planning assumptions. Do not copy requirements, code, business data or terminology from other projects.
 
 The first release is usable without a manual: open the example, edit a site, fleet or cargo, click Plan, inspect the loads, routes and time, play back the planned deliveries on the map, and export the scenario. English first; Finnish later. Desktop first, usable on landscape tablets. No account, backend, database, analytics, tracking, paid dependency, API secret or server-side code. GitHub Pages static deployment. The user owns the data locally; routing and map services receive relevant requests. Show this limitation before routing real coordinates; offer estimate-only routing.
 
@@ -14,7 +14,7 @@ MVP requirements are authoritative. Later stages are not prerequisites for relea
 
 | ID | MVP requirement |
 |---|---|
-| R-01 | Show Leaflet map with OSM attribution and fictional Finnish flood-relief example loaded on first visit. Provide clear reset/example/new controls; recover if storage unavailable. |
+| R-01 | Show Leaflet map with OSM attribution and fictional Finnish preparedness example loaded on first visit. Provide clear reset/example/new controls; recover if storage unavailable. |
 | R-02 | Create, name, move and delete delivery sites and a single depot (click map or edit coordinates). Select site to inspect and edit its demand. A depot may be absent in an incomplete draft, but Plan requires exactly one. |
 | R-03 | Editable starter catalogue and custom cargo units with name, unit label, mass kg, volume m³, pallet positions per unit; positive finite mass and volume, nonnegative integer slots. No fractional quantities. Deletion of referenced items must be prevented or explicitly resolved. |
 | R-04 | Define fleet types, counts, payload kg, cargo volume m³, pallet positions and average speed km/h. Weight capacity required; volume and slot limits may be independently null (not modelled); zero slots means no slot-bearing cargo. Show omitted constraints. Count zero means unavailable. |
@@ -93,7 +93,7 @@ Comparison and fleet sensitivity (one vehicle type, at most 21 counts) never cal
 
 Scenario schema version 2 (`docs/schemas/scenario-v2.schema.json`) adds item and site `priority` and the two handling settings. Version 1 input stays accepted: it is validated against the unchanged v1 schema, then migrated with priority 2 and zero handling. Export writes version 2. Browser data written by v0.1 is read and never modified; v0.2 writes under new keys; unreadable values are kept aside.
 
-Two fictional examples are selectable: the small flood exercise (default) and the Southeast Finland regional exercise. The original version 1 file of the latter is kept unchanged as a compatibility fixture. The education-only notice stays reachable at all supported widths.
+Two fictional examples are selectable: the small introductory preparedness exercise (default) and the Southeast Finland regional exercise. The original version 1 file of the latter is kept unchanged as a compatibility fixture (`tests/fixtures/southeast-finland-v1.json`). An About dialog with a concise limitations statement stays reachable at all supported widths.
 
 Not in v0.2: multiple depots, finite inventory, multi-echelon distribution, road closures, alternative routing, geographical coverage grids (v0.3), cargo repacking, convoys, optimisation solvers, backend or accounts.
 
@@ -140,6 +140,73 @@ Acceptance: hand-calculated fixtures match all three (tests/unit/measures.test.t
 - Unmet reasons: no stock, no road route, beyond the drive-time limit, no vehicle with capacity.
 - Invariants checked after planning: stock never negative; per item, source + in transit + hubs + delivered is constant; every vehicle returns to its home. A scenario without hubs plans exactly as in v0.5.
 
+### 5.12 v0.6.1 source allocation policies (owner brief, 2026-12-11)
+
+Scenario schema 5 adds `settings.allocationPolicy`. Absent means `shortest-time`, the v0.6 rule, which stays the default so every earlier scenario plans exactly as before (golden tests). A policy decides which source (depot or hub) and which vehicle serve the site chosen by priority. Candidates already respect stock (ledger of arrivals and withdrawals), vehicle capacity, drive-time limits and vehicle availability (the earliest-free instance of each type), so no policy can reserve stock or vehicle time twice; `checkInvariants` still verifies every plan.
+
+| Policy | Ranking (lower is better) |
+|---|---|
+| `shortest-time` | One-way drive of the source; ties by source id, then the usual load preference |
+| `shortest-feasible` | As above, restricted to sources whose stock covers the whole remaining demand when any does |
+| `earliest-delivery` | Loading + one-way drive + unloading from time 0, ignoring queues and existing assignments |
+| `earliest-completion` | Time the vehicle is back, using its availability, stock timing, loading, both drives and unloading |
+| `capacity-aware` | Return time divided by kg carried |
+| `priority-weighted` | Return time divided by kg^a, a = 0, 0.5, 1 for site priority 1, 2, 3 |
+| `load-balanced` | Mean time the source's vehicles are busy until, plus the one-way drive |
+
+Except for the first three policies, candidates carrying the site's most urgent item rank first, as in v0.6. Each delivery trip records the policy, the chosen source, a reason and up to six rejected alternatives with reasons (`Trip.allocation`; plans are not persisted). Transfers use the baseline. All policies are greedy heuristics without an optimality guarantee.
+
+Acceptance: the Southeast Finland hub experiment (same demand, 28 vehicles, road conditions; no hubs, hubs with shortest-time, hubs with earliest-completion) is computed on demand, never stored (`application/experiment.ts`, Comparison view).
+
+### 5.13 v0.7 multi-stop delivery rounds (owner brief, 2026-12-11)
+
+`settings.routing = {strategy, maxStops, maxRoundHours?, maxRoundKm?, improve}`. Absent or `single` keeps every earlier plan identical (golden tests). With another strategy a vehicle loads once at its source, serves up to `maxStops` sites in order and returns after the last one. A round is stored as a chain of trips, one per stop, sharing `Trip.round = {id, index, count, fromId, onboard}`; `onboard` is the cargo still on the vehicle when it leaves `fromId`, so capacity, conservation and unload amounts are checked at every stop (`checkInvariants`, `checkRounds`). Hub stock for the whole round is withdrawn when the round starts. A stop may receive a partial delivery; the remainder is served by a later trip or round.
+
+| Strategy | Construction |
+|---|---|
+| `single` | One site per trip (baseline) |
+| `nearest-neighbour` | Add the feasible unserved site nearest to the last stop |
+| `savings` | Clarke-Wright savings merge of single-stop routes |
+| `cheapest-insertion` | Insert the site where it adds the least driving time |
+| `priority-insertion` | As above with the added time weighted 0.5, 1, 2 for priority 1, 2, 3 |
+
+Limits per round: stops, hours, kilometres, vehicle capacity, hub drive limit; a site appears once per round. Optional local search (`improve`) applies 2-opt, relocate, exchange and inter-round relocate/exchange (same source only) to the routes, replans the schedule and keeps the result only if the final delivery is not later and driving time is lower; otherwise it is discarded and reported. Costs are road-network travel times between sites (one-to-many routing per origin).
+
+Relation to the literature: a single-source round is a capacitated VRP (CVRP); several vehicle types with different capacities make it a heterogeneous fleet VRP (HFVRP); hubs and the depot as sources make it multi-depot (MDVRP); partial deliveries over several rounds correspond to a split-delivery VRP (SDVRP). ReliefFlow solves these with greedy construction and local search. **No solution is claimed optimal.** `domain/vrp.ts` holds exact reference solvers for tiny instances only (Held-Karp up to 12 stops; exhaustive CVRP up to 10 customers), used in tests to measure the heuristic gap (seeded random instances: savings 1.2 % mean gap, 0.34 % after local search).
+
+Acceptance: the rounds experiment (Comparison view, computed on demand) plans Southeast Finland with single stops and four strategies on the full and a quarter fleet. Multi-stop is not always better: see CHANGELOG v0.7.0.
+
+### 5.14 v0.8 stochastic disruption and resilience (owner brief, 2026-12-11)
+
+Scenario schema 5 gains an optional `uncertainty` block (`Uncertainty`): two seeds, a number of realizations (1 to 500) and any of the disruption models below. The block does not change any plan, so it never makes a plan stale. A simulation plans the same scenario once undisturbed (the baseline) and once per realization, on the built-in road network only (road mode, inside the data area), and reports the outcomes.
+
+**Randomness.** Every draw is a pure function of (seed, realization index, name of the thing drawn), computed by a keyed hash (`keyedUniform`, `keyedNormal`); there is no generator state. Consequences, each covered by a test: the result is the same for any number of workers and any order of evaluation; the same seeds repeat a run exactly; two configurations that contain the same link, vehicle or leg meet the same draw (matched realizations); a configuration with more vehicles of a type meets the same failures for the vehicles both have. The **simulation seed** selects the realizations. The **scenario seed** fixes structure that exists before any realization: where generated zones are centred. Changing it moves the zones; changing the simulation seed does not.
+
+| Model | Draw | Effect |
+|---|---|---|
+| Independent road failures | Per candidate link (one road section per `sectionKm` along the routes of every origin to every site, plus every bridge, carriageways within 300 m merged) | Closes the link; same-named parallel carriageways close with it |
+| Named critical links | Per link, own probability | Closes the link |
+| Correlated zones (circles) | One draw per zone; if hit, each candidate link inside the radius with probability `share` | Closes it, or slows it to `factor` of normal speed |
+| Region-wide speed reduction | One draw; factor uniform in a range | All driving times divided by the factor |
+| Travel-time variation | Per leg, lognormal, mean 1 | Multiplies the leg's driving time; distances unchanged |
+| Handling variation | One lognormal factor per realization, mean 1 | Multiplies loading and unloading minutes |
+| Demand variation | Per demand line, lognormal, mean 1 | Rounded to whole units |
+| Vehicle unavailability | Per vehicle | Removed from the fleet |
+| Hub inventory loss | Per hub | Stock multiplied by `1 - loss` |
+| Facility unavailability | Per site, per hub | A site closure (reason shown in results); a hub empties, its based vehicles and incoming transfers are removed |
+
+Each disruption unit is drawn once per realization and holds for the whole plan. Zones are circles around route sections; arbitrary polygons are not implemented.
+
+**Failed realizations.** A realization whose plan cannot be made is listed with its error and counts as no service (nothing delivered, every unit waits the whole horizon, time to 90 % not reached) in every statistic. None is dropped.
+
+**Measures per realization:** final delivery time, time to 90 % (all units and priority 1), waiting proxy, undelivered units within the horizon, worst-served site share, per-site delivered share. **Over realizations:** mean, standard deviation of the existing values, median, 90th and 95th percentile (nearest rank), worst case, mean of the worst 5 % (CVaR 95), probability that 90 % is delivered within the horizon (all units, priority 1), probability that everything is, expected undelivered units, per-site probability of full service and of no delivery. A time that was not reached is a censored value, ranked above every number; a quantile that falls in the censored part is reported as "not reached". The association table ("what went with the worst outcomes") compares mean waiting proxy with and without an event in the sample; it is not a causal estimate.
+
+**Matched comparison** (`simulateMatched`): two configurations on identical disruptions, with the mean paired difference, a normal-approximation 95 % interval and the count of realizations where B is better, equal or worse.
+
+**Critical links** (`criticalLinks`): every candidate link is closed alone and screened by the change in the best driving time from the origins to each site (fastest active vehicle; sites with no road route left are "cut off"); the worst few (default 8, by units cut off, then unit-hours of delay) are then planned in full with only that closure. Screening is a proxy and says nothing about the schedule; the full plans are the evidence.
+
+**Execution.** Work is split into small tasks run by a pool of Web Workers (at most four, one core left for the page), each holding the road graph. Results are collected by realization index. Progress is reported per realization; cancelling terminates the workers that are running a task and discards that run. Limits: 500 realizations, 400 candidate links, 20 named links, 10 zones. Cost on the Southeast Finland exercise: about 0.5 s (depot only) to 1.5 s (hubs) per realization in one thread (see CHANGELOG).
+
 ## 6. Architecture and technology
 
 TypeScript strict, vanilla HTML/CSS, Vite, Leaflet, npm, Vitest, JSON Schema validation (Ajv or a single small equivalent with schema as source of truth), ESLint, optional limited Playwright browser tests. No framework, store library, backend, Docker, WASM or solver in MVP. Current supported Node LTS compatible with chosen packages; commit package-lock.json and document exact major/minimum. Use relative/base-aware asset URLs including example JSON and Leaflet markers; test under repository path. No inline secret or CDN script dependency required. Domain has no DOM, browser storage, Leaflet, clock, fetch or global state dependencies; pass route data and inputs explicitly. Application orchestrates; infrastructure handles networking and persistence; UI renders and collects events. Pure algorithms are candidates for eventual Rust/WASM port, but no interop abstraction until warranted.
@@ -149,7 +216,7 @@ reliefflow/
   AGENTS.md CLAUDE.md README.md REQUIREMENTS.md ARCHITECTURE.md
   ROADMAP.md REVIEW.md AUDIT.md CHANGELOG.md LICENSE
   docs/SPEC.md docs/schemas/scenario.schema.json docs/REFERENCES.md
-  public/examples/flood-relief.json
+  public/examples/intro-preparedness.json
   src/main.ts
   src/domain/{model,validation,load-planner,scheduler,metrics,playback}.ts
   src/application/planner.ts

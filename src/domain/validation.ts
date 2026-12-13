@@ -3,7 +3,8 @@ import schemaV1 from '../../docs/schemas/scenario.schema.json';
 import schemaV2 from '../../docs/schemas/scenario-v2.schema.json';
 import schemaV3 from '../../docs/schemas/scenario-v3.schema.json';
 import schemaV4 from '../../docs/schemas/scenario-v4.schema.json';
-import { migrateV1, migrateV2, migrateV3, type ScenarioV1, type ScenarioV2, type ScenarioV3 } from './migration';
+import schemaV5 from '../../docs/schemas/scenario-v5.schema.json';
+import { migrateV1, migrateV2, migrateV3, migrateV4, type ScenarioV1, type ScenarioV2, type ScenarioV3, type ScenarioV4 } from './migration';
 import { LIMITS, SCHEMA_VERSION, type Scenario } from './model';
 
 const ajv = new Ajv2020({ allErrors: true, strict: false });
@@ -11,6 +12,7 @@ const validateV1 = ajv.compile(schemaV1);
 const validateV2 = ajv.compile(schemaV2);
 const validateV3 = ajv.compile(schemaV3);
 const validateV4 = ajv.compile(schemaV4);
+const validateV5 = ajv.compile(schemaV5);
 
 export type ValidationResult = { ok: true; scenario: Scenario } | { ok: false; errors: string[] };
 
@@ -59,6 +61,12 @@ export function semanticErrors(s: Scenario): string[] {
   const closures = s.closures ?? [];
   for (const d of findDuplicates(closures.map((c) => c.id))) errs.push(`Duplicate closure id: ${d}`);
   for (const c of closures) if (c.kind === 'site' && !s.sites.some((x) => x.id === c.siteId)) errs.push(`Closure ${c.id}: unknown site ${c.siteId}`);
+  const u = s.uncertainty;
+  if (u) {
+    for (const d of findDuplicates((u.critical ?? []).map((c) => c.id))) errs.push(`Duplicate critical link id: ${d}`);
+    for (const d of findDuplicates((u.zones ?? []).map((z) => z.id))) errs.push(`Duplicate zone id: ${d}`);
+    if (u.regionalSpeed && u.regionalSpeed.factorMin > u.regionalSpeed.factorMax) errs.push('Regional speed: the lowest factor is above the highest');
+  }
   const items = new Set(s.catalogue.map((i) => i.id));
   let total = 0;
   for (const site of s.sites) {
@@ -84,11 +92,12 @@ const versionOf = (data: unknown): unknown =>
  */
 export function validateScenario(data: unknown): ValidationResult {
   const version = versionOf(data);
-  const validator = version === 1 ? validateV1 : version === 2 ? validateV2 : version === 3 ? validateV3 : validateV4;
+  const validator = version === 1 ? validateV1 : version === 2 ? validateV2 : version === 3 ? validateV3 : version === 4 ? validateV4 : validateV5;
   if (!validator(data)) return { ok: false, errors: schemaErrors(validator) };
-  const scenario = version === 1 ? migrateV3(migrateV2(migrateV1(data as unknown as ScenarioV1)))
-    : version === 2 ? migrateV3(migrateV2(data as unknown as ScenarioV2))
-    : version === 3 ? migrateV3(data as unknown as ScenarioV3)
+  const scenario = version === 1 ? migrateV4(migrateV3(migrateV2(migrateV1(data as unknown as ScenarioV1))))
+    : version === 2 ? migrateV4(migrateV3(migrateV2(data as unknown as ScenarioV2)))
+    : version === 3 ? migrateV4(migrateV3(data as unknown as ScenarioV3))
+    : version === 4 ? migrateV4(data as unknown as ScenarioV4)
     : (data as unknown as Scenario);
   const errors = semanticErrors(scenario);
   return errors.length > 0 ? { ok: false, errors } : { ok: true, scenario };
@@ -104,8 +113,8 @@ export function parseScenarioText(text: string): ValidationResult {
     return { ok: false, errors: ['Not valid JSON'] };
   }
   const version = versionOf(data);
-  if (version !== undefined && version !== 1 && version !== 2 && version !== 3 && version !== SCHEMA_VERSION) {
-    return { ok: false, errors: ['Unsupported schemaVersion (this app reads versions 1 to 4)'] };
+  if (version !== undefined && version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== SCHEMA_VERSION) {
+    return { ok: false, errors: ['Unsupported schemaVersion (this app reads versions 1 to 5)'] };
   }
   return validateScenario(data);
 }

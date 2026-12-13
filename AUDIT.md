@@ -34,7 +34,7 @@ Architecture drift, dead code, duplicated sources of truth, dependency licences 
 
 ## v0.2.0 release acceptance (2026-12-03, same machine and toolchain)
 
-- Southeast Finland file (public/examples/reliefflow-southeast-finland-exercise.json): imports as version 1; with zero handling it reproduces the v0.1.0 planner exactly (58 trips, nothing unallocated). The v2 example (30 min loading, 20 min unloading, priorities): 62 trips, 1,947 units and 281,435 kg delivered, nothing unallocated, final delivery 13 h 32 min, fleet completion 15 h 38 min, 9,432 km straight-line.
+- Southeast Finland file (tests/fixtures/southeast-finland-v1.json): imports as version 1; with zero handling it reproduces the v0.1.0 planner exactly (58 trips, nothing unallocated). The v2 example (30 min loading, 20 min unloading, priorities): 62 trips, 1,947 units and 281,435 kg delivered, nothing unallocated, final delivery 13 h 32 min, fleet completion 15 h 38 min, 9,432 km straight-line.
 - Variants: reduced fleet (7 vehicles) 63 trips, completion 28 h 38 min; expanded fleet (32 vehicles) 67 trips, completion 9 h 32 min. Heavy-truck sensitivity 1 to 8: completion 22 h 20 min down to 9 h 48 min. No routing requests.
 - `npm run check` passed (105 unit tests); `npm run e2e` 70/70; axe-core (wcag2a/aa, wcag21a/aa, best-practice) 64 passes, 0 violations. axe does not decide contrast over every translucent surface.
 - Screenshots of the four views in light and dark at 1440x860, 1280x720, 1024x768 and 820x1180 inspected.

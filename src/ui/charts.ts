@@ -96,3 +96,38 @@ export function stepChart(series: Series, endHours: number, unit: string): HTMLE
         h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Time'), h('th', { scope: 'col' }, 'Delivered'), requested === null ? null : h('th', { scope: 'col' }, 'Remaining'))),
         h('tbody', {}, ...rows)))));
 }
+
+const BINS = 10;
+/**
+ * Histogram of a simulated metric. `null` values (event not reached) get their own bar, because they are results.
+ * The dashed line marks the undisturbed baseline when there is one.
+ */
+export function histogram(values: readonly (number | null)[], baseline: number | null, unit: string): HTMLElement {
+  const real = values.filter((v): v is number => v !== null);
+  const missing = values.length - real.length;
+  if (values.length === 0) return h('p', { class: 'muted' }, 'No values to chart.');
+  const lo = Math.min(...real, ...(baseline === null ? [] : [baseline]));
+  const hi = Math.max(...real, ...(baseline === null ? [] : [baseline]));
+  const span = hi > lo ? hi - lo : 1;
+  const counts = Array.from({ length: BINS }, () => 0);
+  for (const v of real) counts[Math.min(BINS - 1, Math.floor(((v - lo) / span) * BINS))]++;
+  const bars = [...counts, ...(missing > 0 ? [missing] : [])];
+  const top = Math.max(...bars, 1);
+  const width = W - M.left - M.right;
+  const slot = width / bars.length;
+  const y = (v: number): number => M.top + (1 - v / top) * (H - M.top - M.bottom);
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': `Histogram of ${values.length} values in ${unit}: ${real.length} with a value${missing > 0 ? `, ${missing} without` : ''}${baseline === null ? '' : `; undisturbed value ${fmtNum(baseline, 1)}`}. The same numbers are in the table above.` });
+  for (const f of [0, 0.5, 1]) svg.append(s('line', { x1: M.left, x2: W - M.right, y1: y(top * f), y2: y(top * f), class: 'grid' }), s('text', { x: M.left - 6, y: y(top * f) + 4, 'text-anchor': 'end' }, fmtNum(top * f, 0)));
+  bars.forEach((n, i) => {
+    const isMissing = missing > 0 && i === bars.length - 1;
+    svg.append(s('rect', { x: M.left + i * slot + 1, y: y(n), width: Math.max(1, slot - 2), height: H - M.bottom - y(n), class: isMissing ? 'bar missing' : 'bar' }));
+    if (n > 0) svg.append(s('text', { x: M.left + i * slot + slot / 2, y: y(n) - 3, 'text-anchor': 'middle' }, String(n)));
+  });
+  for (const f of [0, 0.5, 1]) svg.append(s('text', { x: M.left + f * (slot * BINS), y: H - 8, 'text-anchor': f === 0 ? 'start' : f === 1 ? 'end' : 'middle' }, fmtNum(lo + span * f, 1)));
+  if (missing > 0) svg.append(s('text', { x: M.left + BINS * slot + slot / 2, y: H - 8, 'text-anchor': 'middle' }, 'none'));
+  if (baseline !== null) {
+    const bx = M.left + ((baseline - lo) / span) * (slot * BINS);
+    svg.append(s('line', { x1: bx, x2: bx, y1: M.top, y2: H - M.bottom, class: 'cursor baseline' }));
+  }
+  return h('div', {}, legend([['bar-key', `Realizations (${unit})`], ...(baseline === null ? [] : [['baseline-key', 'Undisturbed plan'] as [string, string]])]), svg as unknown as HTMLElement);
+}

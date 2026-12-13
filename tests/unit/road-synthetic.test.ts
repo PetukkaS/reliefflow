@@ -241,10 +241,10 @@ describe('planning on the road graph', () => {
     const run = (fleet: Scenario['fleet']) => runPlan({ ...s, fleet }, 1, { provider: createRoadNetworkProvider(counting, [], []), cache: newRouteCache(), signal: new AbortController().signal });
     const t = (id: string, max: number) => truck(id, 1, 1000, 100, 100, 50, max);
     await run([t('t1', 60), t('t2', 60), t('t3', 60)]);
-    expect(calls.filter((c) => c.op === 'route')).toHaveLength(2); // out and back, one speed
+    expect(calls.filter((c) => c.op === 'routes')).toHaveLength(2); // one search from each end, one speed
     calls.length = 0;
     const out = await run([t('t1', 60), t('t2', 90), t('t3', 60)]);
-    expect(calls.filter((c) => c.op === 'route')).toHaveLength(4); // two speeds
+    expect(calls.filter((c) => c.op === 'routes')).toHaveLength(4); // two speeds
     expect([...out.legs.keys()].sort()).toEqual([legKey('depot', 'c', 60), legKey('depot', 'c', 90)]);
     expect(out.stats.roadLegs).toBe(2); // statistics count each connection once
   });

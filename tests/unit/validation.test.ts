@@ -4,7 +4,7 @@ import { LIMITS } from '../../src/domain/model';
 import { parseScenarioText, planningReadiness, validateScenario } from '../../src/domain/validation';
 import { scenario } from '../fixtures/helpers';
 
-const example = readFileSync(new URL('../../public/examples/flood-relief.json', import.meta.url), 'utf8');
+const example = readFileSync(new URL('../../public/examples/intro-preparedness.json', import.meta.url), 'utf8');
 
 describe('scenario validation', () => {
   it('accepts the bundled example and round-trips export/import', () => {

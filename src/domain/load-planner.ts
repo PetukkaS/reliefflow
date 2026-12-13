@@ -41,6 +41,8 @@ export function buildCandidateLoad(
   catalogue: ReadonlyMap<string, CatalogueItem>,
   remaining: ReadonlyMap<string, number>,
   v: VehicleType,
+  /** Capacity already taken by earlier stops of the same round. */
+  base: CapacityUse = { massKg: 0, volumeM3: 0, slots: 0 },
 ): CandidateLoad | null {
   const items: CatalogueItem[] = [];
   for (const [id, qty] of remaining) {
@@ -49,7 +51,8 @@ export function buildCandidateLoad(
   }
   items.sort((a, b) => a.priority - b.priority || dominantUse(b, v) - dominantUse(a, v) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
-  const use: CapacityUse = { massKg: 0, volumeM3: 0, slots: 0 };
+  const use: CapacityUse = { ...base };
+  const startUse = { ...base };
   const lines: LoadLine[] = [];
   let units = 0;
   for (const item of items) {
@@ -64,5 +67,5 @@ export function buildCandidateLoad(
     use.volumeM3 += q * item.volumeM3;
     use.slots += q * item.palletSlots;
   }
-  return units > 0 ? { lines, use, units } : null;
+  return units > 0 ? { lines, use: { massKg: use.massKg - startUse.massKg, volumeM3: use.volumeM3 - startUse.volumeM3, slots: use.slots - startUse.slots }, units } : null;
 }

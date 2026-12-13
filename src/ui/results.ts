@@ -99,16 +99,48 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
     wrap.append(table(['Vehicle', 'Trips', 'Drive', 'Handling', 'Back at depot', 'Playback'], vrows));
 
     wrap.append(h('h3', {}, 'Trips'));
+    wrap.append(...roundsSection(scenario, plan));
+    const why = (t: Plan['trips'][number]): HTMLElement | string => {
+      const a = t.allocation;
+      if (!a) return '';
+      return h('details', {}, h('summary', {}, `${a.source}: ${a.reason}`),
+        a.alternatives.length ? h('ul', {}, ...a.alternatives.map((x) => h('li', {}, `${x.source}: ${x.reason}`))) : h('small', {}, 'No other source was possible.'));
+    };
     const trows = plan.trips.map((t) => [
-      t.id, `${t.vehicleInstanceId}: ${name.site(scenario, t.originId ?? scenario.depot?.id ?? '')} → ${name.site(scenario, t.siteId)}${isTransfer(t) ? ' (transfer, not final delivery)' : ''}`,
+      t.id, `${t.round ? `${t.round.id} stop ${t.round.index + 1}/${t.round.count}, ` : ''}${t.vehicleInstanceId}: ${name.site(scenario, t.originId ?? scenario.depot?.id ?? '')} → ${name.site(scenario, t.siteId)}${isTransfer(t) ? ' (transfer, not final delivery)' : ''}`,
       t.load.map((l) => `${l.quantity} × ${name.item(scenario, l.itemId)}`).join(', '),
       `${fmtKm(t.distanceKm)} · ${fmtHours(t.driveHours)}`, `load ${fmtHours(t.startHours)}, ${isTransfer(t) ? 'unloaded at hub' : 'delivered'} ${fmtHours(t.phases.unload.endHours)}, back ${fmtHours(t.endHours)}`,
       `out: ${legText(t.outboundLeg)}; back: ${legText(t.returnLeg)}`,
       `${fmtPct(t.capacityUsed.massKg / t.capacityLimit.massKg)} / ${fmtPct(t.capacityLimit.volumeM3 === null ? null : t.capacityUsed.volumeM3 / t.capacityLimit.volumeM3)} / ${t.capacityLimit.slots === null ? 'N/A' : fmtPct(t.capacityLimit.slots === 0 ? null : t.capacityUsed.slots / t.capacityLimit.slots)}`,
+      why(t),
     ]);
-    wrap.append(table(['Trip', 'Route', 'Load', 'Distance · time', 'Schedule', 'Legs', 'Mass / vol / slots'], trows, (i) => { const t = plan.trips[i]; if (t) app.select(t.siteId, t.id); },
+    wrap.append(table(['Trip', 'Route', 'Load', 'Distance · time', 'Schedule', 'Legs', 'Mass / vol / slots', 'Why this source'], trows, (i) => { const t = plan.trips[i]; if (t) app.select(t.siteId, t.id); },
       plan.trips.findIndex((t) => t.id === app.state.selectedTripId)));
     root.append(wrap, explain());
+  }
+
+  /** Inspection of multi-stop rounds: stops, delivered quantities and the load still on board after each stop. */
+  function roundsSection(scenario: Scenario, plan: Plan): HTMLElement[] {
+    const groups = new Map<string, Plan['trips']>();
+    for (const t of plan.trips) if (t.round) groups.set(t.round.id, [...(groups.get(t.round.id) ?? []), t]);
+    if (groups.size === 0) return [];
+    const items = new Map(scenario.catalogue.map((i) => [i.id, i]));
+    const mass = (lines: readonly { itemId: string; quantity: number }[]): number => lines.reduce((n, l) => n + l.quantity * (items.get(l.itemId)?.massKg ?? 0), 0);
+    const rows = [...groups.values()].map((g) => {
+      const first = g[0] as Plan['trips'][number];
+      const last = g[g.length - 1] as Plan['trips'][number];
+      const onboardAfter = g.map((t) => mass(t.round?.onboard ?? []) - mass(t.load));
+      const km = g.reduce((n, t) => n + t.distanceKm, 0);
+      return [first.round?.id ?? '', first.vehicleInstanceId, name.site(scenario, first.originId ?? scenario.depot?.id ?? ''),
+        g.map((t, i) => `${i + 1}. ${name.site(scenario, t.siteId)}`).join(' → '),
+        g.map((t) => `${fmtNum(mass(t.load))} kg`).join(' · '), onboardAfter.map((m) => `${fmtNum(m)} kg`).join(' · '),
+        `${fmtKm(km)} · ${fmtHours(last.endHours - first.startHours)}`, fmtPct(mass(first.round?.onboard ?? []) / first.capacityLimit.massKg)];
+    });
+    return [h('h3', {}, `Delivery rounds (${rows.length})`),
+      h('p', { class: 'muted small rounds-note' }, 'A vehicle loads once, serves the stops in order and returns. Cargo delivered at a stop no longer occupies capacity on later legs. Select a round to isolate it on the map.'),
+      table(['Round', 'Vehicle', 'From', 'Stops', 'Delivered per stop', 'On board after each stop', 'Distance · time', 'Load at start (mass)'], rows, (i) => { const g = [...groups.values()][i]; const t = g?.[0]; if (t) app.select(t.siteId, t.id); },
+        [...groups.values()].findIndex((g) => g.some((t) => t.id === app.state.selectedTripId))),
+      ...(plan.improvement ? [h('p', { class: 'muted small' }, plan.improvement.passes < 0 ? 'Local search found moves but the replanned schedule was no better, so it was discarded.' : `Local search: ${plan.improvement.twoOpt} 2-opt, ${plan.improvement.relocate} relocation, ${plan.improvement.exchange} exchange, ${plan.improvement.interRelocate} inter-round relocation, ${plan.improvement.interExchange} inter-round exchange moves.`)] : [])];
   }
 
   function detourTable(scenario: Scenario, plan: Plan): HTMLElement {
@@ -127,7 +159,7 @@ export function createResults(root: HTMLElement, app: App): ResultsView {
         h('li', {}, 'Priorities set the order in which trips are assigned, not a guarantee: a lower-priority delivery can still finish first on a nearer site or a free vehicle. The result is not proven optimal.'),
         h('li', {}, 'Capacity is aggregate mass, volume and pallet positions only. It is not proof of dimensional fit, axle loads, stacking, handling or securement.'),
         h('li', {}, 'Time on the road network = the sum over road sections of length ÷ (the section\'s speed, capped at the vehicle\'s maximum speed, times any road condition factor); the quickest route is used. Time on straight-line estimates and the external routing server = distance ÷ the entered average speed. Estimate legs are straight lines, not roads, and not a lower bound. Loading and unloading take the configured time once per trip; cargo counts as delivered when unloading ends. Depot loading bays are unlimited. No breaks, traffic or driver limits.'),
-        h('li', {}, 'Road network routes are calculated in your browser on a passenger-car extract of OpenStreetMap (Southeast Finland): the shortest car route by distance, timed as distance ÷ your entered speed; speed limits and road class do not affect the choice. No vehicle size or weight limits, turn restrictions or traffic; this is not heavy-vehicle routing and does not establish truck, bridge or flood-road access. The gap between a place and its nearest road is not counted. Playback is a visualisation of the plan, not live tracking.'),
+        h('li', {}, 'Road network routes are calculated in your browser on a passenger-car extract of OpenStreetMap (Southeast Finland): the quickest car route on road speeds (limits where tagged, otherwise class defaults), capped at the vehicle\'s maximum speed. No vehicle size or weight limits, turn restrictions or traffic; this is not heavy-vehicle routing and does not establish truck, bridge or road access. The gap between a place and its nearest road is not counted. Playback is a visualisation of the plan, not live tracking.'),
         h('li', {}, 'Fictional example data. Not for navigation, dispatch or safety-critical decisions.')));
   }
 

@@ -15,6 +15,8 @@ export interface RoutingProvider {
   readonly allowEstimate?: boolean;
   /** `speedKmh` is the vehicle's maximum speed; only the built-in network uses it. */
   route(from: LatLon, to: LatLon, signal: AbortSignal, speedKmh?: number): Promise<RouteResult>;
+  /** One search from `from` to every destination (built-in network only); `geometry` false returns distance and time only. */
+  routeMany?(from: LatLon, tos: readonly LatLon[], signal: AbortSignal, speedKmh: number, geometry: boolean): Promise<RouteResult[]>;
 }
 
 /** Public OSRM demo server: car profile, light non-commercial use only. See docs/REFERENCES.md. */
