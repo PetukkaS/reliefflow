@@ -30,7 +30,7 @@ Open **Planning → Scenario → Scenario gallery** and choose **Launch** or **G
 | [B. Nepal earthquake](docs/case-studies/nepal.md) | 37 sites, 32 vehicles, 8 categories, 8 candidates | Hubs did not help; the centralized plan had the best expected share and the lowest tail risk. |
 | [C. Mozambique cyclone](docs/case-studies/mozambique.md) | 33 sites, 40 vehicles, 9 categories, 8 candidates | Two hubs raised the delivered share (about 85 % against 79 %) and cut unmet units under disruption; final delivery time was not significantly different. |
 
-Real towns at approximate positions and OpenStreetMap roads; damage, demand, fleets, costs and storage are fictional. Pre-positioned finite stock did not outperform the baseline in these runs, and in Finland no feasible design existed within the budgets, so no claim about inventory is made. The documents list each hypothesis as supported or not supported.
+Real towns at approximate positions and OpenStreetMap roads; damage, demand, fleets, costs and storage are fictional. Pre-positioned finite stock did not outperform the baseline in these runs (one shortlisted hub design per case, a single heuristic proposal each time), and in Finland the only hub proposal exceeded the inventory budget, so no general claim about inventory is made. The documents list each hypothesis as supported or not supported.
 
 ## Algorithms
 

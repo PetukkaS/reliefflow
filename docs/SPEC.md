@@ -214,6 +214,7 @@ Research question: how should hubs, inventories, vehicles and distribution polic
 - **Inputs** (`design`, optional, schema 5): candidate facilities (location, existing, suitable, cost, storage), vehicle costs, facility/transport/inventory budgets, service requirements (coverage time, longest drive, required covered share), hub count limits, regional minimum shares. Costs and storage are illustrative; locations come from the map.
 - **Methods:** facility location (p-median, p-center, maximal covering, priority-weighted, cheapest covering; exhaustive enumeration when small, otherwise greedy, swap and seeded restarts), fleet allocation with the vehicle total preserved, inventory pre-positioning with finite stock. Every result is labelled exact or heuristic. Missing road routes make a site unserved; straight lines never stand in for roads.
 - **Two stages:** cheap approximations propose; the full planner ranks the shortlist. Candidates can be edited, saved, opened in the planning workspace and are explained against the baseline.
+- **Vehicle ids:** generated configurations name vehicle types `<type>-at-<hub>`; random vehicle outages are drawn per original type, so avoid user fleet ids that contain `-at-`.
 - **Inventory:** with `depotStock` the depot holds a finite ledger and stock can be pre-positioned. Without it the depot is unlimited and the tool does not present redistribution as inventory optimization.
 
 ### 5.16 v0.9.1 robust design

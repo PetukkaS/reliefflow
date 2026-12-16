@@ -53,8 +53,10 @@ export function createOptimizeView(root: HTMLElement, app: App, map: MapView): {
   const setDesign = (d: NetworkDesign): void => { app.setDesign(d); render(); };
   const nameOf = (id: string): string => design().candidates.find((c) => c.id === id)?.name ?? app.state.scenario.hubs?.find((x) => x.id === id)?.name ?? id;
 
+  /** A scenario with a finite central stock can only be optimised in finite mode: legacy hub stock would create stock from nothing. */
+  const finiteOn = (): boolean => prefs.finite || app.state.scenario.depotStock !== undefined;
   const options = (): DesignOptions => ({
-    objectives: prefs.objectives, ...(prefs.finite ? { finite: { cover: prefs.cover, strategies: prefs.strategies } } : { legacyHubStockShare: prefs.hubShare, resupply: prefs.resupply ? [false, true] : [false] }),
+    objectives: prefs.objectives, ...(finiteOn() ? { finite: { cover: prefs.cover, strategies: prefs.strategies } } : { legacyHubStockShare: prefs.hubShare, resupply: prefs.resupply ? [false, true] : [false] }),
     policies: prefs.policies, routings: prefs.multistop ? [DEFAULT_ROUTING, MULTI] : [DEFAULT_ROUTING], shortlist: prefs.shortlist, seed: prefs.seed, maxEvaluations: 24,
   });
   const blocker = (): string | null => {
@@ -195,8 +197,8 @@ export function createOptimizeView(root: HTMLElement, app: App, map: MapView): {
       check('Also try priority-weighted time', prefs.objectives.includes('priority-weighted'), (b) => set({ objectives: b ? [...prefs.objectives, 'priority-weighted'] : prefs.objectives.filter((x) => x !== 'priority-weighted') })),
       check('Also try the cheapest set that meets the service requirement', prefs.objectives.includes('cost'), (b) => set({ objectives: b ? [...prefs.objectives, 'cost'] : prefs.objectives.filter((x) => x !== 'cost') })),
       h('strong', {}, 'Stock'),
-      check('Finite central stock (an inventory experiment)', prefs.finite, (finite) => set({ finite }), 'The depot then holds a fixed total of every item that is split between the depot and the hubs. Without it the depot never runs out and hub stock is only a scenario choice.'),
-      prefs.finite ? h('div', {}, num('Fixed total as a multiple of the demand', prefs.cover, (v) => set({ cover: v ?? 1.2 }), 0.1, 0.1), list(INVENTORY_STRATEGIES, prefs.strategies, (x) => STRATEGY_TEXT[x], (strategies) => set({ strategies })))
+      check('Finite central stock (an inventory experiment)', finiteOn(), (finite) => set({ finite }), 'The depot then holds a fixed total of every item that is split between the depot and the hubs. Without it the depot never runs out and hub stock is only a scenario choice.'),
+      finiteOn() ? h('div', {}, num('Fixed total as a multiple of the demand', prefs.cover, (v) => set({ cover: v ?? 1.2 }), 0.1, 0.1), list(INVENTORY_STRATEGIES, prefs.strategies, (x) => STRATEGY_TEXT[x], (strategies) => set({ strategies })))
         : h('div', {}, h('p', { class: 'opt-note' }, 'The central depot is unlimited, so initial hub stock is a scenario choice, not an optimization result.'), num('Initial hub stock as a share of the demand it serves', prefs.hubShare, (v) => set({ hubShare: Math.min(1, v ?? 0.4) }), 0, 0.1), check('Also try resupplying hubs from the depot', prefs.resupply, (resupply) => set({ resupply }))),
       h('strong', {}, 'Compared in stage 2'), list(['shortest-time', 'earliest-completion', 'capacity-aware', 'priority-weighted'] as const, prefs.policies, (p) => POLICY_TEXT[p].name, (policies) => set({ policies })),
       check('Compare single-stop with multi-stop rounds (savings, up to 4 stops)', prefs.multistop, (multistop) => set({ multistop })),
