@@ -37,21 +37,21 @@
       "items": {
         "$ref": "#/$defs/site"
       },
-      "maxItems": 50
+      "maxItems": 100
     },
     "fleet": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/vehicle"
       },
-      "maxItems": 25
+      "maxItems": 40
     },
     "settings": {
       "$ref": "#/$defs/settings"
     },
     "closures": {
       "type": "array",
-      "maxItems": 50,
+      "maxItems": 100,
       "items": {
         "oneOf": [
           {
@@ -65,27 +65,40 @@
     },
     "conditions": {
       "type": "array",
-      "maxItems": 50,
+      "maxItems": 100,
       "items": {
         "$ref": "#/$defs/roadCondition"
       }
     },
     "hubs": {
       "type": "array",
-      "maxItems": 10,
+      "maxItems": 20,
       "items": {
         "$ref": "#/$defs/hub"
       }
     },
     "transfers": {
       "type": "array",
-      "maxItems": 30,
+      "maxItems": 60,
       "items": {
         "$ref": "#/$defs/transfer"
       }
     },
     "uncertainty": {
       "$ref": "#/$defs/uncertainty"
+    },
+    "depotStock": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "$ref": "#/$defs/demand"
+      }
+    },
+    "roadNetwork": {
+      "$ref": "#/$defs/id"
+    },
+    "design": {
+      "$ref": "#/$defs/design"
     }
   },
   "required": [
@@ -856,6 +869,209 @@
         "simulationSeed",
         "realizations"
       ]
+    },
+    "design": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidates"
+      ],
+      "properties": {
+        "candidates": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "location",
+              "existing",
+              "suitable",
+              "cost"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "name": {
+                "$ref": "#/$defs/name"
+              },
+              "location": {
+                "$ref": "#/$defs/location"
+              },
+              "existing": {
+                "type": "boolean"
+              },
+              "suitable": {
+                "type": "boolean"
+              },
+              "cost": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000.0
+              },
+              "storage": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "massKg"
+                ],
+                "properties": {
+                  "massKg": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000000.0
+                  },
+                  "volumeM3": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000000.0
+                  },
+                  "palletSlots": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000000.0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "vehicleCosts": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "typeId",
+              "fixed",
+              "perKm",
+              "perHour"
+            ],
+            "properties": {
+              "typeId": {
+                "$ref": "#/$defs/id"
+              },
+              "fixed": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000.0
+              },
+              "perKm": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000.0
+              },
+              "perHour": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000.0
+              }
+            }
+          }
+        },
+        "budgets": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "facility": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000000.0
+            },
+            "transport": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000000.0
+            },
+            "inventory": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000000000.0
+            }
+          }
+        },
+        "prepositionCostPerKg": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000000.0
+        },
+        "service": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "coverageHours"
+          ],
+          "properties": {
+            "coverageHours": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 240
+            },
+            "maxHours": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 240
+            },
+            "requiredShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "minHubs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "maxHubs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "regions": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "siteIds",
+              "minShare"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "name": {
+                "$ref": "#/$defs/name"
+              },
+              "siteIds": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "$ref": "#/$defs/id"
+                }
+              },
+              "minShare": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 600
+        }
+      }
     }
   }
 }

@@ -1,5 +1,5 @@
 import type { App } from '../application/app';
-import { ROAD_COVERAGE } from '../application/network';
+import { regionFor } from '../application/regions';
 import { criticalLinks, findLinks, simulate, simulateMatched, type CriticalAnalysis, type MatchedRun, type Pool, type Run } from '../application/simulation';
 import { browserPool, defaultWorkers } from '../application/simulation-pool';
 import type { Link } from '../domain/links';
@@ -60,7 +60,7 @@ export function createResilienceView(root: HTMLElement, app: App, map: MapView):
 
   const model = (): Uncertainty => app.state.scenario.uncertainty ?? DEFAULT_UNCERTAINTY;
   const save = (next: Uncertainty): void => app.setUncertainty(next);
-  const poolOf = (): Pool => (pool ??= browserPool(defaultWorkers()));
+  const poolOf = (): Pool => (pool ??= browserPool(defaultWorkers(), () => app.state.scenario.roadNetwork));
   const render = (): void => { if (active) keepFocus(root, build); };
   const siteName = (s: Scenario, id: string): string => s.sites.find((x) => x.id === id)?.name ?? id;
   let overlaid = false;
@@ -70,7 +70,7 @@ export function createResilienceView(root: HTMLElement, app: App, map: MapView):
     if (s.settings.routingMode !== 'road') return 'The simulation needs road routing on the built-in network. Switch the scenario to road routing (Planning > Scenario).';
     if (!s.depot || s.sites.length === 0) return 'Add a depot and at least one delivery site.';
     const places = [s.depot.location, ...(s.hubs ?? []).map((x) => x.location), ...s.sites.map((x) => x.location)];
-    if (!places.every((p) => inBbox(ROAD_COVERAGE, p))) return 'The scenario reaches outside the built-in road data, which the simulation needs.';
+    if (!places.every((p) => inBbox(regionFor(app.state.scenario).bbox, p))) return 'The scenario reaches outside the built-in road data, which the simulation needs.';
     return null;
   };
 

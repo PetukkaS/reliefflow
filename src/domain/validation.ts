@@ -5,7 +5,8 @@ import schemaV3 from '../../docs/schemas/scenario-v3.schema.json';
 import schemaV4 from '../../docs/schemas/scenario-v4.schema.json';
 import schemaV5 from '../../docs/schemas/scenario-v5.schema.json';
 import { migrateV1, migrateV2, migrateV3, migrateV4, type ScenarioV1, type ScenarioV2, type ScenarioV3, type ScenarioV4 } from './migration';
-import { LIMITS, SCHEMA_VERSION, type Scenario } from './model';
+import { LIMITS, ROAD_NETWORK_IDS, SCHEMA_VERSION, type Scenario } from './model';
+import { SPLIT } from './optimize/costs';
 
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 const validateV1 = ajv.compile(schemaV1);
@@ -61,6 +62,19 @@ export function semanticErrors(s: Scenario): string[] {
   const closures = s.closures ?? [];
   for (const d of findDuplicates(closures.map((c) => c.id))) errs.push(`Duplicate closure id: ${d}`);
   for (const c of closures) if (c.kind === 'site' && !s.sites.some((x) => x.id === c.siteId)) errs.push(`Closure ${c.id}: unknown site ${c.siteId}`);
+  if (s.roadNetwork !== undefined && !(ROAD_NETWORK_IDS as readonly string[]).includes(s.roadNetwork)) errs.push(`Unknown road network package: ${s.roadNetwork}`);
+  const items0 = new Set(s.catalogue.map((i) => i.id));
+  for (const d of findDuplicates((s.depotStock ?? []).map((l) => l.itemId))) errs.push(`Depot stock: duplicate line for ${d}`);
+  for (const l of s.depotStock ?? []) if (!items0.has(l.itemId)) errs.push(`Depot stock: unknown item ${l.itemId}`);
+  if (s.design) {
+    const cs = s.design.candidates;
+    for (const d of findDuplicates(cs.map((c) => c.id))) errs.push(`Duplicate candidate facility id: ${d}`);
+    for (const c of cs) if (c.id === s.depot?.id || s.sites.some((x) => x.id === c.id)) errs.push(`Candidate facility id clashes with the depot or a site: ${c.id}`);
+    for (const c of s.design.vehicleCosts ?? []) if (!s.fleet.some((v) => v.id === c.typeId || v.id.startsWith(c.typeId + SPLIT))) errs.push(`Vehicle cost: unknown vehicle type ${c.typeId}`);
+    for (const r of s.design.regions ?? []) for (const id of r.siteIds) if (!s.sites.some((x) => x.id === id)) errs.push(`Region ${r.id}: unknown site ${id}`);
+    const { minHubs, maxHubs } = s.design;
+    if (minHubs !== undefined && maxHubs !== undefined && minHubs > maxHubs) errs.push('Design: the minimum number of hubs is above the maximum');
+  }
   const u = s.uncertainty;
   if (u) {
     for (const d of findDuplicates((u.critical ?? []).map((c) => c.id))) errs.push(`Duplicate critical link id: ${d}`);
@@ -105,7 +119,7 @@ export function validateScenario(data: unknown): ValidationResult {
 
 /** Parses JSON text with the file size limit applied first. */
 export function parseScenarioText(text: string): ValidationResult {
-  if (text.length > LIMITS.fileBytes) return { ok: false, errors: ['File is larger than 1 MiB'] };
+  if (text.length > LIMITS.fileBytes) return { ok: false, errors: ['File is larger than 2 MiB'] };
   let data: unknown;
   try {
     data = JSON.parse(text);

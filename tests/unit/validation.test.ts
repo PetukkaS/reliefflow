@@ -18,7 +18,7 @@ describe('scenario validation', () => {
   it('rejects bad JSON, wrong version, oversized input', () => {
     expect(parseScenarioText('{nope')).toEqual({ ok: false, errors: ['Not valid JSON'] });
     expect(parseScenarioText('{"schemaVersion":2}')).toMatchObject({ ok: false });
-    expect(parseScenarioText(' '.repeat(LIMITS.fileBytes + 1))).toMatchObject({ ok: false, errors: ['File is larger than 1 MiB'] });
+    expect(parseScenarioText(' '.repeat(LIMITS.fileBytes + 1))).toMatchObject({ ok: false, errors: ['File is larger than 2 MiB'] });
   });
   it('rejects schema violations (negative mass, fractional slots, unknown fields)', () => {
     const s = JSON.parse(example);
@@ -36,7 +36,7 @@ describe('scenario validation', () => {
     expect(validateScenario(unknown)).toMatchObject({ ok: false });
     const twice = scenario(); twice.sites[0]?.demand.push({ itemId: 'a', quantity: 1 });
     expect(validateScenario(twice)).toMatchObject({ ok: false });
-    const big = scenario({ sites: [1, 2].map((n) => ({ id: `s${n}`, name: 'x', location: { lat: 0, lon: 0 }, demand: [{ itemId: 'a', quantity: 6000 }], priority: 2 })) });
+    const big = scenario({ sites: [1, 2, 3, 4, 5, 6, 7].map((n) => ({ id: `s${n}`, name: 'x', location: { lat: 0, lon: 0 }, demand: [{ itemId: 'a', quantity: 6000 }], priority: 2 })) });
     expect(validateScenario(big)).toMatchObject({ ok: false });
   });
   it('zero active vehicles is valid; missing depot is a draft, not an import error', () => {

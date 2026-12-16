@@ -131,3 +131,34 @@ export function histogram(values: readonly (number | null)[], baseline: number |
   }
   return h('div', {}, legend([['bar-key', `Realizations (${unit})`], ...(baseline === null ? [] : [['baseline-key', 'Undisturbed plan'] as [string, string]])]), svg as unknown as HTMLElement);
 }
+
+export interface ScatterPoint { id: string; x: number; y: number; label: string; front: boolean }
+/**
+ * Scatter plot of evaluated configurations with both axes minimised (down and left is better). Non-dominated points are
+ * filled; every point is a keyboard-focusable button. The plot shows the configurations that were evaluated only.
+ */
+export function scatter(points: readonly ScatterPoint[], xLabel: string, yLabel: string, selected: string | null, onPick: (id: string) => void): HTMLElement {
+  if (points.length === 0) return h('p', { class: 'muted' }, 'No feasible evaluated configuration to chart.');
+  const w = 560, ht = 300, m = { l: 56, r: 16, t: 14, b: 46 };
+  const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
+  const [x0, x1] = [Math.min(...xs), Math.max(...xs)];
+  const [y0, y1] = [Math.min(...ys), Math.max(...ys)];
+  const sx = (v: number): number => m.l + (x1 > x0 ? (v - x0) / (x1 - x0) : 0.5) * (w - m.l - m.r);
+  const sy = (v: number): number => ht - m.b - (y1 > y0 ? (v - y0) / (y1 - y0) : 0.5) * (ht - m.t - m.b);
+  const svg = s('svg', { viewBox: `0 0 ${w} ${ht}`, class: 'chart scatter', role: 'group', 'aria-label': `${yLabel} against ${xLabel} for ${points.length} evaluated configurations` });
+  for (const f of [0, 0.5, 1]) {
+    svg.append(s('line', { x1: m.l, x2: w - m.r, y1: sy(y0 + (y1 - y0) * f), y2: sy(y0 + (y1 - y0) * f), class: 'grid' }), s('text', { x: m.l - 6, y: sy(y0 + (y1 - y0) * f) + 4, 'text-anchor': 'end' }, fmtNum(y0 + (y1 - y0) * f, 1)));
+    svg.append(s('text', { x: sx(x0 + (x1 - x0) * f), y: ht - m.b + 16, 'text-anchor': f === 0 ? 'start' : f === 1 ? 'end' : 'middle' }, fmtNum(x0 + (x1 - x0) * f, 1)));
+  }
+  svg.append(s('text', { x: (m.l + w - m.r) / 2, y: ht - 6, 'text-anchor': 'middle', class: 'axis-title' }, xLabel), s('text', { x: 12, y: ht / 2, 'text-anchor': 'middle', class: 'axis-title', transform: `rotate(-90 12 ${ht / 2})` }, yLabel));
+  const front = points.filter((p) => p.front).sort((a, b) => a.x - b.x || a.y - b.y);
+  if (front.length > 1) svg.append(s('polyline', { points: front.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' '), class: 'front-line' }));
+  for (const p of points) {
+    const c = s('circle', { cx: sx(p.x), cy: sy(p.y), r: p.id === selected ? 9 : 6.5, class: `pt${p.front ? ' front' : ''}${p.id === selected ? ' sel' : ''}`, tabindex: 0, role: 'button', 'aria-label': `${p.label}${p.front ? ', non-dominated' : ''}: ${xLabel} ${fmtNum(p.x, 1)}, ${yLabel} ${fmtNum(p.y, 1)}` });
+    c.append(s('title', {}, `${p.label}: ${fmtNum(p.x, 1)} / ${fmtNum(p.y, 1)}`));
+    c.addEventListener('click', () => onPick(p.id));
+    c.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter' || (e as KeyboardEvent).key === ' ') { e.preventDefault(); onPick(p.id); } });
+    svg.append(c);
+  }
+  return h('div', {}, legend([['front-key', 'Non-dominated among the evaluated'], ['dominated-key', 'Dominated']]), svg as unknown as HTMLElement);
+}

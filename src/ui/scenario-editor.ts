@@ -301,7 +301,7 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
       const f = fileInput.files?.[0];
       fileInput.value = '';
       if (!f) return;
-      if (f.size > LIMITS.fileBytes) return app.say('error', 'Import rejected: file is larger than 1 MiB. Current scenario kept.');
+      if (f.size > LIMITS.fileBytes) return app.say('error', 'Import rejected: file is larger than 2 MiB. Current scenario kept.');
       f.text().then((t) => {
         const errs = app.importText(t);
         if (errs) app.say('error', `Import rejected (current scenario kept): ${errs.slice(0, 3).join('; ')}`);

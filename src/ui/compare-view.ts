@@ -188,7 +188,7 @@ export function createCompareView(root: HTMLElement, app: App, actions: CompareA
       const f = file.files?.[0];
       file.value = '';
       if (!f) return;
-      if (f.size > LIMITS.fileBytes) return app.say('error', 'Import rejected: file is larger than 1 MiB.');
+      if (f.size > LIMITS.fileBytes) return app.say('error', 'Import rejected: file is larger than 2 MiB.');
       f.text().then((t) => {
         const errs = app.importToLibrary(t);
         if (errs) app.say('error', `Import rejected: ${errs.slice(0, 3).join('; ')}`);

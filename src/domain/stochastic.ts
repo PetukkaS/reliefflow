@@ -1,6 +1,8 @@
 import { summarise } from './comparison';
 import { deliveryRecords } from './analysis';
 import { haversineKm } from './geo';
+import { PRIORITIES } from './measures';
+import { SPLIT, transportCost } from './optimize/costs';
 import type { Link } from './links';
 import type { LatLon, LegMap, Plan, RouteLeg, Scenario, SiteLegs, Uncertainty, Zone } from './model';
 import type { ConditionPoint } from './road-graph';
@@ -106,10 +108,18 @@ export function drawRealization(scenario: Scenario, model: Uncertainty, links: r
   if (model.travelTime) { r.noiseSeed = sim ^ Math.imul(index + 1, 0x9e3779b1); r.noiseSigma = model.travelTime.sigma; }
   if (model.handling) r.handlingFactor = keyedFactor(model.handling.sigma, sim, index, 'handling');
   if (model.vehicles && model.vehicles.probability > 0) {
-    for (const t of scenario.fleet) {
+    // Vehicle types split by home (`type-at-hub`, network design) share one draw stream per original type, so two
+    // configurations with the same fleet lose the same number of vehicles in the same realization.
+    const origin = (id: string): string => (id.includes(SPLIT) ? id.slice(0, id.indexOf(SPLIT)) : id);
+    const groups = new Map<string, typeof scenario.fleet>();
+    for (const t of scenario.fleet) groups.set(origin(t.id), [...(groups.get(origin(t.id)) ?? []), t]);
+    for (const [base, members] of groups) {
+      const total = members.reduce((n, t) => n + t.count, 0);
       let lost = 0;
-      for (let k = 0; k < t.count; k++) if (keyedUniform(sim, index, 'vehicle', t.id, k) < model.vehicles.probability) lost++;
-      if (lost > 0) { r.vehicleLoss[t.id] = lost; r.fired.push(`vehicles:${t.id}`); }
+      for (let k = 0; k < total; k++) if (keyedUniform(sim, index, 'vehicle', base, k) < model.vehicles.probability) lost++;
+      if (lost === 0) continue;
+      r.fired.push(`vehicles:${base}`);
+      for (const t of [...members].sort((a, b) => (a.id < b.id ? -1 : 1))) { const take = Math.min(lost, t.count); if (take > 0) { r.vehicleLoss[t.id] = take; lost -= take; } }
     }
   }
   if (model.demand && model.demand.sigma > 0) {
@@ -178,6 +188,10 @@ export interface CaseMetrics {
   /** Share of the requested units delivered within the horizon at the worst-served site. */
   worstShare: number;
   distanceKm: number; trips: number;
+  /** Requested and delivered (within the horizon) units per priority 1, 2, 3. */
+  priority: { requested: number; delivered: number }[];
+  /** Illustrative operating cost of the plan (0 without cost rates). */
+  cost: number;
   sites: SiteOutcome[];
 }
 
@@ -197,6 +211,7 @@ export function caseMetrics(scenario: Scenario, plan: Plan, horizonHours: number
     proxy: m.proxy.total.unitHours, proxyP1: m.proxy.byPriority[1].unitHours,
     requested: m.requestedUnits, delivered: m.deliveredUnits, unmet: m.requestedUnits - m.deliveredUnits,
     worstShare: m.worstSite?.share ?? 1, distanceKm: s.distanceKm, trips: s.trips, sites,
+    priority: PRIORITIES.map((p) => ({ requested: m.proxy.byPriority[p].requested, delivered: m.proxy.byPriority[p].delivered })), cost: transportCost(scenario, plan).total,
   };
 }
 
@@ -204,7 +219,8 @@ export function caseMetrics(scenario: Scenario, plan: Plan, horizonHours: number
 export function failedMetrics(base: Scenario, horizonHours: number): CaseMetrics {
   const sites = base.sites.map((x): SiteOutcome => ({ siteId: x.id, requested: x.demand.reduce((n, l) => n + l.quantity, 0), delivered: 0, lastHours: null })).filter((x) => x.requested > 0);
   const requested = sites.reduce((n, x) => n + x.requested, 0);
-  return { finalHours: null, t90: null, t90p1: null, proxy: requested * horizonHours, proxyP1: 0, requested, delivered: 0, unmet: requested, worstShare: 0, distanceKm: 0, trips: 0, sites };
+  const prio = PRIORITIES.map((p) => ({ requested: base.sites.reduce((n, x) => n + x.demand.reduce((k, l) => k + (base.catalogue.find((i) => i.id === l.itemId)?.priority === p ? l.quantity : 0), 0), 0), delivered: 0 }));
+  return { finalHours: null, t90: null, t90p1: null, proxy: requested * horizonHours, proxyP1: 0, requested, delivered: 0, unmet: requested, worstShare: 0, distanceKm: 0, trips: 0, priority: prio, cost: 0, sites };
 }
 
 export type CaseResult = { index: number; ok: true; metrics: CaseMetrics; fired: string[] } | { index: number; ok: false; error: string; fired: string[] };

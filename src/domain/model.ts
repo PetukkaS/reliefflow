@@ -100,6 +100,38 @@ export interface Uncertainty {
 export const DEFAULT_UNCERTAINTY: Uncertainty = { scenarioSeed: 1, simulationSeed: 1, realizations: 50, links: { sectionKm: 10, probability: 0.02, bridgeProbability: 0.05 } };
 export const SIMULATION_LIMITS = { realizations: 500, links: 400 } as const;
 
+/**
+ * Network design inputs (SPEC 5.15). Locations come from the map; costs and storage limits are illustrative assumptions
+ * of the exercise, not data. A candidate with the id of a hub describes that hub; `existing` ones stay in every design.
+ */
+export interface CandidateFacility {
+  id: string; name: string; location: LatLon; existing: boolean;
+  /** false = never chosen (for example a flood-prone or inaccessible site). */
+  suitable: boolean;
+  /** Establishment cost in illustrative units. */
+  cost: number;
+  /** Storage limits; absent = unlimited. */
+  storage?: { massKg: number; volumeM3?: number; palletSlots?: number };
+}
+export interface VehicleCost { typeId: string; fixed: number; perKm: number; perHour: number }
+export interface ServiceRegion { id: string; name: string; siteIds: string[]; minShare: number }
+export interface NetworkDesign {
+  candidates: CandidateFacility[];
+  vehicleCosts?: VehicleCost[];
+  budgets?: { facility?: number; transport?: number; inventory?: number };
+  /** Cost per kg of stock positioned outside the central depot (illustrative). */
+  prepositionCostPerKg?: number;
+  /** `coverageHours`: a site counts as covered within this drive time; `maxHours`: longest drive a design may use; `requiredShare`: covered share of demand. */
+  service?: { coverageHours: number; maxHours?: number; requiredShare?: number };
+  minHubs?: number; maxHubs?: number;
+  /** Regional service requirements: the delivered share of the listed sites within the horizon must reach `minShare`. */
+  regions?: ServiceRegion[];
+  note?: string;
+}
+
+/** Ids of the bundled regional road network packages (application/regions.ts holds their files and extents). */
+export const ROAD_NETWORK_IDS = ['southeast-finland', 'central-nepal', 'beira-corridor'] as const;
+
 export interface Scenario {
   schemaVersion: typeof SCHEMA_VERSION; id: string; name: string; depot: Depot | null;
   catalogue: CatalogueItem[]; sites: Site[]; fleet: VehicleType[]; settings: Settings;
@@ -107,12 +139,18 @@ export interface Scenario {
   conditions?: RoadCondition[];
   hubs?: Hub[];
   transfers?: Transfer[];
+  /** Finite central stock (SPEC 5.15). Absent = the depot holds unlimited stock (every earlier scenario). */
+  depotStock?: DemandLine[];
   uncertainty?: Uncertainty;
+  /** Network optimization inputs (SPEC 5.15): candidate facilities, costs and requirements. Ignored by the planner. */
+  design?: NetworkDesign;
+  /** Id of the regional road network package this scenario is planned on (SPEC 5.16); absent = the Southeast Finland graph. */
+  roadNetwork?: string;
 }
 
 export const LIMITS = {
-  fileBytes: 1024 * 1024, sites: 50, catalogue: 100, fleet: 25, vehicles: 100,
-  totalUnits: 10000, trips: 10000, demandLines: 100, stops: 20, handlingMinutes: 1440, savedScenarios: 20, closures: 50, conditions: 50, hubs: 10, transfers: 30,
+  fileBytes: 2 * 1024 * 1024, sites: 100, catalogue: 100, fleet: 40, vehicles: 200,
+  totalUnits: 40000, trips: 10000, demandLines: 100, stops: 20, handlingMinutes: 1440, savedScenarios: 20, closures: 100, conditions: 100, hubs: 20, transfers: 60,
 } as const;
 
 // ---- derived ----

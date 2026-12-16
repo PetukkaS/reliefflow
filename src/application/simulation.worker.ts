@@ -6,11 +6,17 @@ import { runTask, type Item, type Task } from './simulation-task';
 export interface SimRequest { id: number; url: string; task: Task }
 export type SimReply = { id: number; item: Item } | { id: number; done: true } | { id: number; error: string };
 
-let graph: Promise<RoadGraph> | null = null;
+const graphs = new Map<string, Promise<RoadGraph>>();
+const MAX_GRAPHS = 2;
 
 self.addEventListener('message', (e: MessageEvent<SimRequest>) => {
   const { id, url, task } = e.data;
-  graph ??= loadGraph(url).catch((error: unknown) => { graph = null; throw error; });
+  let graph = graphs.get(url);
+  if (!graph) {
+    if (graphs.size >= MAX_GRAPHS) graphs.delete(graphs.keys().next().value as string);
+    graph = loadGraph(url).catch((error: unknown) => { graphs.delete(url); throw error; });
+    graphs.set(url, graph);
+  }
   graph
     .then((g) => runTask(g, task, new AbortController().signal, (item) => self.postMessage({ id, item } satisfies SimReply)))
     .then(() => self.postMessage({ id, done: true } satisfies SimReply))

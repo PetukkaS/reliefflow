@@ -88,7 +88,7 @@ describe('road condition tool', () => {
     for (let i = 0; i < LIMITS.conditions; i++) expect(app.addCondition(found, null)).toBe(true);
     expect(app.addCondition(found, null)).toBe(false);
     expect(app.state.scenario.conditions).toHaveLength(LIMITS.conditions);
-    expect(app.state.message?.text).toMatch(/At most 50 road conditions/);
+    expect(app.state.message?.text).toMatch(/At most 100 road conditions/);
   });
 
   it('a condition forces the built-in network and a plan with it takes longer, noting conditions that match no road', async () => {

@@ -154,7 +154,7 @@ describe('fleet sensitivity', () => {
     expect(() => fleetSensitivity(base, emptySnapshot(), 't', 0, 21)).toThrow(PlanningError);
     expect(() => fleetSensitivity(base, emptySnapshot(), 't', 3, 2)).toThrow(PlanningError);
     expect(() => fleetSensitivity(base, emptySnapshot(), 't', 0.5, 2)).toThrow(PlanningError);
-    expect(() => fleetSensitivity(base, emptySnapshot(), 't', 100, 101)).toThrow(PlanningError);
+    expect(() => fleetSensitivity(base, emptySnapshot(), 't', 200, 201)).toThrow(PlanningError);
     expect(() => fleetSensitivity(base, emptySnapshot(), 'nope', 0, 1)).toThrow(PlanningError);
   });
 });

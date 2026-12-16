@@ -3,6 +3,10 @@
 Reproduce (needs Python 3.10+ and pyosmium 4.4.0; not an application dependency):
   python -m pip install osmium==4.4.0
   python tools/build_road_graph.py finland-YYMMDD.osm.pbf public/data/road-graph-southeast-finland.json
+Other regions (docs/ROAD_DATA.md lists the exact commands of every bundled graph):
+  python tools/build_road_graph.py mozambique.osm.pbf out.json --region "Beira corridor, Mozambique" \
+      --bbox -20.6,33.9,-18.6,35.4 --speed-profile low-infrastructure --source-url <url>
+  python tools/build_road_graph.py roads.gpkg out.json --format gpkg --snapshot 2026-12-03T00:00:00Z ...
 
 The output is a Derivative Database of OpenStreetMap data, offered under ODbL 1.0.
 Format 2 (validated by src/domain/road-graph.ts):
@@ -28,6 +32,23 @@ CLASS_SETS = {
     'residential': ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street'],
 }
 SIMPLIFY_M = 15.0
+# Default speeds by profile. Planning assumptions, not measurements (docs/ROAD_DATA.md). 'finland' is the v0.4 table and is
+# unchanged so the Southeast Finland graph rebuilds identically.
+SPEED_PROFILES = {
+    'finland': None,  # filled below from HIGHWAY_SPEEDS
+    # sealed and unsealed roads of a low-income network: slower than posted limits would suggest, no motorway class in use
+    'low-infrastructure': {
+        'motorway': 80, 'motorway_link': 40, 'trunk': 60, 'trunk_link': 35, 'primary': 50, 'primary_link': 30,
+        'secondary': 40, 'secondary_link': 30, 'tertiary': 30, 'tertiary_link': 25, 'unclassified': 20,
+    },
+    # steep, winding mountain roads
+    'mountain': {
+        'motorway': 60, 'motorway_link': 35, 'trunk': 45, 'trunk_link': 30, 'primary': 40, 'primary_link': 25,
+        'secondary': 30, 'secondary_link': 20, 'tertiary': 25, 'tertiary_link': 20, 'unclassified': 15,
+    },
+}
+UNSEALED = {'unpaved', 'dirt', 'gravel', 'ground', 'earth', 'sand', 'mud', 'grass', 'compacted', 'fine_gravel', 'dirt/sand'}
+UNSEALED_FACTOR = 0.75  # applied to a defaulted speed on an unsealed surface (non-Finland profiles only)
 CLOSED = {'no', 'private', 'agricultural', 'forestry', 'military'}
 
 # The one table of default speeds (km/h) for roads without a usable maxspeed tag. These are planning assumptions,
@@ -40,6 +61,7 @@ HIGHWAY_SPEEDS = {
     'tertiary': 60, 'tertiary_link': 40,
     'unclassified': 50,
 }
+SPEED_PROFILES['finland'] = HIGHWAY_SPEEDS
 SPEED_MIN, SPEED_MAX = 5, 140  # accepted range; the application validates the same
 # symbolic maxspeed values used in Finland
 SYMBOLIC_SPEEDS = {'FI:urban': 50, 'FI:rural': 80, 'FI:motorway': 120}
@@ -89,7 +111,14 @@ def direction(tags, highway):
     return 1 if highway == 'motorway' or tags.get('junction') in ('roundabout', 'circular') else 0
 
 
-def read_segments(path, classes):
+def default_speed(highway, tags, speeds, profile):
+    speed = speeds[highway]
+    if profile != 'finland' and tags.get('surface') in UNSEALED:
+        speed = max(SPEED_MIN, round(speed * UNSEALED_FACTOR))
+    return speed
+
+
+def read_segments(path, classes, bbox=BBOX, speeds=HIGHWAY_SPEEDS, profile='finland'):
     """Directed-capable segments between consecutive way nodes inside the bounding box."""
     wanted = set(classes) | {c + '_link' for c in classes}
     coords, segments = {}, []
@@ -107,7 +136,7 @@ def read_segments(path, classes):
         speed = usable_speed(tags.get('maxspeed'))
         defaulted = speed is None
         if defaulted:
-            speed = HIGHWAY_SPEEDS[highway]
+            speed = default_speed(highway, tags, speeds, profile)
         # speed and its origin are attributes, so segments that differ in either are never merged
         attributes = (2 if bridge else 0, name, speed, defaulted)
         previous = None
@@ -116,7 +145,7 @@ def read_segments(path, classes):
                 previous = None
                 continue
             lat, lon = round(node.location.lat * 1e5), round(node.location.lon * 1e5)
-            if not (BBOX[0] * 1e5 <= lat <= BBOX[2] * 1e5 and BBOX[1] * 1e5 <= lon <= BBOX[3] * 1e5):
+            if not (bbox[0] * 1e5 <= lat <= bbox[2] * 1e5 and bbox[1] * 1e5 <= lon <= bbox[3] * 1e5):
                 previous = None
                 continue
             coords[node.ref] = (lat, lon)
@@ -124,6 +153,50 @@ def read_segments(path, classes):
                 a, b = (previous, node.ref) if way_direction >= 0 else (node.ref, previous)
                 segments.append((a, b, way_direction != 0, attributes))
             previous = node.ref
+    return coords, segments
+
+
+def read_gpkg_segments(path, classes, bbox, speeds, profile):
+    """Segments from a GeoPackage 'roads' layer (HOT/HDX country export): highway, oneway, bridge, surface, name columns.
+    Ways are not split at junctions in that export, so a vertex shared by two ways (identical coordinates at 1e-7 degrees)
+    is a junction. The export has no maxspeed, access or ref columns: speeds are class defaults and access is not checked."""
+    import sqlite3
+    import struct
+    wanted = set(classes) | {c + '_link' for c in classes}
+    con = sqlite3.connect(f'file:{path}?mode=ro', uri=True)
+    ways = []
+    south, west, north, east = bbox
+    for geom, highway, name, name_en, oneway, bridge, surface in con.execute('select geom, highway, name, name_en, oneway, bridge, surface from roads'):
+        if highway not in wanted or geom is None:
+            continue
+        flags = geom[3]
+        offset = 8 + {0: 0, 1: 32, 2: 48, 3: 48, 4: 64}.get((flags >> 1) & 7, 0)
+        order = '<' if geom[offset] == 1 else '>'
+        kind, count = struct.unpack_from(order + 'II', geom, offset + 1)
+        if kind != 2:
+            continue
+        pts = [struct.unpack_from(order + 'dd', geom, offset + 9 + 16 * i) for i in range(count)]  # (lon, lat)
+        if not any(south <= lat <= north and west <= lon <= east for lon, lat in pts):
+            continue
+        keys = [(round(lat * 1e7), round(lon * 1e7)) for lon, lat in pts]
+        ways.append((keys, highway, (name or name_en or '').strip()[:80], oneway, bridge, surface))
+    coords, segments = {}, []
+    for keys, highway, name, oneway, bridge, surface in ways:
+        way_direction = 1 if oneway in ('yes', 'true', '1') else -1 if oneway == '-1' else 0
+        speed = default_speed(highway, {'surface': surface}, speeds, profile)
+        attributes = (2 if bridge not in (None, '', 'no') else 0, name, speed, True)
+        previous = None
+        for key in keys:
+            lat, lon = round(key[0] / 100), round(key[1] / 100)
+            if not (south * 1e5 <= lat <= north * 1e5 and west * 1e5 <= lon <= east * 1e5):
+                previous = None
+                continue
+            coords[key] = (lat, lon)
+            if previous is not None and previous != key:
+                a, b = (previous, key) if way_direction >= 0 else (key, previous)
+                segments.append((a, b, way_direction != 0, attributes))
+            previous = key
+    # a vertex used by one way only and not an end point is an ordinary shape point: contract() joins those runs
     return coords, segments
 
 
@@ -243,19 +316,35 @@ def main():
     parser.add_argument('output')
     parser.add_argument('--classes', choices=sorted(CLASS_SETS), default='unclassified')
     parser.add_argument('--source-url', default='https://download.geofabrik.de/europe/finland.html')
+    parser.add_argument('--region', default='Southeast Finland')
+    parser.add_argument('--bbox', help='south,west,north,east in degrees; default: Southeast Finland')
+    parser.add_argument('--speed-profile', choices=sorted(SPEED_PROFILES), default='finland')
+    parser.add_argument('--format', choices=['pbf', 'gpkg'], default='pbf')
+    parser.add_argument('--snapshot', help='snapshot timestamp (required for gpkg, which has none in its header)')
+    parser.add_argument('--attribution-note', default='')
     args = parser.parse_args()
+    bbox = tuple(float(x) for x in args.bbox.split(',')) if args.bbox else BBOX
+    if len(bbox) != 4 or bbox[0] >= bbox[2] or bbox[1] >= bbox[3]:
+        raise SystemExit('--bbox must be south,west,north,east')
+    speeds = SPEED_PROFILES[args.speed_profile]
 
     digest = hashlib.md5()
     with open(args.extract, 'rb') as f:
         for block in iter(lambda: f.read(1 << 20), b''):
             digest.update(block)
-    reader = osmium.io.Reader(args.extract)
-    snapshot = reader.header().get('osmosis_replication_timestamp') or reader.header().get('timestamp')
-    reader.close()
+    if args.format == 'pbf':
+        reader = osmium.io.Reader(args.extract)
+        snapshot = args.snapshot or reader.header().get('osmosis_replication_timestamp') or reader.header().get('timestamp')
+        reader.close()
+    else:
+        snapshot = args.snapshot
     if not snapshot:
-        raise SystemExit('The extract has no snapshot timestamp; use a dated Geofabrik extract.')
+        raise SystemExit('The extract has no snapshot timestamp; pass --snapshot.')
 
-    coords, segments = read_segments(args.extract, CLASS_SETS[args.classes])
+    if args.format == 'gpkg':
+        coords, segments = read_gpkg_segments(args.extract, CLASS_SETS[args.classes], bbox, speeds, args.speed_profile)
+    else:
+        coords, segments = read_segments(args.extract, CLASS_SETS[args.classes], bbox, speeds, args.speed_profile)
     chains = largest_strong_component(contract(segments))
     chains.sort(key=lambda c: (coords[c[0][0]], coords[c[0][-1]], len(c[0]), c[2][1], c[2][2]))
 
@@ -288,18 +377,20 @@ def main():
     graph = {
         'format': 2,
         'meta': {
-            'region': 'Southeast Finland',
+            'region': args.region,
             'source': args.source_url,
             'extractMd5': digest.hexdigest(),
             'snapshot': snapshot,
             'attribution': 'Map data (c) OpenStreetMap contributors',
             'licence': 'ODbL-1.0 https://opendatacommons.org/licenses/odbl/1-0/',
-            'profile': 'passenger car; no truck, weight, height or turn restrictions',
+            'profile': 'passenger car; no truck, weight, height or turn restrictions' + (f'; {args.attribution_note}' if args.attribution_note else ''),
+            'speedProfile': args.speed_profile,
+            'sourceFormat': args.format,
             'classes': CLASS_SETS[args.classes],
             'simplifyMetres': SIMPLIFY_M,
-            'speedDefaults': HIGHWAY_SPEEDS,
+            'speedDefaults': speeds,
             'defaultSpeedShare': round(defaulted_m / total_m, 4) if total_m else 0.0,
-            'bbox': list(BBOX),
+            'bbox': list(bbox),
         },
         'names': names,
         'nodes': nodes,

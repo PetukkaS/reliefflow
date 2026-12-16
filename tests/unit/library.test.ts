@@ -127,8 +127,8 @@ describe('saved scenarios', () => {
   });
   it('refuses to save what could not be read back', () => {
     const app = createApp();
-    app.state.scenario.fleet[0]!.count = 100;
-    app.state.scenario.fleet[1]!.count = 100;
+    app.state.scenario.fleet[0]!.count = 200;
+    app.state.scenario.fleet[1]!.count = 200;
     app.saveCurrent('Too big', 'copy');
     expect(app.state.library).toEqual([]);
     expect(app.state.message).toMatchObject({ kind: 'error', text: expect.stringMatching(/Not saved/) });

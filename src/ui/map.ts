@@ -20,10 +20,13 @@ export interface SiteOverlay { text: string; cls: string; detail: string }
 
 export interface LinkMark { location: LatLon; /** 0 to 1: sets the size. */ weight: number; label: string; tip: string }
 
+export interface DesignMark { location: LatLon; label: string; title: string; kind: 'candidate' | 'selected' | 'baseline' }
 export interface MapView {
   setOverlay(overlay: ReadonlyMap<string, SiteOverlay> | null): void;
   /** Circles on road sections (simulated failure frequency or critical-link rank); null clears them. */
   setLinkMarks(marks: readonly LinkMark[] | null): void;
+  /** Candidate, selected and baseline facilities of the network optimizer; null clears them. */
+  setDesignMarks(marks: readonly DesignMark[] | null): void;
   focus(location: LatLon): void;
   vehicleLayer: L.LayerGroup;
   setVehicles(states: readonly VehicleState[], labels: ReadonlyMap<string, string>): void;
@@ -49,6 +52,7 @@ export function createMap(container: HTMLElement, app: App): MapView {
   const siteLayer = L.layerGroup().addTo(map);
   const routeLayer = L.layerGroup().addTo(map);
   const marksLayer = L.layerGroup().addTo(map);
+  const designLayer = L.layerGroup().addTo(map);
   const vehicleLayer = L.layerGroup().addTo(map);
   const vehicleMarkers = new Map<string, L.Marker>();
   let overlay: ReadonlyMap<string, SiteOverlay> | null = null;
@@ -219,6 +223,13 @@ export function createMap(container: HTMLElement, app: App): MapView {
       for (const m of marks ?? []) {
         const r = 9 + Math.round(m.weight * 14);
         marksLayer.addLayer(L.marker(ll(m.location), { icon: L.divIcon({ html: h('div', { class: 'link-mark' }, m.label), className: 'pin-wrap', iconSize: [r * 2, r * 2], iconAnchor: [r, r] }), title: m.tip, alt: m.tip, keyboard: false, zIndexOffset: 600 }).bindTooltip(tip(m.tip), { direction: 'top' }));
+      }
+    },
+    setDesignMarks(marks) {
+      designLayer.clearLayers();
+      for (const d of marks ?? []) {
+        const el = h('div', { class: `pin-cand ${d.kind === 'selected' ? 'selected' : d.kind === 'baseline' ? 'base' : ''}`, title: d.title }, d.label);
+        designLayer.addLayer(L.marker(ll(d.location), { icon: L.divIcon({ html: el, className: 'pin-wrap', iconSize: [26, 26], iconAnchor: [13, 13] }), title: d.title, keyboard: false, zIndexOffset: d.kind === 'selected' ? 500 : 0 }));
       }
     },
     focus(location) { map.setView(ll(location), Math.max(map.getZoom(), 11)); },

@@ -4,14 +4,23 @@ import type { LatLon, Scenario } from '../domain/model';
 import type { RoadGraph } from '../domain/road-graph';
 import { applyRealization, caseMetrics, perturbLegs, type CaseResult, type Realization } from '../domain/stochastic';
 import { answer, type NetworkCall } from '../infrastructure/road-network';
+import type { Configuration } from '../domain/optimize/configuration';
+import type { ConfigEvaluation } from '../domain/optimize/evaluation';
+import type { DesignOptions, Stage1Result } from '../domain/optimize/stage1';
 import { builtInLegs } from './network';
+import { designStage1, evaluateNominal } from './network-design';
+import { newRouteCache } from './planner';
 
 /** Work a simulation worker does. Everything a task needs travels with it, so workers keep no state but the road graph. */
 export type Task =
   | { kind: 'exposure'; scenarios: Scenario[]; sectionKm: number; max: number }
   | { kind: 'cases'; scenario: Scenario; horizon: number; cases: Realization[] }
-  | { kind: 'screen'; scenario: Scenario; links: Link[] };
-export type Item = { kind: 'links'; links: Link[] } | { kind: 'case'; result: CaseResult } | { kind: 'screens'; screens: Screening[] };
+  | { kind: 'screen'; scenario: Scenario; links: Link[] }
+  | { kind: 'design'; scenario: Scenario; options: DesignOptions }
+  | { kind: 'nominal'; scenario: Scenario; configs: Configuration[]; horizon: number };
+export type Item =
+  | { kind: 'links'; links: Link[] } | { kind: 'case'; result: CaseResult } | { kind: 'screens'; screens: Screening[] }
+  | { kind: 'design'; result: Stage1Result } | { kind: 'evaluation'; evaluation: ConfigEvaluation } | { kind: 'progress'; phase: string; done: number; total: number };
 
 const aborted = (signal: AbortSignal): void => { if (signal.aborted) throw new DOMException('Simulation cancelled', 'AbortError'); };
 
@@ -33,7 +42,16 @@ export const unitsOf = (s: Scenario['sites'][number]): number => s.demand.reduce
 /** Runs a task against the graph and reports each item as it is ready. Shared by the worker and the tests. */
 export async function runTask(graph: RoadGraph, task: Task, signal: AbortSignal, emit: (item: Item) => void): Promise<void> {
   const call: NetworkCall = (req) => Promise.resolve(answer(graph, req) as never);
-  if (task.kind === 'cases') {
+  if (task.kind === 'design') {
+    emit({ kind: 'design', result: await designStage1(call, task.scenario, task.options, signal, (done, total) => emit({ kind: 'progress', phase: 'Reading road travel times', done, total })) });
+  } else if (task.kind === 'nominal') {
+    const cache = newRouteCache(); // legs are shared by the configurations of one task (same road state, same places)
+    for (const [i, c] of task.configs.entries()) {
+      aborted(signal);
+      emit({ kind: 'evaluation', evaluation: await evaluateNominal(call, task.scenario, c, task.horizon, cache) });
+      emit({ kind: 'progress', phase: 'Planning configurations', done: i + 1, total: task.configs.length });
+    }
+  } else if (task.kind === 'cases') {
     for (const r of task.cases) { aborted(signal); emit({ kind: 'case', result: await evaluateCase(call, task.scenario, r, task.horizon) }); }
   } else if (task.kind === 'exposure') {
     const geometries: LatLon[][] = [];
