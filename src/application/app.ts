@@ -1,6 +1,6 @@
 import { captureRoutes, emptySnapshot, snapshotFor, type RouteSnapshot } from '../domain/comparison';
 import { DEFAULT_HORIZON_HOURS, HORIZON_RANGE, validHorizon } from '../domain/measures';
-import type { Closure, ConditionKind, LatLon, LegMap, Plan, RoadCondition, Scenario, SiteLegs, Uncertainty } from '../domain/model';
+import type { Closure, ConditionKind, LatLon, LegMap, NetworkDesign, Plan, RoadCondition, Scenario, SiteLegs, Uncertainty } from '../domain/model';
 import { CONDITION_FACTOR_RANGE, DEFAULT_CONDITION_FACTOR, DEFAULT_PRIORITY, distinctSpeeds, legKey, LIMITS, PlanningError } from '../domain/model';
 import { parseScenarioText, planningReadiness, unitRoom, validateScenario, vehicleRoom } from '../domain/validation';
 import { createRoadNetworkProvider, type Located, type NetworkCall } from '../infrastructure/road-network';
@@ -8,6 +8,7 @@ import { createOsrmProvider, OSRM_PROVIDER_ID } from '../infrastructure/routing'
 import { loadLibrary, loadStored, onLibraryChange, saveLibrary, saveStored, type SavedScenario } from '../infrastructure/persistence';
 import { EXAMPLES, type ExampleKey } from './examples';
 import { browserRoadNetwork, builtInLegs, OPEN_NETWORK, roadChanges, usesBuiltInNetwork } from './network';
+import { regionFor } from './regions';
 import { newRouteCache, runPlan, type RoutingStats } from './planner';
 
 export type AppEvent = 'structure' | 'values' | 'plan' | 'selection' | 'status' | 'library' | 'horizon';
@@ -74,7 +75,7 @@ function freshId(prefix: string, taken: Iterable<string>): string {
 }
 
 export function createApp(options: { network?: NetworkCall } = {}) {
-  const network = options.network ?? browserRoadNetwork();
+  const network = options.network ?? browserRoadNetwork(() => regionFor(state.scenario));
   const stored = loadStored();
   const library = loadLibrary();
   const initial = stored?.ok ? stored.scenario : exampleScenario();
@@ -161,6 +162,8 @@ export function createApp(options: { network?: NetworkCall } = {}) {
     edited(kind: 'structure' | 'values' = 'values'): void { invalidate(kind); },
     /** The disruption model belongs to the scenario file but does not change any plan, so no plan becomes stale. */
     setUncertainty(u: Uncertainty | undefined): void { if (u) state.scenario.uncertainty = u; else delete state.scenario.uncertainty; persist(); },
+    /** Network design inputs belong to the scenario file but do not change any plan, so no plan becomes stale. */
+    setDesign(d: NetworkDesign | undefined): void { if (d) state.scenario.design = d; else delete state.scenario.design; persist(); },
     isStale(): boolean { return state.plan !== null && state.plan.scenarioRevision !== state.revision; },
 
     select(siteId: string | null, tripId: string | null = null): void { state.selectedSiteId = siteId; state.selectedTripId = tripId; emit('selection'); },
@@ -190,7 +193,7 @@ export function createApp(options: { network?: NetworkCall } = {}) {
       try {
         const found = await network({ op: 'locate', point, withinM });
         if (scenario !== state.scenario) return false;
-        if (!found) { say('error', 'No road of the built-in network is close enough. Zoom in and pick a road inside Southeast Finland.'); return false; }
+        if (!found) { say('error', `No road of the built-in network is close enough. Zoom in and pick a road inside the road data of this scenario (${regionFor(state.scenario).name}).`); return false; }
         const label = `${found.bridge ? 'Bridge' : 'Road'} closure${found.name ? `: ${found.name}` : ''}`.slice(0, 120);
         const added = addClosure((id) => ({ id, name: label, kind: 'road', location: roundLoc(found.point) }));
         if (added) say('info', `${label} added.${scenario.settings.routingMode === 'road' ? ' Press Plan.' : ' It only affects road network routing.'}`);
@@ -226,7 +229,7 @@ export function createApp(options: { network?: NetworkCall } = {}) {
     async locateRoad(point: LatLon, withinM = 100): Promise<Located | null> {
       try {
         const found = await network({ op: 'locate', point, withinM });
-        if (!found) say('error', 'No road of the built-in network is close enough. Zoom in and pick a road inside Southeast Finland.');
+        if (!found) say('error', `No road of the built-in network is close enough. Zoom in and pick a road inside the road data of this scenario (${regionFor(state.scenario).name}).`);
         return found;
       } catch (e) {
         say('error', `The road network could not be loaded (${e instanceof Error ? e.message : 'error'}).`);

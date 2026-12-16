@@ -1,5 +1,5 @@
 import type { RoadGraph } from '../domain/road-graph';
-import { GRAPH_FILE } from '../infrastructure/road-network';
+import { regionById } from './regions';
 import type { Pool } from './simulation';
 import type { SimReply, SimRequest } from './simulation.worker';
 import { runTask, type Item, type Task } from './simulation-task';
@@ -58,8 +58,8 @@ export function workerPool(size: number, start: () => Worker, url: () => string)
   };
 }
 
-export const browserPool = (size: number = defaultWorkers()): Pool => workerPool(
+export const browserPool = (size: number = defaultWorkers(), regionId: () => string | undefined = () => undefined): Pool => workerPool(
   size,
   () => new Worker(new URL('./simulation.worker.ts', import.meta.url), { type: 'module' }),
-  () => new URL(GRAPH_FILE, document.baseURI).href,
+  () => new URL(regionById(regionId()).file, document.baseURI).href,
 );

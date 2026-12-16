@@ -138,3 +138,12 @@ Single fresh-context read-only review (simulation, accounting, determinism, term
 | CI cancel-in-progress could cancel a deploy | low | Fixed: false |
 | Plan can differ between presses because cache hits do not use the 20-request budget | low | Accepted, by design; session cache only |
 | Coincident zero-duration trips on one vehicle show only the first state at that instant | low | Accepted; counts are correct |
+
+### v1.0.0 review (2026-12-16)
+
+| Finding | Severity | Resolution |
+|---|---|---|
+| Case-study text gave an unsupported reason for the finite-stock result (Mozambique) and overstated Finland inventory | important | Fixed: reworded |
+| Scenario with `depotStock` optimised in legacy mode when the finite option was off | important | Fixed: finite mode forced |
+| Fleet ids containing `-at-` share an outage stream | minor | Documented (SPEC 5.15) |
+| Service-area, risk and difference maps for candidates (v0.9.1) | scope | Deferred (R-52) |

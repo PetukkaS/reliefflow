@@ -10,7 +10,7 @@ const cancelled = (): DOMException => new DOMException('Simulation cancelled', '
 export const CHUNK = 2;
 
 /** Runs `tasks` over the pool: each worker takes the next task when it is free, so the work balances itself. */
-async function runAll(pool: Pool, tasks: readonly Task[], signal: AbortSignal, onItem: (item: Item) => void): Promise<void> {
+export async function runAll(pool: Pool, tasks: readonly Task[], signal: AbortSignal, onItem: (item: Item) => void): Promise<void> {
   let next = 0;
   const lane = async (): Promise<void> => {
     for (let i = next++; i < tasks.length; i = next++) {

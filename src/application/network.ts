@@ -1,11 +1,12 @@
 import type { LatLon, LegMap, Scenario } from '../domain/model';
 import { inBbox, type ConditionPoint, type RoadGraphMeta } from '../domain/road-graph';
-import { createRoadNetworkProvider, GRAPH_FILE, workerCall, type NetworkCall, type NetworkChanges } from '../infrastructure/road-network';
+import { createRoadNetworkProvider, workerCall, type NetworkCall, type NetworkChanges } from '../infrastructure/road-network';
+import { regionFor, ROAD_REGIONS, type RoadRegion } from './regions';
 import { roadRoutingAllowed } from '../infrastructure/routing';
-import { newRouteCache, resolveLegs } from './planner';
+import { newRouteCache, resolveLegs, type RouteCache } from './planner';
 
 /** Area of the built-in road data (south, west, north, east); a test checks it against the data file. */
-export const ROAD_COVERAGE: RoadGraphMeta['bbox'] = [60.1, 24.6, 61.8, 29.2];
+export const ROAD_COVERAGE: RoadGraphMeta['bbox'] = (ROAD_REGIONS[0] as RoadRegion).bbox;
 
 export const roadClosurePoints = (s: Scenario): LatLon[] => (s.closures ?? []).flatMap((c) => (c.kind === 'road' ? [c.location] : []));
 export const roadConditionPoints = (s: Scenario): ConditionPoint[] => (s.conditions ?? []).map((c) => ({ location: c.location, factor: c.factor, bearingDeg: c.bearingDeg }));
@@ -20,16 +21,17 @@ export const OPEN_NETWORK: NetworkChanges = { closures: [], conditions: [] };
 export function usesBuiltInNetwork(s: Scenario): boolean {
   if (s.settings.routingMode !== 'road') return false;
   const places = [...(s.depot ? [s.depot.location] : []), ...(s.hubs ?? []).map((x) => x.location), ...s.sites.map((x) => x.location)];
-  return roadClosurePoints(s).length > 0 || (s.conditions?.length ?? 0) > 0 || !roadRoutingAllowed() || places.every((p) => inBbox(ROAD_COVERAGE, p));
+  return roadClosurePoints(s).length > 0 || (s.conditions?.length ?? 0) > 0 || !roadRoutingAllowed() || places.every((p) => inBbox(regionFor(s).bbox, p));
 }
 
-export const browserRoadNetwork = (): NetworkCall => workerCall(
+/** The road network worker; the graph file follows the region that `region()` names at the time of each request. */
+export const browserRoadNetwork = (region: () => RoadRegion = () => regionFor({})): NetworkCall => workerCall(
   () => new Worker(new URL('../infrastructure/road-network.worker.ts', import.meta.url), { type: 'module' }),
-  () => new URL(GRAPH_FILE, document.baseURI).href,
+  () => new URL(region().file, document.baseURI).href,
 );
 
 /** Built-in road legs for every site and vehicle speed of a scenario, with the given closures and conditions applied. */
-export async function builtInLegs(call: NetworkCall, scenario: Scenario, changes: NetworkChanges = roadChanges(scenario), unavailableAsEstimate = false): Promise<LegMap> {
-  const { legs } = await resolveLegs(scenario, { provider: createRoadNetworkProvider(call, changes.closures, changes.conditions), cache: newRouteCache(), signal: new AbortController().signal, allSites: true, unavailableAsEstimate });
+export async function builtInLegs(call: NetworkCall, scenario: Scenario, changes: NetworkChanges = roadChanges(scenario), unavailableAsEstimate = false, cache: RouteCache = newRouteCache()): Promise<LegMap> {
+  const { legs } = await resolveLegs(scenario, { provider: createRoadNetworkProvider(call, changes.closures, changes.conditions), cache, signal: new AbortController().signal, allSites: true, unavailableAsEstimate });
   return legs;
 }

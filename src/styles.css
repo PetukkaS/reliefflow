@@ -257,10 +257,10 @@ path.route-none { stroke: var(--none); }
 .views .tab { flex: none; padding: 6px 14px; }
 .views .tab[aria-current="page"] { background: var(--accent); color: var(--accent-text); }
 #app[data-view="playback"] .panel-left, #app[data-view="analysis"] .panel, #app[data-view="compare"] .panel { display: none; }
-#app[data-view="compare"] .playback { display: none; }
+#app[data-view="compare"] .playback, #app[data-view="resilience"] .playback, #app[data-view="optimize"] .playback { display: none; }
 #app[data-view="playback"] .playback, #app[data-view="analysis"] .playback { left: var(--gap); }
 .sheet { position: absolute; z-index: 920; top: var(--sheet-top); bottom: var(--panel-bottom); left: 50%; transform: translateX(-50%); width: min(1100px, calc(100% - var(--gap) * 2)); display: flex; flex-direction: column; overflow: hidden; background: color-mix(in srgb, var(--glass-solid) 88%, transparent); }
-#app[data-view="compare"] .sheet, #app[data-view="resilience"] .sheet { bottom: 28px; } /* keeps map attribution visible */
+#app[data-view="compare"] .sheet, #app[data-view="resilience"] .sheet, #app[data-view="optimize"] .sheet { bottom: 28px; } /* keeps map attribution visible */
 #analysis > * + *, #compare > * + * { margin-top: 10px; }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .filters .field { margin-top: 0; flex: 1 1 150px; max-width: 280px; }
@@ -349,7 +349,8 @@ svg.chart .cursor { stroke: var(--text-2); stroke-width: 1; }
 @media (max-width: 720px) {
   .toolbar { height: auto; flex-wrap: wrap; padding: 8px 10px; border-radius: 22px; }
   :root { --panel-top: 168px; --sheet-top: 168px; }
-  .views { top: 118px; }
+  .views { top: 118px; left: var(--gap); right: var(--gap); transform: none; overflow-x: auto; scrollbar-width: none; border-radius: 22px; }
+  .views .tab { padding: 6px 12px; white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -390,3 +391,34 @@ svg.chart .cursor { stroke: var(--text-2); stroke-width: 1; }
 .swatch.bar-key { background: var(--accent, #1b64be); }
 .swatch.baseline-key { background: #ff9f0a; }
 .link-mark { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 50%; background: rgba(208, 59, 59, .8); border: 2px solid #fff; color: #fff; font: 700 11px/1 system-ui, sans-serif; box-shadow: 0 1px 5px rgba(0, 0, 0, .4); }
+
+/* network optimization (v0.9) */
+.scatter .pt { fill: var(--glass-solid); stroke: var(--text-2); stroke-width: 1.5; cursor: pointer; }
+.scatter .pt.front { fill: var(--accent); stroke: var(--accent); }
+.scatter .pt.sel { stroke: var(--text); stroke-width: 3; }
+.scatter .pt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scatter .front-line { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: 0.7; }
+.scatter .axis-title { font-size: 11px; fill: var(--text-2); }
+.swatch.front-key { background: var(--accent); }
+.swatch.dominated-key { background: var(--glass-solid); border: 1.5px solid var(--text-2); }
+.opt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.opt-card { border: 1px solid var(--glass-line); border-radius: 14px; padding: 10px 12px; background: color-mix(in srgb, var(--control) 60%, transparent); }
+.opt-card h4 { margin: 0 0 6px; font-size: 13px; }
+.opt-card input[type="number"] { width: 6.5em; }
+.opt-note { font-size: 12px; color: var(--text-2); margin: 4px 0; }
+.opt-warn { font-size: 12px; color: var(--warn, #b25e00); }
+.pin-cand { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; border: 2px solid var(--text-2); background: var(--glass-solid); color: var(--text); }
+.pin-cand.selected { border-color: var(--accent); background: var(--accent); color: #fff; }
+.pin-cand.base { border-style: dashed; }
+td .tag { font-size: 11px; padding: 1px 6px; border-radius: 8px; border: 1px solid var(--glass-line); }
+.opt-card { overflow-x: auto; }
+.opt-card td .field { margin-top: 0; }
+.opt-card td .field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.opt-card td input[type="number"] { width: 5.5em; }
+.gallery-card { border: 1px solid var(--glass-line); border-radius: 14px; padding: 10px 12px; margin-top: 10px; }
+.gallery-card h4 { margin: 0 0 4px; font-size: 14px; }
+.gallery-card .btn-row { flex-wrap: wrap; }
+.gallery-card a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+.opt-card td .check { font-size: 0; gap: 0; } /* the column header names the checkbox; the label text stays in the accessibility tree */
+.opt-card td .check input { font-size: 14px; }
+@media (min-width: 1100px) { .opt-grid { grid-template-columns: 1.5fr 1fr 1fr; } }

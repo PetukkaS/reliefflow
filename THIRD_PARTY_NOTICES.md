@@ -1,6 +1,6 @@
 # Third-party notices
 
-Runtime dependencies bundled into the published application, with their licences. Development tools (Vite, Vitest, TypeScript, ESLint, playwright-core) are not distributed. Map tiles come from services described in docs/REFERENCES.md. The road graph in data/ is derived from OpenStreetMap and offered under ODbL 1.0 (data/README.txt). Map data (c) OpenStreetMap contributors.
+Runtime dependencies bundled into the published application, with their licences. Development tools (Vite, Vitest, TypeScript, ESLint, playwright-core) are not distributed. Map tiles come from services described in docs/REFERENCES.md. The three road graphs in data/ (Southeast Finland, central Nepal, the Beira corridor in Mozambique) are derived from OpenStreetMap and offered under ODbL 1.0 (data/README.txt, docs/ROAD_DATA.md). Map data (c) OpenStreetMap contributors.
 
 ## leaflet
 

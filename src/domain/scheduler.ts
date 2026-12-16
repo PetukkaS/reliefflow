@@ -100,6 +100,10 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
 
   const ledgers = new Map<string, Ledger>();
   for (const hub of hubs.values()) for (const line of hub.stock) ledgers.set(`${hub.id}|${line.itemId}`, { initial: line.quantity, events: [] });
+  // finite central stock (SPEC 5.15): the depot then behaves like a hub that nothing replenishes; absent = unlimited
+  const finiteDepot = scenario.depotStock !== undefined;
+  for (const line of scenario.depotStock ?? []) ledgers.set(`${depotOf.id}|${line.itemId}`, { initial: line.quantity, events: [] });
+  const stocked = (source: string): boolean => source !== depotOf.id || finiteDepot;
   const ledger = (hubId: string, itemId: string): Ledger => {
     const k = `${hubId}|${itemId}`;
     let l = ledgers.get(k);
@@ -139,7 +143,7 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
     const mine = instances.filter((i) => i.typeId === type.id);
     const instance = mine.reduce((p, c) => ((availability.get(c.id) ?? 0) < (availability.get(p.id) ?? 0) ? c : p));
     let start = availability.get(instance.id) ?? 0;
-    if (source !== depotOf.id) {
+    if (stocked(source)) {
       for (const line of load.lines) {
         const t = earliestWithdrawal(ledger(source, line.itemId), line.quantity, start);
         if (t === null) return null; // cannot happen: the load was capped to the eventual stock
@@ -267,7 +271,7 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
     const { type, source } = spec;
     const total = merge(spec.stops.map((x) => x.load));
     let start = availability.get(spec.instanceId) ?? 0;
-    if (source !== depotOf.id) {
+    if (stocked(source)) {
       for (const line of total) {
         const t = earliestWithdrawal(ledger(source, line.itemId), line.quantity, start);
         if (t === null) throw new PlanningError(`Hub ${source} never holds ${line.quantity} of ${line.itemId}`);
@@ -284,7 +288,7 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
     const finish = start + (loadHours + driveTotal + n * unloadHours);
     if (!Number.isFinite(finish * 3600)) throw new PlanningError(`The driving time for vehicle type ${type.name} is too large to schedule; check its speeds.`);
     availability.set(spec.instanceId, finish);
-    if (source !== depotOf.id) for (const line of total) ledger(source, line.itemId).events.push({ t: start, q: -line.quantity });
+    if (stocked(source)) for (const line of total) ledger(source, line.itemId).events.push({ t: start, q: -line.quantity });
     const roundId = `round-${rounds.indexOf(spec) + 1}`;
     let clock = start;
     let remaining = total;
@@ -336,7 +340,7 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
       if (trips.length >= LIMITS.trips) throw new PlanningError('Trip limit exceeded');
       const choices: Choice[] = [];
       for (const u of carriers) {
-        const load = buildCandidateLoad(catalogue, new Map([[item.id, left]]), u.type);
+        const load = buildCandidateLoad(catalogue, new Map([[item.id, finiteDepot ? Math.min(left, eventualStock(ledger(depotOf.id, item.id))) : left]]), u.type);
         const c = load ? candidate(u.type, u.source, load, u.out, u.back, true) : null;
         if (c) choices.push(c);
       }
@@ -422,7 +426,7 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
    */
   const extendRound = (spec: RoundSpec, seed: Pending): void => {
     const { type, source } = spec;
-    const stockLeft = (itemId: string, taken: ReadonlyMap<string, number>): number => (source === depotOf.id ? Infinity : eventualStock(ledger(source, itemId)) - (taken.get(itemId) ?? 0));
+    const stockLeft = (itemId: string, taken: ReadonlyMap<string, number>): number => (!stocked(source) ? Infinity : eventualStock(ledger(source, itemId)) - (taken.get(itemId) ?? 0));
     const takenOf = (): Map<string, number> => new Map(merge(spec.stops.map((x) => x.load)).map((l) => [l.itemId, l.quantity]));
     const admit = (p: Pending, base: CapacityUse, taken: ReadonlyMap<string, number>): CandidateLoad | null => {
       const wanted = new Map<string, number>();
@@ -568,7 +572,7 @@ export function planScenario(scenario: Scenario, legs: LegMap, revision: number)
       // a hub can give only what it holds or will receive; the rest of the demand waits for other sources
       let wanted: ReadonlyMap<string, number> = remaining;
       let covers = true;
-      if (u.source !== depotOf.id) {
+      if (stocked(u.source)) {
         const capped = new Map<string, number>();
         for (const [id, q] of remaining) { const have = Math.min(q, eventualStock(ledger(u.source, id))); if (have > 0) capped.set(id, have); if (have < q) covers = false; }
         wanted = capped;
@@ -686,10 +690,13 @@ export function stockReport(scenario: Scenario, plan: Plan): StockRow[] {
     return r;
   };
   for (const hub of scenario.hubs ?? []) for (const l of hub.stock) row(hub.id, l.itemId).initial += l.quantity;
+  const central = scenario.depotStock !== undefined ? scenario.depot?.id : undefined;
+  for (const l of scenario.depotStock ?? []) if (central !== undefined) row(central, l.itemId).initial += l.quantity;
   for (const t of plan.trips) {
     for (const l of t.load) {
-      if (isTransfer(t)) row(t.siteId, l.itemId).received += l.quantity;
-      else if (t.originId !== undefined) row(t.originId, l.itemId).dispatched += l.quantity;
+      const from = t.originId ?? central;
+      if (isTransfer(t)) { row(t.siteId, l.itemId).received += l.quantity; if (central !== undefined) row(from ?? central, l.itemId).dispatched += l.quantity; }
+      else if (from !== undefined) row(from, l.itemId).dispatched += l.quantity;
     }
   }
   for (const r of rows.values()) r.remaining = r.initial + r.received - r.dispatched;
@@ -701,6 +708,7 @@ export function stockReport(scenario: Scenario, plan: Plan): StockRow[] {
  * (initial + received - dispatched = remaining), and every trip starts and ends at the home of its vehicle's type.
  */
 function checkStock(scenario: Scenario, plan: Plan): void {
+  const central = scenario.depotStock !== undefined ? scenario.depot?.id : undefined;
   const events = new Map<string, { t: number; q: number }[]>();
   const push = (hubId: string, itemId: string, t: number, q: number): void => {
     const k = `${hubId}|${itemId}`;
@@ -711,10 +719,12 @@ function checkStock(scenario: Scenario, plan: Plan): void {
   for (const t of plan.trips) {
     for (const l of t.load) if (isTransfer(t)) push(t.siteId, l.itemId, t.phases.unload.endHours, l.quantity);
     // the whole round load leaves the source when the round starts (its first stop)
-    if (!isTransfer(t) && t.originId !== undefined && (t.round === undefined || t.round.index === 0)) for (const l of t.round?.onboard ?? t.load) push(t.originId, l.itemId, t.startHours, -l.quantity);
+    const from = t.originId ?? central;
+    if (from !== undefined && (t.round === undefined || t.round.index === 0)) for (const l of t.round?.onboard ?? t.load) push(from, l.itemId, t.startHours, -l.quantity);
   }
   const initial = new Map<string, number>();
   for (const hub of scenario.hubs ?? []) for (const l of hub.stock) initial.set(`${hub.id}|${l.itemId}`, l.quantity);
+  for (const l of scenario.depotStock ?? []) if (central !== undefined) initial.set(`${central}|${l.itemId}`, l.quantity);
   for (const [k, list] of events) {
     // arrivals before withdrawals at the same instant: cargo unloaded at t can be loaded at t
     list.sort((a, b) => a.t - b.t || b.q - a.q);

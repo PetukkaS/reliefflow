@@ -545,6 +545,54 @@ try {
   check('critical-link search ranks links and marks them on the map', (await page.locator('#resilience table tbody tr').count()) >= 1 && (await page.locator('.link-mark').count()) >= 1);
   await view('Planning');
 
+  // v0.9: two-stage network optimization on the regional exercise
+  await view('Planning');
+  await page.getByRole('tab', { name: 'Scenario' }).click();
+  await loadExample('southeast');
+  await view('Optimization');
+  check('optimization tab lists the candidate facilities of the example', (await page.locator('#optimize table tbody tr').count()) >= 6 && /Experimental/.test(await page.locator('#optimize').textContent()));
+  await page.click('#opt-run');
+  await page.waitForSelector('#optimize h3:has-text("Results")', { timeout: 300000 });
+  const optText = await page.locator('#optimize').textContent();
+  check('optimization ranks the baseline and proposals and labels each method as exact or heuristic', /Baseline|Centralized/.test(optText) && /(exact|heuristic)/.test(optText));
+  check('optimization draws a Pareto scatter with selectable points', (await page.locator('#optimize svg.chart').count()) >= 1);
+  await page.locator('#optimize button', { hasText: 'Open in the planning workspace' }).first().click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  check('a proposed configuration opens as an ordinary scenario', /·/.test(await page.locator('.scenario-name').first().textContent()));
+  await view('Planning');
+
+  // v1.0: scenario gallery and regional road graphs
+  const graphFiles = [];
+  page.on('request', (r) => { const m = /road-graph-([a-z-]+)\.json/.exec(r.url()); if (m) graphFiles.push(m[1]); });
+  await view('Planning');
+  await page.getByRole('tab', { name: 'Scenario' }).click();
+  check('gallery lists the three case studies and two introductory variants', (await page.locator('.gallery-card').count()) === 5);
+  const galleryCard = (title) => page.locator('.gallery-card', { hasText: title });
+  check('gallery links to the case-study documents', (await page.locator('.gallery-card a', { hasText: 'Case study' }).first().getAttribute('href')).includes('docs/case-studies/'));
+  await galleryCard('Case B: Nepal earthquake').getByRole('button', { name: 'Launch' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  await page.click('#plan-btn');
+  await page.waitForSelector('#results .kpis', { timeout: 120000 });
+  await page.waitForFunction(() => !document.querySelector('#results .spinner'), null, { timeout: 120000 });
+  check('Nepal case plans on the bundled Nepal road graph with no estimated legs', graphFiles.includes('central-nepal') && (await page.locator('#results .kpi', { hasText: '0 estimated' }).count()) === 1, graphFiles.join(','));
+  await galleryCard('Case C: Mozambique cyclone').getByRole('button', { name: 'Launch' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  await page.click('#plan-btn');
+  await page.waitForSelector('#results .kpis', { timeout: 120000 });
+  await page.waitForFunction(() => !document.querySelector('#results .spinner'), null, { timeout: 120000 });
+  check('Mozambique case plans on the Beira corridor graph', graphFiles.includes('beira-corridor') && (await page.locator('#results .kpi', { hasText: '0 estimated' }).count()) === 1, graphFiles.join(','));
+  await galleryCard('Nepal, introductory').getByRole('button', { name: 'Guided experiment' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  check('guided experiment opens the Optimization view', (await page.locator('#optimize').isVisible()) && /Optimization/.test(await page.locator('#views [aria-current="page"]').textContent()));
+  await page.click('#opt-run');
+  await page.waitForSelector('#optimize h3:has-text("Results")', { timeout: 300000 });
+  check('optimization runs on the Nepal introductory case', (await page.locator('#optimize table tbody tr').count()) >= 3);
+  await view('Planning');
+
   // About dialog reachable at every supported size
   for (const [w, hgt] of [[1440, 860], [1280, 720], [1024, 768], [820, 1180]]) {
     await page.setViewportSize({ width: w, height: hgt });
@@ -554,6 +602,7 @@ try {
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await page.locator('dialog').waitFor({ state: 'detached' });
     check(`About dialog accessible at ${w}x${hgt}`, /not operationally validated/.test(said));
+    check(`About dialog states the package version at ${w}x${hgt}`, said.includes(`Version ${JSON.parse(await readFile('package.json', 'utf8')).version}.`));
   }
 
   // a public host: no live road routing, even for a road-mode scenario

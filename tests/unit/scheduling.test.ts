@@ -112,7 +112,7 @@ describe('schema 3: maximum speed and road conditions', () => {
     }
     const twice = JSON.stringify({ ...v3, conditions: JSON.parse(withCondition({})).conditions.concat(JSON.parse(withCondition({})).conditions) });
     expect(parseScenarioText(twice)).toMatchObject({ ok: false, errors: [expect.stringMatching(/Duplicate road condition id/)] });
-    const many = JSON.stringify({ ...v3, conditions: Array.from({ length: 51 }, (_, i) => ({ ...JSON.parse(withCondition({})).conditions[0], id: `k${i}` })) });
+    const many = JSON.stringify({ ...v3, conditions: Array.from({ length: 101 }, (_, i) => ({ ...JSON.parse(withCondition({})).conditions[0], id: `k${i}` })) });
     expect(parseScenarioText(many).ok).toBe(false);
   });
   it('rejects a vehicle without a usable maximum speed', () => {

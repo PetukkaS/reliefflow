@@ -67,3 +67,51 @@ Measured on 2026-12-10 in Node 26 on one workstation, shortest-time prototypes o
 ## Measured planning time (v0.4)
 
 Measured on 2026-12-11 with Chrome for Testing 158 (headless) on a 4-core cloud container, no throttling. The Southeast Finland example (20 sites, one distinct vehicle speed, 40 legs, no closures) was loaded and **Plan** pressed after a fresh page load, so each run includes the worker starting and parsing the 3.8 MB graph. Time from the click to the results being shown, five runs: 1212, 1272, 1216, 1187 and 913 ms. In Node the 40 legs alone took about 1.1 s (with or without a condition). Mobile devices and slower machines were not measured. Each additional distinct vehicle maximum speed adds one more set of legs.
+
+## Regional packages (v1.0)
+
+Three independent graphs are bundled; a scenario selects one with `roadNetwork` (default `southeast-finland`; `src/application/regions.ts`). Each loads on first use, and each worker keeps at most two in memory. `tests/unit/regions.test.ts` checks every file against the registry (extent, licence and attribution fields, size) and checks that every site and candidate hub of every bundled scenario has a road within 2 km and a route from its depot. All three graphs are Derivative Databases of OpenStreetMap under ODbL 1.0 with attribution "Map data (c) OpenStreetMap contributors". They contain **no** real incident data: the damage, demand and fleets of the case studies are fictional.
+
+| Package id | `southeast-finland` | `central-nepal` | `beira-corridor` |
+|---|---|---|---|
+| File | `road-graph-southeast-finland.json` | `road-graph-central-nepal.json` | `road-graph-beira-corridor.json` |
+| Area (south, west, north, east) | 60.1, 24.6, 61.8, 29.2 | 27.55, 84.75, 28.3, 86.05 | -20.6, 33.3, -18.4, 35.3 |
+| Source | openstreetmap.fr Finland extract | HOT/HDX "hotosm_npl_roads" GeoPackage, https://data.humdata.org/dataset/hotosm_npl_roads | openstreetmap.fr Mozambique extract |
+| Snapshot | 2026-12-11T01:43:28Z | 2026-12-03T09:31:32Z (dataset metadata) | 2026-12-05T03:08:13Z |
+| MD5 of the input file | 41089ddc892352f772194572c5a2a74b | 8364332edabe9d39715e02b318794fde | 165ea1e83864dc9934fca5add32f7c53 (matched the published `.md5`) |
+| Speed profile | `finland` | `mountain` | `low-infrastructure` |
+| Share of road length on a default speed | 60.8 % | 100 % | 99.4 % |
+| Size | 3.8 MB (1.3 MB gzipped) | 1.3 MB | 1.9 MB |
+| Nodes, edges | 50,938, 63,899 | 13,824, 16,222 | 28,405, 35,211 |
+
+**Speed defaults of the new profiles (km/h).** These are planning assumptions for exercises, not measurements or speed limits. On an unsealed surface (non-Finland profiles) a defaulted speed is multiplied by 0.75.
+
+| highway | mountain | low-infrastructure | highway | mountain | low-infrastructure |
+|---|---|---|---|---|---|
+| motorway | 60 | 80 | tertiary | 25 | 30 |
+| motorway_link | 35 | 40 | tertiary_link | 20 | 25 |
+| trunk | 45 | 60 | secondary | 30 | 40 |
+| trunk_link | 30 | 35 | secondary_link | 20 | 30 |
+| primary | 40 | 50 | unclassified | 15 | 20 |
+| primary_link | 25 | 30 | | | |
+
+**Known limits of the new packages.**
+- Nepal: the HOT GeoPackage has no `maxspeed`, `access` or surface columns, so every speed is a class default. Tertiary or better roads plus unclassified roads only; residential streets, trails and seasonal tracks are absent. Dhunche (Rasuwa) has no mapped road within 2 km in this graph and is left out of the case.
+- Mozambique: roads mapped as tertiary or better plus unclassified roads. Flooding and seasonal closure are not in the data, and several named neighbourhoods and villages (Manga, Estaquinha, Mafarinha, Nhangau, Lamego, Inchope, Buzi, Savane) have no road within 2 km, so they cannot be served in the case study and are not included.
+- Both: passenger-car profile; no truck weight, height or width limits, turn restrictions, or time-varying traffic.
+
+**Rebuild commands** (Python 3.10+; `osmium==4.4.0` for the PBF; the GeoPackage reader uses the standard library only; build in an empty directory and run Python with `-I`):
+
+```
+python -I tools/build_road_graph.py mozambique.osm.pbf public/data/road-graph-beira-corridor.json \
+  --region "Beira and the Beira corridor, Mozambique" --bbox=-20.6,33.3,-18.4,35.3 \
+  --speed-profile low-infrastructure --classes unclassified \
+  --source-url https://download.openstreetmap.fr/extracts/africa/mozambique.osm.pbf
+
+python -I tools/build_road_graph.py hotosm_npl_roads_lines.gpkg public/data/road-graph-central-nepal.json \
+  --format gpkg --snapshot 2026-12-03T09:31:32Z --region "Kathmandu and the northern hills, Nepal" \
+  --bbox 27.55,84.75,28.30,86.05 --speed-profile mountain --classes unclassified \
+  --source-url https://data.humdata.org/dataset/hotosm_npl_roads
+```
+
+Extract providers replace their files, so a rebuild gives a different graph; re-run `npm run experiment` and compare against `docs/case-studies/results/` if you rebuild. The sandbox that built these files could not reach Geofabrik or Overpass; the sources above were reachable.

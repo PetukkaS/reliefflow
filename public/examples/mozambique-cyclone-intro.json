@@ -1,0 +1,839 @@
+{
+  "schemaVersion": 5,
+  "id": "mozambique-cyclone-intro",
+  "name": "Mozambique | Beira cyclone and flooding (fictional) | introductory variant",
+  "depot": {
+    "id": "depot-beira",
+    "name": "Beira | Port relief warehouse (fictional)",
+    "location": {
+      "lat": -19.83,
+      "lon": 34.86
+    }
+  },
+  "catalogue": [
+    {
+      "id": "cholera-kit",
+      "name": "Cholera treatment kits",
+      "unit": "box",
+      "massKg": 150,
+      "volumeM3": 0.6,
+      "palletSlots": 0,
+      "priority": 1
+    },
+    {
+      "id": "water",
+      "name": "Drinking water",
+      "unit": "pallet",
+      "massKg": 750,
+      "volumeM3": 1.2,
+      "palletSlots": 1,
+      "priority": 1
+    },
+    {
+      "id": "medical",
+      "name": "Medical kits",
+      "unit": "box",
+      "massKg": 120,
+      "volumeM3": 0.5,
+      "palletSlots": 0,
+      "priority": 1
+    },
+    {
+      "id": "food",
+      "name": "Food rations",
+      "unit": "pallet",
+      "massKg": 500,
+      "volumeM3": 1.5,
+      "palletSlots": 1,
+      "priority": 2
+    },
+    {
+      "id": "shelter-kit",
+      "name": "Tarpaulin shelter kits",
+      "unit": "bundle",
+      "massKg": 60,
+      "volumeM3": 0.4,
+      "palletSlots": 0,
+      "priority": 2
+    },
+    {
+      "id": "nets",
+      "name": "Mosquito nets",
+      "unit": "bale",
+      "massKg": 40,
+      "volumeM3": 0.5,
+      "palletSlots": 0,
+      "priority": 2
+    },
+    {
+      "id": "purification",
+      "name": "Water purification supplies",
+      "unit": "carton",
+      "massKg": 30,
+      "volumeM3": 0.2,
+      "palletSlots": 0,
+      "priority": 2
+    },
+    {
+      "id": "hygiene",
+      "name": "Hygiene kits",
+      "unit": "pallet",
+      "massKg": 400,
+      "volumeM3": 1.4,
+      "palletSlots": 1,
+      "priority": 3
+    },
+    {
+      "id": "sanitation",
+      "name": "Sanitation supplies",
+      "unit": "carton",
+      "massKg": 50,
+      "volumeM3": 0.3,
+      "palletSlots": 0,
+      "priority": 3
+    }
+  ],
+  "sites": [
+    {
+      "id": "bei-centre",
+      "name": "Beira centre | Distribution point",
+      "location": {
+        "lat": -19.8436,
+        "lon": 34.8389
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 27
+        },
+        {
+          "itemId": "food",
+          "quantity": 30
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 15
+        },
+        {
+          "itemId": "nets",
+          "quantity": 17
+        },
+        {
+          "itemId": "purification",
+          "quantity": 28
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 10
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 8
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "bei-munhava",
+      "name": "Munhava | Reception shelter",
+      "location": {
+        "lat": -19.815,
+        "lon": 34.875
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 28
+        },
+        {
+          "itemId": "food",
+          "quantity": 22
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 24
+        },
+        {
+          "itemId": "nets",
+          "quantity": 21
+        },
+        {
+          "itemId": "purification",
+          "quantity": 23
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 9
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 10
+        },
+        {
+          "itemId": "cholera-kit",
+          "quantity": 4
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "bei-clinic-central",
+      "name": "Beira temporary clinic | Temporary clinic",
+      "location": {
+        "lat": -19.845,
+        "lon": 34.84
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 14
+        },
+        {
+          "itemId": "medical",
+          "quantity": 34
+        },
+        {
+          "itemId": "cholera-kit",
+          "quantity": 19
+        },
+        {
+          "itemId": "purification",
+          "quantity": 13
+        },
+        {
+          "itemId": "nets",
+          "quantity": 11
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 8
+        }
+      ],
+      "priority": 1
+    },
+    {
+      "id": "chi-chimoio",
+      "name": "Chimoio | Distribution point",
+      "location": {
+        "lat": -19.1164,
+        "lon": 33.4833
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 20
+        },
+        {
+          "itemId": "food",
+          "quantity": 15
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 12
+        },
+        {
+          "itemId": "nets",
+          "quantity": 11
+        },
+        {
+          "itemId": "purification",
+          "quantity": 19
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 5
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 6
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "bei-macuti",
+      "name": "Macuti | Reception shelter",
+      "location": {
+        "lat": -19.83,
+        "lon": 34.875
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 24
+        },
+        {
+          "itemId": "food",
+          "quantity": 15
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 16
+        },
+        {
+          "itemId": "nets",
+          "quantity": 13
+        },
+        {
+          "itemId": "purification",
+          "quantity": 21
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 8
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 8
+        },
+        {
+          "itemId": "cholera-kit",
+          "quantity": 2
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "bei-chaimite",
+      "name": "Chaimite | Distribution point",
+      "location": {
+        "lat": -19.85,
+        "lon": 34.83
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 16
+        },
+        {
+          "itemId": "food",
+          "quantity": 14
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 9
+        },
+        {
+          "itemId": "nets",
+          "quantity": 11
+        },
+        {
+          "itemId": "purification",
+          "quantity": 15
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 4
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 4
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "bei-clinic-munhava",
+      "name": "Munhava temporary clinic | Temporary clinic",
+      "location": {
+        "lat": -19.82,
+        "lon": 34.87
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 9
+        },
+        {
+          "itemId": "medical",
+          "quantity": 25
+        },
+        {
+          "itemId": "cholera-kit",
+          "quantity": 13
+        },
+        {
+          "itemId": "purification",
+          "quantity": 10
+        },
+        {
+          "itemId": "nets",
+          "quantity": 7
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 6
+        }
+      ],
+      "priority": 1
+    },
+    {
+      "id": "don-dondo",
+      "name": "Dondo | Distribution point",
+      "location": {
+        "lat": -19.6167,
+        "lon": 34.75
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 17
+        },
+        {
+          "itemId": "food",
+          "quantity": 13
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 9
+        },
+        {
+          "itemId": "nets",
+          "quantity": 8
+        },
+        {
+          "itemId": "purification",
+          "quantity": 12
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 4
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 4
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "sof-inhamizua",
+      "name": "Inhamizua | Reception shelter",
+      "location": {
+        "lat": -19.8,
+        "lon": 34.84
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 24
+        },
+        {
+          "itemId": "food",
+          "quantity": 18
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 13
+        },
+        {
+          "itemId": "nets",
+          "quantity": 12
+        },
+        {
+          "itemId": "purification",
+          "quantity": 20
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 5
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 8
+        },
+        {
+          "itemId": "cholera-kit",
+          "quantity": 2
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "chi-chimoio-north",
+      "name": "Chimoio north | Reception shelter",
+      "location": {
+        "lat": -19.08,
+        "lon": 33.47
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 17
+        },
+        {
+          "itemId": "food",
+          "quantity": 11
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 10
+        },
+        {
+          "itemId": "nets",
+          "quantity": 9
+        },
+        {
+          "itemId": "purification",
+          "quantity": 13
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 5
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 8
+        },
+        {
+          "itemId": "cholera-kit",
+          "quantity": 2
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "nha-nhamatanda",
+      "name": "Nhamatanda | Distribution point",
+      "location": {
+        "lat": -19.2667,
+        "lon": 34.2
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 14
+        },
+        {
+          "itemId": "food",
+          "quantity": 10
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 6
+        },
+        {
+          "itemId": "nets",
+          "quantity": 6
+        },
+        {
+          "itemId": "purification",
+          "quantity": 9
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 3
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 4
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "chi-chimoio-south",
+      "name": "Chimoio south | Reception shelter",
+      "location": {
+        "lat": -19.16,
+        "lon": 33.5
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 19
+        },
+        {
+          "itemId": "food",
+          "quantity": 12
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 12
+        },
+        {
+          "itemId": "nets",
+          "quantity": 11
+        },
+        {
+          "itemId": "purification",
+          "quantity": 15
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 5
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 5
+        },
+        {
+          "itemId": "cholera-kit",
+          "quantity": 2
+        }
+      ],
+      "priority": 2
+    }
+  ],
+  "fleet": [
+    {
+      "id": "truck-10t",
+      "name": "Truck 10 t",
+      "count": 2,
+      "payloadKg": 10000,
+      "cargoVolumeM3": 40,
+      "palletSlots": 14,
+      "averageSpeedKmh": 45,
+      "maxSpeedKmh": 60
+    },
+    {
+      "id": "truck-5t",
+      "name": "Truck 5 t",
+      "count": 4,
+      "payloadKg": 5000,
+      "cargoVolumeM3": 24,
+      "palletSlots": 8,
+      "averageSpeedKmh": 45,
+      "maxSpeedKmh": 65
+    },
+    {
+      "id": "pickup-4x4",
+      "name": "4x4 pick-up",
+      "count": 6,
+      "payloadKg": 1200,
+      "cargoVolumeM3": 5,
+      "palletSlots": 1,
+      "averageSpeedKmh": 45,
+      "maxSpeedKmh": 70
+    },
+    {
+      "id": "van",
+      "name": "Cargo van",
+      "count": 4,
+      "payloadKg": 1000,
+      "cargoVolumeM3": 8,
+      "palletSlots": 2,
+      "averageSpeedKmh": 50,
+      "maxSpeedKmh": 75
+    }
+  ],
+  "roadNetwork": "beira-corridor",
+  "settings": {
+    "routingMode": "road",
+    "loadMinutes": 40,
+    "unloadMinutes": 30
+  },
+  "closures": [
+    {
+      "id": "flood-pungwe",
+      "name": "Flooded EN6 section near Mafambisse (fictional)",
+      "kind": "road",
+      "location": {
+        "lat": -19.30196,
+        "lon": 34.5855
+      }
+    }
+  ],
+  "conditions": [
+    {
+      "id": "dmg-dondo",
+      "name": "Flood-damaged road at Dondo (fictional)",
+      "kind": "damaged",
+      "location": {
+        "lat": -19.62057,
+        "lon": 34.74704
+      },
+      "factor": 0.3,
+      "bearingDeg": null
+    },
+    {
+      "id": "dmg-beira",
+      "name": "Flooded streets in the north of Beira (fictional)",
+      "kind": "damaged",
+      "location": {
+        "lat": -19.80871,
+        "lon": 34.86895
+      },
+      "factor": 0.4,
+      "bearingDeg": null
+    }
+  ],
+  "uncertainty": {
+    "scenarioSeed": 1,
+    "simulationSeed": 1,
+    "realizations": 20,
+    "links": {
+      "sectionKm": 15,
+      "probability": 0.02,
+      "bridgeProbability": 0.06
+    },
+    "critical": [
+      {
+        "id": "crit-pungwe",
+        "name": "Pungwe river crossing (fictional)",
+        "location": {
+          "lat": -19.2873,
+          "lon": 34.57509
+        },
+        "probability": 0.2
+      },
+      {
+        "id": "crit-buzi",
+        "name": "Buzi river crossing (fictional)",
+        "location": {
+          "lat": -19.86347,
+          "lon": 34.42669
+        },
+        "probability": 0.25
+      }
+    ],
+    "zones": [
+      {
+        "id": "zone-pungwe",
+        "name": "Pungwe floodplain flooding (fictional)",
+        "centre": {
+          "lat": -19.3,
+          "lon": 34.6
+        },
+        "radiusKm": 30,
+        "probability": 0.4,
+        "effect": "slow",
+        "share": 0.5,
+        "factor": 0.3
+      },
+      {
+        "id": "zone-buzi",
+        "name": "Buzi floodplain flooding (fictional)",
+        "centre": {
+          "lat": -19.85,
+          "lon": 34.4
+        },
+        "radiusKm": 25,
+        "probability": 0.35,
+        "effect": "close",
+        "share": 0.2,
+        "factor": 0.5
+      }
+    ],
+    "regionalSpeed": {
+      "probability": 0.3,
+      "factorMin": 0.5,
+      "factorMax": 0.85
+    },
+    "travelTime": {
+      "sigma": 0.2
+    },
+    "handling": {
+      "sigma": 0.15
+    },
+    "demand": {
+      "sigma": 0.15
+    },
+    "vehicles": {
+      "probability": 0.08
+    },
+    "facilities": {
+      "siteProbability": 0.03,
+      "hubProbability": 0.05
+    }
+  },
+  "design": {
+    "candidates": [
+      {
+        "id": "cand-dondo",
+        "name": "Dondo | Candidate hub",
+        "location": {
+          "lat": -19.6167,
+          "lon": 34.75
+        },
+        "existing": false,
+        "suitable": true,
+        "cost": 30,
+        "storage": {
+          "massKg": 60000
+        }
+      },
+      {
+        "id": "cand-nhamatanda",
+        "name": "Nhamatanda | Candidate hub",
+        "location": {
+          "lat": -19.2667,
+          "lon": 34.2
+        },
+        "existing": false,
+        "suitable": true,
+        "cost": 35,
+        "storage": {
+          "massKg": 50000
+        }
+      },
+      {
+        "id": "cand-gorongosa",
+        "name": "Gorongosa | Candidate hub",
+        "location": {
+          "lat": -18.6833,
+          "lon": 34.0667
+        },
+        "existing": false,
+        "suitable": true,
+        "cost": 40,
+        "storage": {
+          "massKg": 40000
+        }
+      },
+      {
+        "id": "cand-chimoio",
+        "name": "Chimoio | Candidate hub",
+        "location": {
+          "lat": -19.1164,
+          "lon": 33.4833
+        },
+        "existing": false,
+        "suitable": true,
+        "cost": 45,
+        "storage": {
+          "massKg": 60000
+        }
+      }
+    ],
+    "vehicleCosts": [
+      {
+        "typeId": "truck-10t",
+        "fixed": 30,
+        "perKm": 1.4,
+        "perHour": 38
+      },
+      {
+        "typeId": "truck-5t",
+        "fixed": 20,
+        "perKm": 0.95,
+        "perHour": 28
+      },
+      {
+        "typeId": "pickup-4x4",
+        "fixed": 10,
+        "perKm": 0.7,
+        "perHour": 18
+      },
+      {
+        "typeId": "van",
+        "fixed": 8,
+        "perKm": 0.55,
+        "perHour": 18
+      }
+    ],
+    "budgets": {
+      "facility": 60,
+      "inventory": 80
+    },
+    "prepositionCostPerKg": 0.0008,
+    "service": {
+      "coverageHours": 3,
+      "maxHours": 6,
+      "requiredShare": 0.8
+    },
+    "minHubs": 1,
+    "maxHubs": 2,
+    "note": "Fictional cyclone exercise. Places are real towns at approximate positions; flooding, demand, fleet, costs and storage limits are invented for the exercise."
+  }
+}

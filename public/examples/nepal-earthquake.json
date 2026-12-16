@@ -1,0 +1,1878 @@
+{
+  "schemaVersion": 5,
+  "id": "nepal-earthquake",
+  "name": "Nepal | Himalayan earthquake (fictional)",
+  "depot": {
+    "id": "depot-kathmandu",
+    "name": "Kathmandu | Central relief warehouse (fictional)",
+    "location": {
+      "lat": 27.699,
+      "lon": 85.359
+    }
+  },
+  "catalogue": [
+    {
+      "id": "water",
+      "name": "Drinking water",
+      "unit": "pallet",
+      "massKg": 750,
+      "volumeM3": 1.2,
+      "palletSlots": 1,
+      "priority": 1
+    },
+    {
+      "id": "medical",
+      "name": "Medical kits",
+      "unit": "box",
+      "massKg": 120,
+      "volumeM3": 0.5,
+      "palletSlots": 0,
+      "priority": 1
+    },
+    {
+      "id": "food",
+      "name": "Food rations",
+      "unit": "pallet",
+      "massKg": 500,
+      "volumeM3": 1.5,
+      "palletSlots": 1,
+      "priority": 2
+    },
+    {
+      "id": "shelter-kit",
+      "name": "Tarpaulin shelter kits",
+      "unit": "bundle",
+      "massKg": 60,
+      "volumeM3": 0.4,
+      "palletSlots": 0,
+      "priority": 2
+    },
+    {
+      "id": "blankets",
+      "name": "Blankets",
+      "unit": "bale",
+      "massKg": 90,
+      "volumeM3": 0.8,
+      "palletSlots": 0,
+      "priority": 2
+    },
+    {
+      "id": "hygiene",
+      "name": "Hygiene kits",
+      "unit": "pallet",
+      "massKg": 400,
+      "volumeM3": 1.4,
+      "palletSlots": 1,
+      "priority": 3
+    },
+    {
+      "id": "cooking",
+      "name": "Cooking sets and fuel",
+      "unit": "carton",
+      "massKg": 40,
+      "volumeM3": 0.25,
+      "palletSlots": 0,
+      "priority": 3
+    },
+    {
+      "id": "sanitation",
+      "name": "Sanitation supplies",
+      "unit": "carton",
+      "massKg": 50,
+      "volumeM3": 0.3,
+      "palletSlots": 0,
+      "priority": 3
+    }
+  ],
+  "sites": [
+    {
+      "id": "ktm-centre",
+      "name": "Kathmandu centre | Distribution point",
+      "location": {
+        "lat": 27.7172,
+        "lon": 85.324
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 27
+        },
+        {
+          "itemId": "food",
+          "quantity": 19
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 20
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 15
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 11
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 20
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 12
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "ktm-chabahil",
+      "name": "Chabahil | Reception shelter",
+      "location": {
+        "lat": 27.72,
+        "lon": 85.35
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 22
+        },
+        {
+          "itemId": "food",
+          "quantity": 22
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 17
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 18
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 10
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 17
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 14
+        },
+        {
+          "itemId": "medical",
+          "quantity": 4
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "ktm-balaju",
+      "name": "Balaju | Reception shelter",
+      "location": {
+        "lat": 27.735,
+        "lon": 85.305
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 23
+        },
+        {
+          "itemId": "food",
+          "quantity": 15
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 16
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 14
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 8
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 13
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 10
+        },
+        {
+          "itemId": "medical",
+          "quantity": 3
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "ktm-kirtipur",
+      "name": "Kirtipur | Reception shelter",
+      "location": {
+        "lat": 27.6667,
+        "lon": 85.2778
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 21
+        },
+        {
+          "itemId": "food",
+          "quantity": 17
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 12
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 14
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 6
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 11
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 9
+        },
+        {
+          "itemId": "medical",
+          "quantity": 3
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "ktm-thankot",
+      "name": "Thankot | Distribution point",
+      "location": {
+        "lat": 27.6906,
+        "lon": 85.215
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 10
+        },
+        {
+          "itemId": "food",
+          "quantity": 6
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 7
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 6
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 3
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 9
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 4
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "ktm-tokha",
+      "name": "Tokha | Reception shelter",
+      "location": {
+        "lat": 27.7653,
+        "lon": 85.3306
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 15
+        },
+        {
+          "itemId": "food",
+          "quantity": 14
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 12
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 10
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 6
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 10
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 7
+        },
+        {
+          "itemId": "medical",
+          "quantity": 3
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "ktm-budhanilkantha",
+      "name": "Budhanilkantha | Distribution point",
+      "location": {
+        "lat": 27.7783,
+        "lon": 85.3636
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 11
+        },
+        {
+          "itemId": "food",
+          "quantity": 9
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 7
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 5
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 3
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 11
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 4
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "ktm-gokarneshwor",
+      "name": "Gokarneshwor | Reception shelter",
+      "location": {
+        "lat": 27.7456,
+        "lon": 85.3881
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 19
+        },
+        {
+          "itemId": "food",
+          "quantity": 14
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 11
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 11
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 5
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 9
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 9
+        },
+        {
+          "itemId": "medical",
+          "quantity": 2
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "ktm-clinic-teaching",
+      "name": "Kathmandu temporary clinic | Temporary clinic",
+      "location": {
+        "lat": 27.7395,
+        "lon": 85.3306
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 14
+        },
+        {
+          "itemId": "medical",
+          "quantity": 29
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 12
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 9
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 8
+        }
+      ],
+      "priority": 1
+    },
+    {
+      "id": "lal-patan",
+      "name": "Patan | Distribution point",
+      "location": {
+        "lat": 27.6766,
+        "lon": 85.3142
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 20
+        },
+        {
+          "itemId": "food",
+          "quantity": 14
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 12
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 10
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 7
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 19
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 8
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "lal-chapagaun",
+      "name": "Chapagaun | Reception shelter",
+      "location": {
+        "lat": 27.62,
+        "lon": 85.32
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 10
+        },
+        {
+          "itemId": "food",
+          "quantity": 7
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 8
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 6
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 3
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 7
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 6
+        },
+        {
+          "itemId": "medical",
+          "quantity": 1
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "lal-godawari",
+      "name": "Godawari | Reception shelter",
+      "location": {
+        "lat": 27.5951,
+        "lon": 85.3797
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 10
+        },
+        {
+          "itemId": "food",
+          "quantity": 6
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 5
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 6
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 3
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 5
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 5
+        },
+        {
+          "itemId": "medical",
+          "quantity": 1
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "lal-dakshinkali",
+      "name": "Dakshinkali | Distribution point",
+      "location": {
+        "lat": 27.6041,
+        "lon": 85.2693
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 6
+        },
+        {
+          "itemId": "food",
+          "quantity": 4
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 5
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 4
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 2
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 6
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 2
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "lal-clinic-patan",
+      "name": "Patan temporary clinic | Temporary clinic",
+      "location": {
+        "lat": 27.67,
+        "lon": 85.32
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 12
+        },
+        {
+          "itemId": "medical",
+          "quantity": 20
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 8
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 9
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 6
+        }
+      ],
+      "priority": 1
+    },
+    {
+      "id": "bkt-bhaktapur",
+      "name": "Bhaktapur | Distribution point",
+      "location": {
+        "lat": 27.671,
+        "lon": 85.4298
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 18
+        },
+        {
+          "itemId": "food",
+          "quantity": 16
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 14
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 9
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 5
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 19
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 7
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "bkt-thimi",
+      "name": "Thimi | Reception shelter",
+      "location": {
+        "lat": 27.6806,
+        "lon": 85.3856
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 17
+        },
+        {
+          "itemId": "food",
+          "quantity": 10
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 13
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 10
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 5
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 9
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 7
+        },
+        {
+          "itemId": "medical",
+          "quantity": 2
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "bkt-changunarayan",
+      "name": "Changunarayan | Reception shelter",
+      "location": {
+        "lat": 27.7167,
+        "lon": 85.4278
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 12
+        },
+        {
+          "itemId": "food",
+          "quantity": 9
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 7
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 6
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 4
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 6
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 4
+        },
+        {
+          "itemId": "medical",
+          "quantity": 1
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "bkt-sankhu",
+      "name": "Sankhu | Distribution point",
+      "location": {
+        "lat": 27.7333,
+        "lon": 85.4667
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 7
+        },
+        {
+          "itemId": "food",
+          "quantity": 7
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 4
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 5
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 2
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 6
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 3
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "bkt-clinic",
+      "name": "Bhaktapur temporary clinic | Temporary clinic",
+      "location": {
+        "lat": 27.675,
+        "lon": 85.425
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 11
+        },
+        {
+          "itemId": "medical",
+          "quantity": 23
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 7
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 7
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 4
+        }
+      ],
+      "priority": 1
+    },
+    {
+      "id": "kav-banepa",
+      "name": "Banepa | Distribution point",
+      "location": {
+        "lat": 27.6297,
+        "lon": 85.5214
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 11
+        },
+        {
+          "itemId": "food",
+          "quantity": 11
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 9
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 8
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 4
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 13
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 4
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "kav-panauti",
+      "name": "Panauti | Reception shelter",
+      "location": {
+        "lat": 27.5833,
+        "lon": 85.5167
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 10
+        },
+        {
+          "itemId": "food",
+          "quantity": 9
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 9
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 8
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 3
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 7
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 4
+        },
+        {
+          "itemId": "medical",
+          "quantity": 1
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "kav-dhulikhel",
+      "name": "Dhulikhel | Distribution point",
+      "location": {
+        "lat": 27.625,
+        "lon": 85.555
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 10
+        },
+        {
+          "itemId": "food",
+          "quantity": 6
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 5
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 5
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 3
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 10
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 4
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "kav-nagarkot",
+      "name": "Nagarkot | Reception shelter",
+      "location": {
+        "lat": 27.7156,
+        "lon": 85.52
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 7
+        },
+        {
+          "itemId": "food",
+          "quantity": 4
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 5
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 4
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 2
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 4
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 3
+        },
+        {
+          "itemId": "medical",
+          "quantity": 1
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "kav-dolalghat",
+      "name": "Dolalghat | Reception shelter",
+      "location": {
+        "lat": 27.6417,
+        "lon": 85.7167
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 10
+        },
+        {
+          "itemId": "food",
+          "quantity": 6
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 7
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 6
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 2
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 4
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 4
+        },
+        {
+          "itemId": "medical",
+          "quantity": 1
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "kav-clinic-banepa",
+      "name": "Banepa temporary clinic | Temporary clinic",
+      "location": {
+        "lat": 27.632,
+        "lon": 85.52
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 6
+        },
+        {
+          "itemId": "medical",
+          "quantity": 14
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 5
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 5
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 3
+        }
+      ],
+      "priority": 1
+    },
+    {
+      "id": "sin-melamchi",
+      "name": "Melamchi | Distribution point",
+      "location": {
+        "lat": 27.8333,
+        "lon": 85.5667
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 11
+        },
+        {
+          "itemId": "food",
+          "quantity": 8
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 8
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 7
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 3
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 11
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 4
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "sin-chautara",
+      "name": "Chautara | Distribution point",
+      "location": {
+        "lat": 27.78,
+        "lon": 85.71
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 10
+        },
+        {
+          "itemId": "food",
+          "quantity": 6
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 5
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 4
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 3
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 10
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 3
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "sin-lamosangu",
+      "name": "Lamosangu | Reception shelter",
+      "location": {
+        "lat": 27.7667,
+        "lon": 85.9
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 8
+        },
+        {
+          "itemId": "food",
+          "quantity": 8
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 6
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 6
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 2
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 5
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 4
+        },
+        {
+          "itemId": "medical",
+          "quantity": 1
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "sin-clinic-chautara",
+      "name": "Chautara temporary clinic | Temporary clinic",
+      "location": {
+        "lat": 27.782,
+        "lon": 85.708
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 6
+        },
+        {
+          "itemId": "medical",
+          "quantity": 14
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 5
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 5
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 3
+        }
+      ],
+      "priority": 1
+    },
+    {
+      "id": "dol-charikot",
+      "name": "Charikot | Distribution point",
+      "location": {
+        "lat": 27.6667,
+        "lon": 86
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 10
+        },
+        {
+          "itemId": "food",
+          "quantity": 7
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 5
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 4
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 3
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 8
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 3
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "nuw-bidur",
+      "name": "Bidur | Distribution point",
+      "location": {
+        "lat": 27.9167,
+        "lon": 85.1667
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 9
+        },
+        {
+          "itemId": "food",
+          "quantity": 7
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 7
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 6
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 3
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 8
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 4
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "nuw-kakani",
+      "name": "Kakani | Reception shelter",
+      "location": {
+        "lat": 27.8,
+        "lon": 85.25
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 8
+        },
+        {
+          "itemId": "food",
+          "quantity": 5
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 7
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 5
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 3
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 5
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 5
+        },
+        {
+          "itemId": "medical",
+          "quantity": 1
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "nuw-naubise",
+      "name": "Naubise | Reception shelter",
+      "location": {
+        "lat": 27.7167,
+        "lon": 85.15
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 9
+        },
+        {
+          "itemId": "food",
+          "quantity": 6
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 6
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 6
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 3
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 5
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 4
+        },
+        {
+          "itemId": "medical",
+          "quantity": 1
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "nuw-clinic-bidur",
+      "name": "Bidur temporary clinic | Temporary clinic",
+      "location": {
+        "lat": 27.915,
+        "lon": 85.168
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 7
+        },
+        {
+          "itemId": "medical",
+          "quantity": 15
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 4
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 3
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 3
+        }
+      ],
+      "priority": 1
+    },
+    {
+      "id": "dha-dhading",
+      "name": "Dhading Besi | Distribution point",
+      "location": {
+        "lat": 27.8667,
+        "lon": 84.9167
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 10
+        },
+        {
+          "itemId": "food",
+          "quantity": 7
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 5
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 5
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 3
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 9
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 4
+        }
+      ],
+      "priority": 3
+    },
+    {
+      "id": "dha-malekhu",
+      "name": "Malekhu | Reception shelter",
+      "location": {
+        "lat": 27.8,
+        "lon": 84.9
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 8
+        },
+        {
+          "itemId": "food",
+          "quantity": 6
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 5
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 5
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 3
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 5
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 3
+        },
+        {
+          "itemId": "medical",
+          "quantity": 1
+        }
+      ],
+      "priority": 2
+    },
+    {
+      "id": "dha-gajuri",
+      "name": "Gajuri | Reception shelter",
+      "location": {
+        "lat": 27.8167,
+        "lon": 84.9667
+      },
+      "demand": [
+        {
+          "itemId": "water",
+          "quantity": 8
+        },
+        {
+          "itemId": "food",
+          "quantity": 5
+        },
+        {
+          "itemId": "shelter-kit",
+          "quantity": 5
+        },
+        {
+          "itemId": "blankets",
+          "quantity": 4
+        },
+        {
+          "itemId": "hygiene",
+          "quantity": 2
+        },
+        {
+          "itemId": "cooking",
+          "quantity": 3
+        },
+        {
+          "itemId": "sanitation",
+          "quantity": 3
+        },
+        {
+          "itemId": "medical",
+          "quantity": 1
+        }
+      ],
+      "priority": 2
+    }
+  ],
+  "fleet": [
+    {
+      "id": "truck-10t",
+      "name": "Truck 10 t",
+      "count": 4,
+      "payloadKg": 10000,
+      "cargoVolumeM3": 40,
+      "palletSlots": 14,
+      "averageSpeedKmh": 40,
+      "maxSpeedKmh": 50
+    },
+    {
+      "id": "truck-5t",
+      "name": "Truck 5 t",
+      "count": 8,
+      "payloadKg": 5000,
+      "cargoVolumeM3": 24,
+      "palletSlots": 8,
+      "averageSpeedKmh": 40,
+      "maxSpeedKmh": 55
+    },
+    {
+      "id": "pickup-4x4",
+      "name": "4x4 pick-up",
+      "count": 12,
+      "payloadKg": 1200,
+      "cargoVolumeM3": 5,
+      "palletSlots": 1,
+      "averageSpeedKmh": 38,
+      "maxSpeedKmh": 60
+    },
+    {
+      "id": "van",
+      "name": "Cargo van",
+      "count": 8,
+      "payloadKg": 1000,
+      "cargoVolumeM3": 8,
+      "palletSlots": 2,
+      "averageSpeedKmh": 45,
+      "maxSpeedKmh": 70
+    }
+  ],
+  "roadNetwork": "central-nepal",
+  "settings": {
+    "routingMode": "road",
+    "loadMinutes": 40,
+    "unloadMinutes": 30
+  },
+  "closures": [
+    {
+      "id": "slide-trishuli",
+      "name": "Landslide on the Trishuli road (fictional)",
+      "kind": "road",
+      "location": {
+        "lat": 27.88745,
+        "lon": 85.12127
+      }
+    },
+    {
+      "id": "bridge-sunkoshi",
+      "name": "Collapsed bridge on the Arniko road (fictional)",
+      "kind": "road",
+      "location": {
+        "lat": 27.76603,
+        "lon": 85.89021
+      }
+    }
+  ],
+  "conditions": [
+    {
+      "id": "dmg-prithvi",
+      "name": "Cracked road surface, Prithvi highway (fictional)",
+      "kind": "damaged",
+      "location": {
+        "lat": 27.71653,
+        "lon": 85.14973
+      },
+      "factor": 0.4,
+      "bearingDeg": null
+    },
+    {
+      "id": "dmg-banepa",
+      "name": "Damaged section near Banepa (fictional)",
+      "kind": "damaged",
+      "location": {
+        "lat": 27.63013,
+        "lon": 85.52007
+      },
+      "factor": 0.5,
+      "bearingDeg": null
+    }
+  ],
+  "uncertainty": {
+    "scenarioSeed": 1,
+    "simulationSeed": 1,
+    "realizations": 30,
+    "links": {
+      "sectionKm": 10,
+      "probability": 0.02,
+      "bridgeProbability": 0.06
+    },
+    "critical": [
+      {
+        "id": "crit-arniko",
+        "name": "Arniko highway bridge (fictional)",
+        "location": {
+          "lat": 27.70128,
+          "lon": 85.80434
+        },
+        "probability": 0.15
+      },
+      {
+        "id": "crit-trishuli",
+        "name": "Trishuli road near Bidur (fictional)",
+        "location": {
+          "lat": 27.89804,
+          "lon": 85.15059
+        },
+        "probability": 0.2
+      }
+    ],
+    "zones": [
+      {
+        "id": "zone-sindhupalchok",
+        "name": "Aftershock landslide zone, Sindhupalchok (fictional)",
+        "centre": {
+          "lat": 27.8,
+          "lon": 85.7
+        },
+        "radiusKm": 18,
+        "probability": 0.3,
+        "effect": "close",
+        "share": 0.15,
+        "factor": 0.5
+      },
+      {
+        "id": "zone-nuwakot",
+        "name": "Aftershock landslide zone, Nuwakot (fictional)",
+        "centre": {
+          "lat": 27.9,
+          "lon": 85.15
+        },
+        "radiusKm": 15,
+        "probability": 0.3,
+        "effect": "slow",
+        "share": 0.4,
+        "factor": 0.4
+      }
+    ],
+    "regionalSpeed": {
+      "probability": 0.25,
+      "factorMin": 0.6,
+      "factorMax": 0.9
+    },
+    "travelTime": {
+      "sigma": 0.2
+    },
+    "handling": {
+      "sigma": 0.15
+    },
+    "demand": {
+      "sigma": 0.15
+    },
+    "vehicles": {
+      "probability": 0.08
+    },
+    "facilities": {
+      "siteProbability": 0.03,
+      "hubProbability": 0.05
+    }
+  },
+  "design": {
+    "candidates": [
+      {
+        "id": "cand-bhaktapur",
+        "name": "Bhaktapur | Candidate hub",
+        "location": {
+          "lat": 27.671,
+          "lon": 85.43
+        },
+        "existing": false,
+        "suitable": true,
+        "cost": 30,
+        "storage": {
+          "massKg": 50000
+        }
+      },
+      {
+        "id": "cand-banepa",
+        "name": "Banepa | Candidate hub",
+        "location": {
+          "lat": 27.6297,
+          "lon": 85.5214
+        },
+        "existing": false,
+        "suitable": true,
+        "cost": 35,
+        "storage": {
+          "massKg": 50000
+        }
+      },
+      {
+        "id": "cand-melamchi",
+        "name": "Melamchi | Candidate hub",
+        "location": {
+          "lat": 27.8333,
+          "lon": 85.5667
+        },
+        "existing": false,
+        "suitable": true,
+        "cost": 35,
+        "storage": {
+          "massKg": 40000
+        }
+      },
+      {
+        "id": "cand-chautara",
+        "name": "Chautara | Candidate hub",
+        "location": {
+          "lat": 27.78,
+          "lon": 85.71
+        },
+        "existing": false,
+        "suitable": true,
+        "cost": 40,
+        "storage": {
+          "massKg": 40000
+        }
+      },
+      {
+        "id": "cand-bidur",
+        "name": "Bidur | Candidate hub",
+        "location": {
+          "lat": 27.9167,
+          "lon": 85.1667
+        },
+        "existing": false,
+        "suitable": true,
+        "cost": 40,
+        "storage": {
+          "massKg": 40000
+        }
+      },
+      {
+        "id": "cand-dhading",
+        "name": "Dhading Besi | Candidate hub",
+        "location": {
+          "lat": 27.8667,
+          "lon": 84.9167
+        },
+        "existing": false,
+        "suitable": true,
+        "cost": 40,
+        "storage": {
+          "massKg": 30000
+        }
+      },
+      {
+        "id": "cand-kakani",
+        "name": "Kakani | Candidate hub",
+        "location": {
+          "lat": 27.8,
+          "lon": 85.25
+        },
+        "existing": false,
+        "suitable": true,
+        "cost": 30,
+        "storage": {
+          "massKg": 30000
+        }
+      },
+      {
+        "id": "cand-naubise",
+        "name": "Naubise | Candidate hub",
+        "location": {
+          "lat": 27.7167,
+          "lon": 85.15
+        },
+        "existing": false,
+        "suitable": true,
+        "cost": 30,
+        "storage": {
+          "massKg": 30000
+        }
+      }
+    ],
+    "vehicleCosts": [
+      {
+        "typeId": "truck-10t",
+        "fixed": 30,
+        "perKm": 1.5,
+        "perHour": 40
+      },
+      {
+        "typeId": "truck-5t",
+        "fixed": 20,
+        "perKm": 1,
+        "perHour": 30
+      },
+      {
+        "typeId": "pickup-4x4",
+        "fixed": 10,
+        "perKm": 0.7,
+        "perHour": 20
+      },
+      {
+        "typeId": "van",
+        "fixed": 8,
+        "perKm": 0.6,
+        "perHour": 20
+      }
+    ],
+    "budgets": {
+      "facility": 150,
+      "inventory": 80
+    },
+    "prepositionCostPerKg": 0.0008,
+    "service": {
+      "coverageHours": 3,
+      "maxHours": 6,
+      "requiredShare": 0.8
+    },
+    "minHubs": 1,
+    "maxHubs": 4,
+    "note": "Fictional earthquake exercise. Places are real towns at approximate positions; damage, demand, fleet, costs and storage limits are invented for the exercise."
+  }
+}

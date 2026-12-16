@@ -1,0 +1,1045 @@
+{
+  "case": "nepal",
+  "scenario": "nepal-earthquake",
+  "engine": {
+    "package": "0.9.1",
+    "commit": "9fe4e89c44f4b664cb04eef38e1504df8e5464a4",
+    "node": "v22.23.5"
+  },
+  "seeds": {
+    "scenarioSeed": 1,
+    "simulationSeed": 1,
+    "designSeed": 1
+  },
+  "realizations": 60,
+  "horizonHours": 24,
+  "model": {
+    "scenarioSeed": 1,
+    "simulationSeed": 1,
+    "realizations": 60,
+    "links": {
+      "sectionKm": 10,
+      "probability": 0.02,
+      "bridgeProbability": 0.06
+    },
+    "critical": [
+      {
+        "id": "crit-arniko",
+        "name": "Arniko highway bridge (fictional)",
+        "location": {
+          "lat": 27.70128,
+          "lon": 85.80434
+        },
+        "probability": 0.15
+      },
+      {
+        "id": "crit-trishuli",
+        "name": "Trishuli road near Bidur (fictional)",
+        "location": {
+          "lat": 27.89804,
+          "lon": 85.15059
+        },
+        "probability": 0.2
+      }
+    ],
+    "zones": [
+      {
+        "id": "zone-sindhupalchok",
+        "name": "Aftershock landslide zone, Sindhupalchok (fictional)",
+        "centre": {
+          "lat": 27.8,
+          "lon": 85.7
+        },
+        "radiusKm": 18,
+        "probability": 0.3,
+        "effect": "close",
+        "share": 0.15,
+        "factor": 0.5
+      },
+      {
+        "id": "zone-nuwakot",
+        "name": "Aftershock landslide zone, Nuwakot (fictional)",
+        "centre": {
+          "lat": 27.9,
+          "lon": 85.15
+        },
+        "radiusKm": 15,
+        "probability": 0.3,
+        "effect": "slow",
+        "share": 0.4,
+        "factor": 0.4
+      }
+    ],
+    "regionalSpeed": {
+      "probability": 0.25,
+      "factorMin": 0.6,
+      "factorMax": 0.9
+    },
+    "travelTime": {
+      "sigma": 0.2
+    },
+    "handling": {
+      "sigma": 0.15
+    },
+    "demand": {
+      "sigma": 0.15
+    },
+    "vehicles": {
+      "probability": 0.08
+    },
+    "facilities": {
+      "siteProbability": 0.03,
+      "hubProbability": 0.05
+    }
+  },
+  "allocationPoliciesAvailable": 7,
+  "finiteStockCover": 1.1,
+  "scenarioSize": {
+    "sites": 37,
+    "vehicles": 32,
+    "items": 8,
+    "candidates": 8,
+    "units": 2054
+  },
+  "stage1": {
+    "proposals": 41,
+    "notes": [],
+    "facility": [
+      {
+        "objective": "weighted-time",
+        "count": 1,
+        "hubs": [
+          "depot-kathmandu",
+          "cand-chautara"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "weighted-time",
+        "count": 2,
+        "hubs": [
+          "depot-kathmandu",
+          "cand-chautara",
+          "cand-bidur"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "weighted-time",
+        "count": 3,
+        "hubs": [
+          "depot-kathmandu",
+          "cand-bhaktapur",
+          "cand-chautara",
+          "cand-bidur"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "weighted-time",
+        "count": 4,
+        "hubs": [
+          "depot-kathmandu",
+          "cand-bhaktapur",
+          "cand-chautara",
+          "cand-bidur",
+          "cand-dhading"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "max-time",
+        "count": 1,
+        "hubs": [
+          "depot-kathmandu",
+          "cand-chautara"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "max-time",
+        "count": 2,
+        "hubs": [
+          "depot-kathmandu",
+          "cand-bhaktapur",
+          "cand-chautara"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "max-time",
+        "count": 3,
+        "hubs": [
+          "depot-kathmandu",
+          "cand-bhaktapur",
+          "cand-banepa",
+          "cand-chautara"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "max-time",
+        "count": 4,
+        "hubs": [
+          "depot-kathmandu",
+          "cand-bhaktapur",
+          "cand-banepa",
+          "cand-melamchi",
+          "cand-chautara"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "coverage",
+        "count": 1,
+        "hubs": [
+          "depot-kathmandu",
+          "cand-banepa"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "coverage",
+        "count": 2,
+        "hubs": [
+          "depot-kathmandu",
+          "cand-bhaktapur",
+          "cand-banepa"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "coverage",
+        "count": 3,
+        "hubs": [
+          "depot-kathmandu",
+          "cand-bhaktapur",
+          "cand-banepa",
+          "cand-melamchi"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "coverage",
+        "count": 4,
+        "hubs": [
+          "depot-kathmandu",
+          "cand-bhaktapur",
+          "cand-banepa",
+          "cand-melamchi",
+          "cand-chautara"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      }
+    ]
+  },
+  "nominal": [
+    {
+      "kind": "unlimited-depot",
+      "id": "baseline",
+      "label": "Baseline (as scenario)",
+      "hubs": [],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 21,
+      "t90": 17.21,
+      "worstShare": 1,
+      "proxy": 19183,
+      "cost": 26825,
+      "provenance": "The scenario as it is."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-bhaktapur+cand-bidur+cand-chautara/alloc/stock|shortest-time|single1",
+      "label": "Bhaktapur + Bidur + Chautara · fleet allocated to hubs · hub stock 40 % · shortest-time · single stop",
+      "hubs": [
+        "cand-bhaktapur",
+        "cand-bidur",
+        "cand-chautara"
+      ],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 23.58,
+      "t90": 17.75,
+      "worstShare": 1,
+      "proxy": 19044,
+      "cost": 28688,
+      "provenance": "Stage 1: weighted-time, 3 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-bhaktapur+cand-bidur+cand-chautara/alloc/stock|earliest-completion|single1",
+      "label": "Bhaktapur + Bidur + Chautara · fleet allocated to hubs · hub stock 40 % · earliest-completion · single stop",
+      "hubs": [
+        "cand-bhaktapur",
+        "cand-bidur",
+        "cand-chautara"
+      ],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 21.96,
+      "t90": 17.82,
+      "worstShare": 1,
+      "proxy": 18857,
+      "cost": 27532,
+      "provenance": "Stage 1: weighted-time, 3 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-bidur+cand-chautara/alloc/stock|shortest-time|single1",
+      "label": "Bidur + Chautara · fleet allocated to hubs · hub stock 40 % · shortest-time · single stop",
+      "hubs": [
+        "cand-bidur",
+        "cand-chautara"
+      ],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 21.94,
+      "t90": 17.76,
+      "worstShare": 1,
+      "proxy": 18863,
+      "cost": 28192,
+      "provenance": "Stage 1: weighted-time, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-bidur+cand-chautara/alloc/stock|earliest-completion|single1",
+      "label": "Bidur + Chautara · fleet allocated to hubs · hub stock 40 % · earliest-completion · single stop",
+      "hubs": [
+        "cand-bidur",
+        "cand-chautara"
+      ],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 22.21,
+      "t90": 18.96,
+      "worstShare": 1,
+      "proxy": 19016,
+      "cost": 28130,
+      "provenance": "Stage 1: weighted-time, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-banepa/alloc/stock|shortest-time|single1",
+      "label": "Banepa · fleet allocated to hubs · hub stock 40 % · shortest-time · single stop",
+      "hubs": [
+        "cand-banepa"
+      ],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 23.1,
+      "t90": 18.16,
+      "worstShare": 1,
+      "proxy": 19488,
+      "cost": 29917,
+      "provenance": "Stage 1: coverage, 1 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-banepa/alloc/stock|earliest-completion|single1",
+      "label": "Banepa · fleet allocated to hubs · hub stock 40 % · earliest-completion · single stop",
+      "hubs": [
+        "cand-banepa"
+      ],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 22.16,
+      "t90": 17.16,
+      "worstShare": 1,
+      "proxy": 18704,
+      "cost": 27031,
+      "provenance": "Stage 1: coverage, 1 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-chautara/alloc/stock|shortest-time|single1",
+      "label": "Chautara · fleet allocated to hubs · hub stock 40 % · shortest-time · single stop",
+      "hubs": [
+        "cand-chautara"
+      ],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 22.55,
+      "t90": 16.71,
+      "worstShare": 1,
+      "proxy": 18760,
+      "cost": 28176,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); max-time, 1 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-chautara/alloc/stock|earliest-completion|single1",
+      "label": "Chautara · fleet allocated to hubs · hub stock 40 % · earliest-completion · single stop",
+      "hubs": [
+        "cand-chautara"
+      ],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 22.39,
+      "t90": 16.76,
+      "worstShare": 1,
+      "proxy": 18562,
+      "cost": 28338,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); max-time, 1 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-bhaktapur+cand-chautara/alloc/stock|shortest-time|single1",
+      "label": "Bhaktapur + Chautara · fleet allocated to hubs · hub stock 40 % · shortest-time · single stop",
+      "hubs": [
+        "cand-bhaktapur",
+        "cand-chautara"
+      ],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 22.39,
+      "t90": 18.21,
+      "worstShare": 1,
+      "proxy": 19378,
+      "cost": 27134,
+      "provenance": "Stage 1: max-time, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-bhaktapur+cand-chautara/alloc/stock|earliest-completion|single1",
+      "label": "Bhaktapur + Chautara · fleet allocated to hubs · hub stock 40 % · earliest-completion · single stop",
+      "hubs": [
+        "cand-bhaktapur",
+        "cand-chautara"
+      ],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 22.31,
+      "t90": 17.11,
+      "worstShare": 1,
+      "proxy": 18464,
+      "cost": 27700,
+      "provenance": "Stage 1: max-time, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-bhaktapur+cand-bidur+cand-chautara+cand-dhading/alloc/stock|shortest-time|single1",
+      "label": "Bhaktapur + Bidur + Chautara + Dhading Besi · fleet allocated to hubs · hub stock 40 % · shortest-time · single stop",
+      "hubs": [
+        "cand-bhaktapur",
+        "cand-bidur",
+        "cand-chautara",
+        "cand-dhading"
+      ],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 2025,
+      "requested": 2054,
+      "finalHours": 26.16,
+      "t90": 20.08,
+      "worstShare": 0.682,
+      "proxy": 20802,
+      "cost": 28839,
+      "provenance": "Stage 1: weighted-time, 4 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-bhaktapur+cand-bidur+cand-chautara+cand-dhading/alloc/stock|earliest-completion|single1",
+      "label": "Bhaktapur + Bidur + Chautara + Dhading Besi · fleet allocated to hubs · hub stock 40 % · earliest-completion · single stop",
+      "hubs": [
+        "cand-bhaktapur",
+        "cand-bidur",
+        "cand-chautara",
+        "cand-dhading"
+      ],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 2019,
+      "requested": 2054,
+      "finalHours": 25.86,
+      "t90": 20.71,
+      "worstShare": 0.636,
+      "proxy": 21137,
+      "cost": 31966,
+      "provenance": "Stage 1: weighted-time, 4 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-banepa+cand-bhaktapur/alloc/stock|shortest-time|single1",
+      "label": "Banepa + Bhaktapur · fleet allocated to hubs · hub stock 40 % · shortest-time · single stop",
+      "hubs": [
+        "cand-banepa",
+        "cand-bhaktapur"
+      ],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 23.07,
+      "t90": 18.09,
+      "worstShare": 1,
+      "proxy": 19685,
+      "cost": 28555,
+      "provenance": "Stage 1: coverage, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-banepa+cand-bhaktapur/alloc/stock|earliest-completion|single1",
+      "label": "Banepa + Bhaktapur · fleet allocated to hubs · hub stock 40 % · earliest-completion · single stop",
+      "hubs": [
+        "cand-banepa",
+        "cand-bhaktapur"
+      ],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 22.32,
+      "t90": 18.06,
+      "worstShare": 1,
+      "proxy": 19318,
+      "cost": 28703,
+      "provenance": "Stage 1: coverage, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-bidur+cand-chautara/alloc/resupply|shortest-time|single1",
+      "label": "Bidur + Chautara · fleet allocated to hubs · hub stock 40 % plus resupply · shortest-time · single stop",
+      "hubs": [
+        "cand-bidur",
+        "cand-chautara"
+      ],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1964,
+      "requested": 2054,
+      "finalHours": 24.9,
+      "t90": 22.93,
+      "worstShare": 0.333,
+      "proxy": 32372,
+      "cost": 31567,
+      "provenance": "Stage 1: weighted-time, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 % plus resupply."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-bidur+cand-chautara/alloc/resupply|earliest-completion|single1",
+      "label": "Bidur + Chautara · fleet allocated to hubs · hub stock 40 % plus resupply · earliest-completion · single stop",
+      "hubs": [
+        "cand-bidur",
+        "cand-chautara"
+      ],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1744,
+      "requested": 2054,
+      "finalHours": 30.41,
+      "t90": null,
+      "worstShare": 0,
+      "proxy": 33729,
+      "cost": 39253,
+      "provenance": "Stage 1: weighted-time, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 % plus resupply."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "depot/central/depot|shortest-time|single1",
+      "label": "Depot only · centralized fleet · depot stock · shortest-time · single stop",
+      "hubs": [],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 21,
+      "t90": 17.21,
+      "worstShare": 1,
+      "proxy": 19183,
+      "cost": 26825,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); centralized fleet (centralized); depot stock."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "depot/central/depot|earliest-completion|single1",
+      "label": "Depot only · centralized fleet · depot stock · earliest-completion · single stop",
+      "hubs": [],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 21,
+      "t90": 17.21,
+      "worstShare": 1,
+      "proxy": 19183,
+      "cost": 26825,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); centralized fleet (centralized); depot stock."
+    },
+    {
+      "kind": "finite-stock",
+      "id": "baseline",
+      "label": "Baseline (as scenario)",
+      "hubs": [],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 21,
+      "t90": 17.21,
+      "worstShare": 1,
+      "proxy": 19183,
+      "cost": 26825,
+      "provenance": "The scenario as it is."
+    },
+    {
+      "kind": "finite-stock",
+      "id": "depot/central/central",
+      "label": "Depot only · centralized fleet · central stock",
+      "hubs": [],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": 0,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 21,
+      "t90": 17.21,
+      "worstShare": 1,
+      "proxy": 19183,
+      "cost": 26825,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); centralized fleet (centralized); central stock."
+    },
+    {
+      "kind": "finite-stock",
+      "id": "depot/central/central-reserve",
+      "label": "Depot only · centralized fleet · central-reserve stock",
+      "hubs": [],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": 0,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 21,
+      "t90": 17.21,
+      "worstShare": 1,
+      "proxy": 19183,
+      "cost": 26825,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); centralized fleet (centralized); central-reserve stock."
+    },
+    {
+      "kind": "finite-stock",
+      "id": "depot/central/priority-first",
+      "label": "Depot only · centralized fleet · priority-first stock",
+      "hubs": [],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": 0,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 21,
+      "t90": 17.21,
+      "worstShare": 1,
+      "proxy": 19183,
+      "cost": 26825,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); centralized fleet (centralized); priority-first stock."
+    },
+    {
+      "kind": "finite-stock",
+      "id": "depot/central/proportional",
+      "label": "Depot only · centralized fleet · proportional stock",
+      "hubs": [],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": 0,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 21,
+      "t90": 17.21,
+      "worstShare": 1,
+      "proxy": 19183,
+      "cost": 26825,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); centralized fleet (centralized); proportional stock."
+    },
+    {
+      "kind": "finite-stock",
+      "id": "cand-dhading/alloc/central-reserve",
+      "label": "Dhading Besi · fleet allocated to hubs · central-reserve stock",
+      "hubs": [
+        "cand-dhading"
+      ],
+      "vehicles": 32,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": 0.0437926350078149,
+      "delivered": 2054,
+      "requested": 2054,
+      "finalHours": 21.55,
+      "t90": 16.91,
+      "worstShare": 1,
+      "proxy": 19645,
+      "cost": 27062,
+      "provenance": "Stage 1: weighted-time, 1 hubs (heuristic); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); central-reserve stock."
+    }
+  ],
+  "arms": [
+    {
+      "id": "baseline",
+      "label": "Centralized: depot only (baseline)",
+      "hubs": []
+    },
+    {
+      "id": "hubs-shortest",
+      "label": "Hubs, fleet allocated to hubs, shortest travel time [Bidur + Chautara]",
+      "hubs": [
+        "cand-bidur",
+        "cand-chautara"
+      ]
+    },
+    {
+      "id": "hubs-earliest",
+      "label": "Hubs, fleet allocated to hubs, earliest completion [Bhaktapur + Bidur + Chautara]",
+      "hubs": [
+        "cand-bhaktapur",
+        "cand-bidur",
+        "cand-chautara"
+      ]
+    },
+    {
+      "id": "inventory-optimised",
+      "label": "Finite stock pre-positioned at hubs (optimised strategy) [Dhading Besi]",
+      "hubs": [
+        "cand-dhading"
+      ]
+    }
+  ],
+  "robust": [
+    {
+      "id": "baseline",
+      "label": "Centralized: depot only (baseline)",
+      "realizations": 60,
+      "failedPlans": 0,
+      "expected-share": 93.691,
+      "p-target": 80,
+      "t90": 20.679,
+      "priority-share": 96.191,
+      "worst-site": 13.105,
+      "proxy": 23304.12,
+      "tail-time": 33.288,
+      "cost": 29303.181,
+      "tail-unmet": 388,
+      "cvar-unmet": 500.75
+    },
+    {
+      "id": "hubs-shortest",
+      "label": "Hubs, fleet allocated to hubs, shortest travel time [Bidur + Chautara]",
+      "realizations": 60,
+      "failedPlans": 0,
+      "expected-share": 90.252,
+      "p-target": 66.667,
+      "t90": 22.189,
+      "priority-share": 95.349,
+      "worst-site": 8.132,
+      "proxy": 24047.604,
+      "tail-time": 38.921,
+      "cost": 29929.672,
+      "tail-unmet": 543,
+      "cvar-unmet": 589.25
+    },
+    {
+      "id": "hubs-earliest",
+      "label": "Hubs, fleet allocated to hubs, earliest completion [Bhaktapur + Bidur + Chautara]",
+      "realizations": 60,
+      "failedPlans": 0,
+      "expected-share": 89.661,
+      "p-target": 56.667,
+      "t90": 22.532,
+      "priority-share": 95.201,
+      "worst-site": 6.654,
+      "proxy": 24037.085,
+      "tail-time": 38.975,
+      "cost": 31997.447,
+      "tail-unmet": 561,
+      "cvar-unmet": 578
+    },
+    {
+      "id": "inventory-optimised",
+      "label": "Finite stock pre-positioned at hubs (optimised strategy) [Dhading Besi]",
+      "realizations": 60,
+      "failedPlans": 0,
+      "expected-share": 92.211,
+      "p-target": 76.667,
+      "t90": 21.644,
+      "priority-share": 96.009,
+      "worst-site": 11.079,
+      "proxy": 24380.103,
+      "tail-time": 33.722,
+      "cost": 30338.587,
+      "tail-unmet": 546,
+      "cvar-unmet": 610.5
+    }
+  ],
+  "robustPick": "baseline",
+  "paired": [
+    {
+      "arm": "hubs-shortest",
+      "finalHoursDifference": {
+        "mean": 3.21,
+        "ci95": [
+          2.67,
+          3.75
+        ],
+        "better": 1,
+        "tie": 0,
+        "worse": 59,
+        "n": 60
+      },
+      "unmetUnitsDifference": {
+        "mean": 71,
+        "ci95": [
+          47.1,
+          95
+        ],
+        "better": 5,
+        "tie": 11,
+        "worse": 44,
+        "n": 60
+      }
+    },
+    {
+      "arm": "hubs-earliest",
+      "finalHoursDifference": {
+        "mean": 3.94,
+        "ci95": [
+          3.4,
+          4.49
+        ],
+        "better": 1,
+        "tie": 0,
+        "worse": 59,
+        "n": 60
+      },
+      "unmetUnitsDifference": {
+        "mean": 83.2,
+        "ci95": [
+          59.3,
+          107.1
+        ],
+        "better": 3,
+        "tie": 5,
+        "worse": 52,
+        "n": 60
+      }
+    },
+    {
+      "arm": "inventory-optimised",
+      "finalHoursDifference": {
+        "mean": 1.12,
+        "ci95": [
+          0.72,
+          1.52
+        ],
+        "better": 10,
+        "tie": 0,
+        "worse": 50,
+        "n": 60
+      },
+      "unmetUnitsDifference": {
+        "mean": 30.5,
+        "ci95": [
+          16,
+          45
+        ],
+        "better": 4,
+        "tie": 18,
+        "worse": 38,
+        "n": 60
+      }
+    }
+  ],
+  "criticalLinks": {
+    "screened": 172,
+    "evaluated": 5,
+    "rows": [
+      {
+        "name": "e13433",
+        "screening": {
+          "linkId": "e13433",
+          "delayUnitHours": 0,
+          "cutOff": [
+            "dha-dhading"
+          ],
+          "cutOffUnits": 43
+        },
+        "finalHours": 19.88,
+        "delivered": 2011
+      },
+      {
+        "name": "e4953",
+        "screening": {
+          "linkId": "e4953",
+          "delayUnitHours": 0,
+          "cutOff": [
+            "dol-charikot"
+          ],
+          "cutOffUnits": 40
+        },
+        "finalHours": 19.88,
+        "delivered": 2014
+      },
+      {
+        "name": "e6297",
+        "screening": {
+          "linkId": "e6297",
+          "delayUnitHours": 0,
+          "cutOff": [
+            "dol-charikot"
+          ],
+          "cutOffUnits": 40
+        },
+        "finalHours": 19.88,
+        "delivered": 2014
+      },
+      {
+        "name": "e6453",
+        "screening": {
+          "linkId": "e6453",
+          "delayUnitHours": 0,
+          "cutOff": [
+            "dol-charikot"
+          ],
+          "cutOffUnits": 40
+        },
+        "finalHours": 19.88,
+        "delivered": 2014
+      },
+      {
+        "name": "e7481",
+        "screening": {
+          "linkId": "e7481",
+          "delayUnitHours": 0,
+          "cutOff": [
+            "dol-charikot"
+          ],
+          "cutOffUnits": 40
+        },
+        "finalHours": 19.88,
+        "delivered": 2014
+      }
+    ],
+    "linksCandidates": 172
+  },
+  "appRobustCheck": [
+    {
+      "id": "baseline",
+      "expectedShare": 91.906,
+      "failed": 0
+    },
+    {
+      "id": "cand-bhaktapur+cand-bidur+cand-chautara/alloc/stock|shortest-time|single1",
+      "expectedShare": 86.659,
+      "failed": 0
+    },
+    {
+      "id": "cand-bhaktapur+cand-bidur+cand-chautara/alloc/stock|earliest-completion|single1",
+      "expectedShare": 88.297,
+      "failed": 0
+    },
+    {
+      "id": "cand-bidur+cand-chautara/alloc/stock|shortest-time|single1",
+      "expectedShare": 88.733,
+      "failed": 0
+    },
+    {
+      "id": "cand-bidur+cand-chautara/alloc/stock|earliest-completion|single1",
+      "expectedShare": 88.795,
+      "failed": 0
+    },
+    {
+      "id": "cand-banepa/alloc/stock|shortest-time|single1",
+      "expectedShare": 89.633,
+      "failed": 0
+    }
+  ],
+  "objectiveLabels": {
+    "expected-share": "Expected delivered share",
+    "p-target": "Probability of meeting the service target",
+    "t90": "Mean time to 90 % delivered",
+    "priority-share": "Expected delivered share, priority 1",
+    "worst-site": "Expected share at the worst-served site",
+    "proxy": "Mean waiting proxy",
+    "tail-time": "95th percentile of final delivery time",
+    "cost": "Expected transport cost",
+    "tail-unmet": "95th percentile of unmet units",
+    "cvar-unmet": "Conditional value-at-risk of unmet units (95 %)"
+  },
+  "runtimeSeconds": 730,
+  "memoryRssMb": 310
+}

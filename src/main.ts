@@ -1,5 +1,6 @@
 import './styles.css';
-import { createApp } from './application/app';
+import { createApp, exampleScenario } from './application/app';
+import { GALLERY } from './application/examples';
 import { roadClosurePoints, usesBuiltInNetwork } from './application/network';
 import type { Scenario } from './domain/model';
 import { DEFAULT_OSRM_URL } from './infrastructure/routing';
@@ -10,6 +11,7 @@ import { createPlayback } from './ui/playback-controller';
 import { createAnalysisView } from './ui/analysis-view';
 import { createCaseStudy } from './ui/case-study';
 import { createCompareView } from './ui/compare-view';
+import { createOptimizeView } from './ui/optimize-view';
 import { createResilienceView } from './ui/resilience-view';
 import { createResults } from './ui/results';
 import { createServicePanel } from './ui/service-panel';
@@ -36,6 +38,7 @@ function showAbout(): void {
   void dialog('About ReliefFlow', [
     h('p', {}, 'ReliefFlow is an experimental humanitarian logistics planning and analysis application. It plans deliveries from depots and hubs on a built-in road network and measures the result.'),
     h('p', {}, 'Limitations: the models and the bundled fictional scenarios are not operationally validated. Road routes are passenger-car routes without vehicle size, weight or turn restrictions, so they do not establish truck or bridge access. Closures and demand are your own assumptions.'),
+    h('p', { id: 'app-version' }, `Version ${__APP_VERSION__}. Source-available for noncommercial use under the PolyForm Noncommercial License 1.0.0 (see LICENSE.txt in the site root).`),
     h('p', {}, 'Road data © OpenStreetMap contributors, ',
       h('a', { href: 'https://opendatacommons.org/licenses/odbl/1-0/', target: '_blank', rel: 'noopener' }, 'Open Database License 1.0'), '. ',
       h('a', { href: 'data/README.txt', target: '_blank', rel: 'noopener' }, 'About the data file'), '.'),
@@ -55,6 +58,15 @@ function exportFile(scenario: Scenario = app.state.scenario): void {
 createEditor($('editor'), app, map, {
   exportJson: () => exportFile(),
   loadExample: (key) => { void confirmDiscard('Load the example scenario?').then((ok) => { if (ok) app.loadExample(key); }); },
+  launchGuided: (key) => {
+    const g = GALLERY.find((x) => x.key === key);
+    void confirmDiscard('Load the example scenario?').then((ok) => { if (ok && g) { app.loadExample(key); setView(g.view); app.say('info', g.guide); } });
+  },
+  downloadExample: (key) => {
+    const url = URL.createObjectURL(new Blob([exportJson(exampleScenario(key))], { type: 'application/json' }));
+    const a = h('a', { href: url, download: `${key}.json` });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
   newScenario: () => { void confirmDiscard('Start a new scenario?').then((ok) => { if (ok) app.newScenario(); }); },
   startCaseStudy: () => caseStudy.start(),
 });
@@ -64,6 +76,7 @@ createPlayback($('playback'), app, map, (frame, time) => { results.updateLive(fr
 const analysis = createAnalysisView($('analysis'), app);
 const compare = createCompareView($('compare'), app, { exportScenario: exportFile, confirmDiscard });
 const resilience = createResilienceView($('resilience'), app, map);
+const optimize = createOptimizeView($('optimize'), app, map);
 const caseStudy = createCaseStudy($('app'), app, map, { setView: (v) => setView(v), confirmDiscard });
 
 // ---- toolbar ----
@@ -112,7 +125,7 @@ planBtn.addEventListener('click', () => {
 });
 
 // ---- views ----
-const VIEWS = [['plan', 'Planning'], ['playback', 'Playback'], ['analysis', 'Analysis'], ['compare', 'Comparison'], ['resilience', 'Resilience']] as const;
+const VIEWS = [['plan', 'Planning'], ['playback', 'Playback'], ['analysis', 'Analysis'], ['compare', 'Comparison'], ['resilience', 'Resilience'], ['optimize', 'Optimization']] as const;
 type View = (typeof VIEWS)[number][0];
 const viewButtons = VIEWS.map(([id, label]) => [id, h('button', { type: 'button', class: 'tab', onclick: () => setView(id) }, label)] as const);
 $('views').append(...viewButtons.map(([, b]) => b));
@@ -122,14 +135,16 @@ function setView(view: View): void {
   for (const [id, b] of viewButtons) b.setAttribute('aria-current', id === view ? 'page' : 'false');
   $('results').hidden = view === 'playback';
   $('service').hidden = view !== 'playback';
-  $('sheet').hidden = view !== 'analysis' && view !== 'compare' && view !== 'resilience';
+  $('sheet').hidden = view !== 'analysis' && view !== 'compare' && view !== 'resilience' && view !== 'optimize';
   $('analysis').hidden = view !== 'analysis';
   $('compare').hidden = view !== 'compare';
   $('resilience').hidden = view !== 'resilience';
+  $('optimize').hidden = view !== 'optimize';
   service.setActive(view === 'playback');
   analysis.setActive(view === 'analysis');
   compare.setActive(view === 'compare');
   resilience.setActive(view === 'resilience');
+  optimize.setActive(view === 'optimize');
 }
 setView('plan');
 

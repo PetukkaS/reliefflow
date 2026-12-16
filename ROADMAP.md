@@ -21,7 +21,9 @@ Question: which hub and fleet setup keeps essential demand served when roads fai
 | v0.6.1 Allocation | Source allocation policies, hub experiment, identity and Finnish scenario revision | Hubs beat no hubs under earliest completion, reproducibly | Implemented (branch, 2026-12-11) |
 | v0.7 Rounds | Multi-stop trips | Load is correct at every stop | Implemented (branch, 2026-12-11) |
 | v0.8 Uncertainty | Seeded Monte Carlo disruption, resilience measures, critical links | Setups compare across many runs | Implemented (branch, 2026-12-11) |
-| v1.0 Portfolio | A case outside Finland and a short written study | A new reader understands the question and the result | Proposed |
+| v0.9 Optimization | Candidate hubs, facility location, fleet and stock allocation, two-stage ranking | A proposal opens as a scenario and beats or loses to the baseline with reasons | Implemented (branch, 2026-12-16) |
+| v0.9.1 Robust design | Matched Monte Carlo ranking, robust objectives, empirical Pareto charts | Same disruptions for every configuration, any worker count | Implemented (branch, 2026-12-16); service-area and risk maps Deferred |
+| v1.0 Portfolio | Cases in Nepal and Mozambique, gallery, regional road packages, reproducible studies | A new reader understands the question and the result | Implemented (2026-12-16) |
 
 The waiting proxy is a simple indicator. It is not a deprivation cost or a measure of harm.
 
