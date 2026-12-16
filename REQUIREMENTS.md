@@ -76,3 +76,15 @@ R-06, R-07, R-09, R-10 and R-14 keep their evidence; the same tests pass with v2
 | R-37 | Waiting proxy, time to 90 % and worst-served site, hand-calculated | Verified | tests/unit/measures.test.ts "hand-calculated" |
 | R-38 | No vehicles gives proxy = requested x H and "not reached"; deterministic | Verified | measures.test.ts |
 | R-39 | Measures in results, analysis, comparison, sensitivity; different requested amounts stated | Verified | measures.test.ts; e2e measures checks |
+
+## v0.9 (docs/SPEC.md §5.15, 5.16)
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R-46 | Facility location results labelled exact or heuristic; missing routes never replaced by straight lines | Verified | optimize.test.ts |
+| R-47 | Fleet total and stock totals conserved by every configuration | Verified | optimize.test.ts; design-run.test.ts |
+| R-48 | Finite central stock conserved by the scheduler; unlimited depot unchanged | Verified | finite-stock.test.ts; golden tests |
+| R-49 | Two-stage design run is reproducible for 1 and 3 workers, cancellable, and returns errors as results | Verified | design-run.test.ts |
+| R-50 | Matched Monte Carlo evaluation keeps failed plans and matches vehicle outages across splits | Verified | design-run.test.ts |
+| R-51 | Optimization view: candidates, run, ranking, Pareto, open in planner | Verified | e2e optimization checks (Chromium) |
+| R-52 | Service-area, risk and difference maps for candidates | Deferred | not implemented |

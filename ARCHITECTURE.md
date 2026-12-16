@@ -2,6 +2,10 @@
 
 Static TypeScript/Vite, vanilla DOM, Leaflet; no backend. See SPEC sections 4 to 6.
 
+## v0.9 network optimization (implemented)
+
+`domain/optimize/` is pure: `facility.ts` (location), `fleet.ts`, `inventory.ts`, `configuration.ts` (a configuration and `applyConfiguration`, which turns it into an ordinary Scenario), `costs.ts`, `objectives.ts`, `evaluation.ts` (ranking, requirement checks, Pareto views, explanations), `pareto.ts`, `stage1.ts` (proposals from a road travel matrix). `application/network-design.ts` and `optimization.ts` build the matrix, run stage 1, plan the shortlist and evaluate robustness through the worker pool (`simulation-task.ts` kinds `design` and `nominal`). `application/regions.ts` maps a scenario to one of three bundled road graphs (loaded lazily, at most two cached per worker). `ui/optimize-view.ts` is the Optimization view. The scheduler gained an optional finite depot ledger; scenarios without `depotStock` plan as before (golden tests). Layers are unchanged.
+
 ## v0.8 simulation (implemented)
 
 `domain/stochastic.ts` (keyed random draws, realizations, metrics, statistics) and `domain/links.ts` (candidate links, screening) are pure. `application/simulation-task.ts` runs one task against a graph; `simulation.ts` splits work over a `Pool`; `simulation-pool.ts` and `simulation.worker.ts` provide Web Workers (each holds the road graph) and an in-thread pool for tests. UI: `ui/resilience-view.ts`.

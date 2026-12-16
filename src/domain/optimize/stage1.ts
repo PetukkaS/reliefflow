@@ -177,7 +177,7 @@ export function generateProposals(s: Scenario, travel: TravelData, o: DesignOpti
           config: {
             hubs: [...candidatesOf(s).filter((c) => c.existing && c.suitable).map((c) => c.id), ...set.hubs.filter((h) => !candidatesOf(s).some((c) => c.id === h && c.existing))].sort(), fleet,
             policy: s.settings.allocationPolicy ?? DEFAULT_ALLOCATION_POLICY, routing: s.settings.routing ?? DEFAULT_ROUTING,
-            id, label: `${set.hubs.length === 0 ? 'Depot only' : `${set.hubs.length} hubs`} · ${f.name} · ${v.tag}`, ...(set.hubs.length === 0 ? { reference: true } : {}),
+            id, label: `${set.hubs.length === 0 ? 'Depot only' : set.hubs.map((hubId) => (candidatesOf(s).find((c) => c.id === hubId)?.name ?? hubId).split(' | ')[0]).join(' + ')} · ${f.name} · ${v.tag}`, ...(set.hubs.length === 0 ? { reference: true } : {}),
             ...(finite && v.stock ? { stock: v.stock, stockTotals: Object.fromEntries(baseTotals) } : {}), ...(!finite && v.stock ? { hubStock: v.stock } : {}), ...(v.transfers ? { transfers: v.transfers } : {}),
             provenance: `Stage 1: ${how}; ${f.name} (${f.alloc.method}); ${v.tag}${unassigned.length ? `; ${unassigned.length} sites have no road route to a selected facility` : ''}.`,
           },

@@ -545,6 +545,23 @@ try {
   check('critical-link search ranks links and marks them on the map', (await page.locator('#resilience table tbody tr').count()) >= 1 && (await page.locator('.link-mark').count()) >= 1);
   await view('Planning');
 
+  // v0.9: two-stage network optimization on the regional exercise
+  await view('Planning');
+  await page.getByRole('tab', { name: 'Scenario' }).click();
+  await loadExample('southeast');
+  await view('Optimization');
+  check('optimization tab lists the candidate facilities of the example', (await page.locator('#optimize table tbody tr').count()) >= 6 && /Experimental/.test(await page.locator('#optimize').textContent()));
+  await page.click('#opt-run');
+  await page.waitForSelector('#optimize h3:has-text("Results")', { timeout: 300000 });
+  const optText = await page.locator('#optimize').textContent();
+  check('optimization ranks the baseline and proposals and labels each method as exact or heuristic', /Baseline|Centralized/.test(optText) && /(exact|heuristic)/.test(optText));
+  check('optimization draws a Pareto scatter with selectable points', (await page.locator('#optimize svg.chart').count()) >= 1);
+  await page.locator('#optimize button', { hasText: 'Open in the planning workspace' }).first().click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  check('a proposed configuration opens as an ordinary scenario', /·/.test(await page.locator('.scenario-name').first().textContent()));
+  await view('Planning');
+
   // About dialog reachable at every supported size
   for (const [w, hgt] of [[1440, 860], [1280, 720], [1024, 768], [820, 1180]]) {
     await page.setViewportSize({ width: w, height: hgt });

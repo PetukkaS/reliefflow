@@ -207,6 +207,21 @@ Each disruption unit is drawn once per realization and holds for the whole plan.
 
 **Execution.** Work is split into small tasks run by a pool of Web Workers (at most four, one core left for the page), each holding the road graph. Results are collected by realization index. Progress is reported per realization; cancelling terminates the workers that are running a task and discards that run. Limits: 500 realizations, 400 candidate links, 20 named links, 10 zones. Cost on the Southeast Finland exercise: about 0.5 s (depot only) to 1.5 s (hubs) per realization in one thread (see CHANGELOG).
 
+### 5.15 v0.9 network optimization (owner brief, 2026-12-16)
+
+Research question: how should hubs, inventories, vehicles and distribution policies be configured to maintain essential service under uncertain demand and transport-network disruption?
+
+- **Inputs** (`design`, optional, schema 5): candidate facilities (location, existing, suitable, cost, storage), vehicle costs, facility/transport/inventory budgets, service requirements (coverage time, longest drive, required covered share), hub count limits, regional minimum shares. Costs and storage are illustrative; locations come from the map.
+- **Methods:** facility location (p-median, p-center, maximal covering, priority-weighted, cheapest covering; exhaustive enumeration when small, otherwise greedy, swap and seeded restarts), fleet allocation with the vehicle total preserved, inventory pre-positioning with finite stock. Every result is labelled exact or heuristic. Missing road routes make a site unserved; straight lines never stand in for roads.
+- **Two stages:** cheap approximations propose; the full planner ranks the shortlist. Candidates can be edited, saved, opened in the planning workspace and are explained against the baseline.
+- **Inventory:** with `depotStock` the depot holds a finite ledger and stock can be pre-positioned. Without it the depot is unlimited and the tool does not present redistribution as inventory optimization.
+
+### 5.16 v0.9.1 robust design
+
+- Matched Monte Carlo evaluation of configurations (keyed randomness, same disruptions for every configuration, worker-count independent, failed plans kept).
+- Objectives: expected share, probability of meeting a target, time to 90 %, priority share, worst site, waiting proxy, tail time, cost, tail and CVaR of unmet units. The waiting proxy is not a measure of harm.
+- A finite sample is not proof of robust optimality; Pareto charts show the evaluated non-dominated set only.
+
 ## 6. Architecture and technology
 
 TypeScript strict, vanilla HTML/CSS, Vite, Leaflet, npm, Vitest, JSON Schema validation (Ajv or a single small equivalent with schema as source of truth), ESLint, optional limited Playwright browser tests. No framework, store library, backend, Docker, WASM or solver in MVP. Current supported Node LTS compatible with chosen packages; commit package-lock.json and document exact major/minimum. Use relative/base-aware asset URLs including example JSON and Leaflet markers; test under repository path. No inline secret or CDN script dependency required. Domain has no DOM, browser storage, Leaflet, clock, fetch or global state dependencies; pass route data and inputs explicitly. Application orchestrates; infrastructure handles networking and persistence; UI renders and collects events. Pure algorithms are candidates for eventual Rust/WASM port, but no interop abstraction until warranted.

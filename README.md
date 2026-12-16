@@ -58,6 +58,10 @@ On Windows run npm from PowerShell or the VS Code tasks; a lowercase drive lette
 
 The road data is a static file from the same site; routing happens in your browser. Data stays in your browser (localStorage keys `reliefflow.*`, including saved scenarios and their road distances) unless you export it. No backend, account or analytics. Map tiles come from openstreetmap.org. Coordinates are sent to a routing server only in the localhost case above.
 
+## Network optimization (v0.9)
+
+The Optimization view proposes hub sets, vehicle homes and stock positions with fast approximations, ranks them with the full planner and, on request, under matched random disruptions. Methods are heuristics unless a result is labelled exact; costs and storage limits are illustrative; a ranking over a finite sample is not proof of robust optimality; the waiting proxy is not a measure of harm. Bundled road graphs cover Southeast Finland, central Nepal and the Beira corridor (OpenStreetMap, ODbL).
+
 ## Disruption simulation (v0.8)
 
 The **Resilience** view plans a scenario undisturbed and under many seeded random disruptions (road and bridge failures, correlated zones, slowdowns, vehicle, hub and demand changes) in Web Workers, and reports distributions, probabilities of timely service, sites at risk and critical links. Two configurations can be compared on identical disruptions. On the Southeast Finland exercise (100 realizations) hubs with earliest-completion allocation finished a median 1.8 h earlier than depot only, while hubs with the shortest-travel-time rule were worse in every realization. Results describe the model you set up, not a forecast.

@@ -149,7 +149,7 @@ export function createOptimizeView(root: HTMLElement, app: App, map: MapView): {
     const d = design();
     const patch = (i: number, p: Partial<CandidateFacility>): void => setDesign({ ...d, candidates: d.candidates.map((c, k) => (k === i ? { ...c, ...p } : c)) });
     const rows = d.candidates.map((c, i) => [
-      `${i + 1}`, c.name,
+      `${i + 1}`, h('span', { title: c.name }, c.name.split(' | ')[0] ?? c.name),
       check('Existing', c.existing, (v) => patch(i, { existing: v }), 'An existing facility is always kept open.'),
       check('Suitable', c.suitable, (v) => patch(i, { suitable: v }), 'Unsuitable candidates are never chosen.'),
       num(`Cost of ${c.name}`, c.cost, (v) => patch(i, { cost: v ?? 0 })),

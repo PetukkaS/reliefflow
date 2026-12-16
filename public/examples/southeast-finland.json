@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 5,
   "id": "southeast-finland-exercise",
   "name": "Southeast Finland | Regional preparedness exercise",
   "depot": {
@@ -844,7 +844,8 @@
       "payloadKg": 12000,
       "cargoVolumeM3": 48,
       "palletSlots": 18,
-      "averageSpeedKmh": 65
+      "averageSpeedKmh": 65,
+      "maxSpeedKmh": 80
     },
     {
       "id": "medium-truck",
@@ -853,7 +854,8 @@
       "payloadKg": 5000,
       "cargoVolumeM3": 25,
       "palletSlots": 10,
-      "averageSpeedKmh": 60
+      "averageSpeedKmh": 60,
+      "maxSpeedKmh": 80
     },
     {
       "id": "light-truck",
@@ -862,7 +864,8 @@
       "payloadKg": 2500,
       "cargoVolumeM3": 16,
       "palletSlots": 5,
-      "averageSpeedKmh": 60
+      "averageSpeedKmh": 60,
+      "maxSpeedKmh": 80
     },
     {
       "id": "cargo-van",
@@ -871,12 +874,140 @@
       "payloadKg": 1100,
       "cargoVolumeM3": 9,
       "palletSlots": 2,
-      "averageSpeedKmh": 65
+      "averageSpeedKmh": 65,
+      "maxSpeedKmh": 80
     }
   ],
   "settings": {
     "routingMode": "road",
     "loadMinutes": 30,
     "unloadMinutes": 20
+  },
+  "design": {
+    "candidates": [
+      {
+        "id": "cand-kouvola",
+        "name": "Kouvola | Candidate hub",
+        "location": {
+          "lat": 60.88,
+          "lon": 26.7
+        },
+        "existing": false,
+        "suitable": true,
+        "cost": 40,
+        "storage": {
+          "massKg": 60000
+        }
+      },
+      {
+        "id": "cand-lappeenranta",
+        "name": "Lappeenranta | Candidate hub",
+        "location": {
+          "lat": 61.05,
+          "lon": 28.19
+        },
+        "existing": false,
+        "suitable": true,
+        "cost": 40,
+        "storage": {
+          "massKg": 60000
+        }
+      },
+      {
+        "id": "cand-kotka",
+        "name": "Kotka | Candidate hub",
+        "location": {
+          "lat": 60.49,
+          "lon": 26.93
+        },
+        "existing": false,
+        "suitable": true,
+        "cost": 35,
+        "storage": {
+          "massKg": 40000
+        }
+      },
+      {
+        "id": "cand-mikkeli",
+        "name": "Mikkeli | Candidate hub",
+        "location": {
+          "lat": 61.69,
+          "lon": 27.27
+        },
+        "existing": false,
+        "suitable": true,
+        "cost": 30,
+        "storage": {
+          "massKg": 40000
+        }
+      },
+      {
+        "id": "cand-porvoo",
+        "name": "Porvoo | Candidate hub",
+        "location": {
+          "lat": 60.39,
+          "lon": 25.66
+        },
+        "existing": false,
+        "suitable": true,
+        "cost": 30,
+        "storage": {
+          "massKg": 40000
+        }
+      },
+      {
+        "id": "cand-heinola",
+        "name": "Heinola | Candidate hub",
+        "location": {
+          "lat": 61.2,
+          "lon": 26.03
+        },
+        "existing": false,
+        "suitable": true,
+        "cost": 25,
+        "storage": {
+          "massKg": 30000
+        }
+      }
+    ],
+    "vehicleCosts": [
+      {
+        "typeId": "heavy-truck",
+        "fixed": 30,
+        "perKm": 1.6,
+        "perHour": 45
+      },
+      {
+        "typeId": "medium-truck",
+        "fixed": 20,
+        "perKm": 1.1,
+        "perHour": 35
+      },
+      {
+        "typeId": "light-truck",
+        "fixed": 12,
+        "perKm": 0.8,
+        "perHour": 28
+      },
+      {
+        "typeId": "cargo-van",
+        "fixed": 8,
+        "perKm": 0.6,
+        "perHour": 22
+      }
+    ],
+    "budgets": {
+      "facility": 90,
+      "inventory": 60
+    },
+    "prepositionCostPerKg": 0.0008,
+    "service": {
+      "coverageHours": 2.5,
+      "maxHours": 4,
+      "requiredShare": 0.8
+    },
+    "minHubs": 1,
+    "maxHubs": 3,
+    "note": "Illustrative candidate hubs, costs and storage limits for a fictional exercise. Locations are real towns; the numbers are assumptions, not data."
   }
 }

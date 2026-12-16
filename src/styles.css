@@ -257,7 +257,7 @@ path.route-none { stroke: var(--none); }
 .views .tab { flex: none; padding: 6px 14px; }
 .views .tab[aria-current="page"] { background: var(--accent); color: var(--accent-text); }
 #app[data-view="playback"] .panel-left, #app[data-view="analysis"] .panel, #app[data-view="compare"] .panel { display: none; }
-#app[data-view="compare"] .playback { display: none; }
+#app[data-view="compare"] .playback, #app[data-view="resilience"] .playback, #app[data-view="optimize"] .playback { display: none; }
 #app[data-view="playback"] .playback, #app[data-view="analysis"] .playback { left: var(--gap); }
 .sheet { position: absolute; z-index: 920; top: var(--sheet-top); bottom: var(--panel-bottom); left: 50%; transform: translateX(-50%); width: min(1100px, calc(100% - var(--gap) * 2)); display: flex; flex-direction: column; overflow: hidden; background: color-mix(in srgb, var(--glass-solid) 88%, transparent); }
 #app[data-view="compare"] .sheet, #app[data-view="resilience"] .sheet, #app[data-view="optimize"] .sheet { bottom: 28px; } /* keeps map attribution visible */
@@ -349,7 +349,8 @@ svg.chart .cursor { stroke: var(--text-2); stroke-width: 1; }
 @media (max-width: 720px) {
   .toolbar { height: auto; flex-wrap: wrap; padding: 8px 10px; border-radius: 22px; }
   :root { --panel-top: 168px; --sheet-top: 168px; }
-  .views { top: 118px; }
+  .views { top: 118px; left: var(--gap); right: var(--gap); transform: none; overflow-x: auto; scrollbar-width: none; border-radius: 22px; }
+  .views .tab { padding: 6px 12px; white-space: nowrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -410,3 +411,7 @@ svg.chart .cursor { stroke: var(--text-2); stroke-width: 1; }
 .pin-cand.selected { border-color: var(--accent); background: var(--accent); color: #fff; }
 .pin-cand.base { border-style: dashed; }
 td .tag { font-size: 11px; padding: 1px 6px; border-radius: 8px; border: 1px solid var(--glass-line); }
+.opt-card { overflow-x: auto; }
+.opt-card td .field { margin-top: 0; }
+.opt-card td .field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.opt-card td input[type="number"] { width: 5.5em; }
