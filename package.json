@@ -1,6 +1,6 @@
 {
   "name": "reliefflow",
-  "version": "0.9.1",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Independent humanitarian logistics playground",
@@ -17,6 +17,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "node tests/e2e/smoke.mjs",
+    "experiment": "vitest run --config experiments/vitest.config.ts experiments/case-study.exp.ts",
+    "benchmark": "vitest run --config experiments/vitest.config.ts experiments/benchmark.exp.ts",
     "check": "npm run typecheck && npm run lint && npm run test && npm run build"
   },
   "dependencies": {

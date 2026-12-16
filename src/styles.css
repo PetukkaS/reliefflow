@@ -419,3 +419,6 @@ td .tag { font-size: 11px; padding: 1px 6px; border-radius: 8px; border: 1px sol
 .gallery-card h4 { margin: 0 0 4px; font-size: 14px; }
 .gallery-card .btn-row { flex-wrap: wrap; }
 .gallery-card a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+.opt-card td .check { font-size: 0; gap: 0; } /* the column header names the checkbox; the label text stays in the accessibility tree */
+.opt-card td .check input { font-size: 14px; }
+@media (min-width: 1100px) { .opt-grid { grid-template-columns: 1.5fr 1fr 1fr; } }

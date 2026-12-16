@@ -602,6 +602,7 @@ try {
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await page.locator('dialog').waitFor({ state: 'detached' });
     check(`About dialog accessible at ${w}x${hgt}`, /not operationally validated/.test(said));
+    check(`About dialog states the package version at ${w}x${hgt}`, said.includes(`Version ${JSON.parse(await readFile('package.json', 'utf8')).version}.`));
   }
 
   // a public host: no live road routing, even for a road-mode scenario

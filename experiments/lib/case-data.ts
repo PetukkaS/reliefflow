@@ -172,8 +172,8 @@ export const MOZAMBIQUE: CaseData = {
     { id: 'cand-chimoio', name: 'Chimoio | Candidate hub', lat: -19.1164, lon: 33.4833, cost: 45, massKg: 60000 },
     { id: 'cand-muanza', name: 'Muanza | Candidate hub', lat: -18.9, lon: 34.8, cost: 30, massKg: 30000 },
     { id: 'cand-mafambisse', name: 'Mafambisse | Candidate hub', lat: -19.2833, lon: 34.6, cost: 30, massKg: 40000 },
-    { id: 'cand-estaquinha', name: 'Estaquinha | Candidate hub', lat: -19.87, lon: 34.75, cost: 25, massKg: 30000 },
-    { id: 'cand-buzi', name: 'Buzi | Candidate hub', lat: -19.8833, lon: 34.4333, cost: 30, massKg: 30000 },
+    { id: 'cand-tica', name: 'Tica | Candidate hub', lat: -19.2, lon: 34.3, cost: 25, massKg: 30000 },
+    { id: 'cand-gondola', name: 'Gondola | Candidate hub', lat: -19.1, lon: 33.65, cost: 30, massKg: 30000 },
   ],
   closures: [
     { id: 'flood-pungwe', name: 'Flooded EN6 section near Mafambisse (fictional)', lat: -19.3, lon: 34.58 },

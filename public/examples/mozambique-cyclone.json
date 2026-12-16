@@ -1671,11 +1671,11 @@
         }
       },
       {
-        "id": "cand-estaquinha",
-        "name": "Estaquinha | Candidate hub",
+        "id": "cand-tica",
+        "name": "Tica | Candidate hub",
         "location": {
-          "lat": -19.87,
-          "lon": 34.75
+          "lat": -19.2,
+          "lon": 34.3
         },
         "existing": false,
         "suitable": true,
@@ -1685,11 +1685,11 @@
         }
       },
       {
-        "id": "cand-buzi",
-        "name": "Buzi | Candidate hub",
+        "id": "cand-gondola",
+        "name": "Gondola | Candidate hub",
         "location": {
-          "lat": -19.8833,
-          "lon": 34.4333
+          "lat": -19.1,
+          "lon": 33.65
         },
         "existing": false,
         "suitable": true,

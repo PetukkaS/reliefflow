@@ -88,3 +88,13 @@ R-06, R-07, R-09, R-10 and R-14 keep their evidence; the same tests pass with v2
 | R-50 | Matched Monte Carlo evaluation keeps failed plans and matches vehicle outages across splits | Verified | design-run.test.ts |
 | R-51 | Optimization view: candidates, run, ranking, Pareto, open in planner | Verified | e2e optimization checks (Chromium) |
 | R-52 | Service-area, risk and difference maps for candidates | Deferred | not implemented |
+
+## v1.0 (docs/SPEC.md §5.17)
+
+| ID | Requirement | Status | Evidence |
+|---|---|---|---|
+| R-53 | Three regional road packages, lazily loaded, with provenance, licence and attribution | Verified | regions.test.ts; e2e gallery checks; docs/ROAD_DATA.md |
+| R-54 | Every bundled scenario's sites and candidate hubs have a road and a route from the depot | Verified | regions.test.ts |
+| R-55 | Gallery with launch, guided experiment, download, document link | Verified | e2e gallery checks (Chromium) |
+| R-56 | Reproducible case-study experiments with seeds and engine version; findings only where supported | Verified | docs/case-studies/results/*.json; `npm run experiment` (run once per case, 2026-12-16) |
+| R-57 | Browser verification in Chromium, Firefox and WebKit | See AUDIT.md | AUDIT.md |

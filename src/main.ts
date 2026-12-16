@@ -38,6 +38,7 @@ function showAbout(): void {
   void dialog('About ReliefFlow', [
     h('p', {}, 'ReliefFlow is an experimental humanitarian logistics planning and analysis application. It plans deliveries from depots and hubs on a built-in road network and measures the result.'),
     h('p', {}, 'Limitations: the models and the bundled fictional scenarios are not operationally validated. Road routes are passenger-car routes without vehicle size, weight or turn restrictions, so they do not establish truck or bridge access. Closures and demand are your own assumptions.'),
+    h('p', { id: 'app-version' }, `Version ${__APP_VERSION__}. Source-available for noncommercial use under the PolyForm Noncommercial License 1.0.0 (see LICENSE.txt in the site root).`),
     h('p', {}, 'Road data © OpenStreetMap contributors, ',
       h('a', { href: 'https://opendatacommons.org/licenses/odbl/1-0/', target: '_blank', rel: 'noopener' }, 'Open Database License 1.0'), '. ',
       h('a', { href: 'data/README.txt', target: '_blank', rel: 'noopener' }, 'About the data file'), '.'),

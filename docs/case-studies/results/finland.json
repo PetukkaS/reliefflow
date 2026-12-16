@@ -1,0 +1,937 @@
+{
+  "case": "finland",
+  "scenario": "southeast-finland",
+  "engine": {
+    "package": "0.9.1",
+    "commit": "9fe4e89c44f4b664cb04eef38e1504df8e5464a4",
+    "node": "v22.23.5"
+  },
+  "seeds": {
+    "scenarioSeed": 1,
+    "simulationSeed": 1,
+    "designSeed": 1
+  },
+  "realizations": 100,
+  "horizonHours": 24,
+  "model": {
+    "scenarioSeed": 1,
+    "simulationSeed": 1,
+    "realizations": 100,
+    "links": {
+      "sectionKm": 10,
+      "probability": 0.01,
+      "bridgeProbability": 0.03
+    },
+    "regionalSpeed": {
+      "probability": 0.2,
+      "factorMin": 0.6,
+      "factorMax": 0.9
+    },
+    "travelTime": {
+      "sigma": 0.15
+    },
+    "vehicles": {
+      "probability": 0.1
+    },
+    "hubStock": {
+      "probability": 0,
+      "loss": 0
+    },
+    "facilities": {
+      "siteProbability": 0,
+      "hubProbability": 0.1
+    }
+  },
+  "allocationPoliciesAvailable": 7,
+  "finiteStockCover": 1.1,
+  "scenarioSize": {
+    "sites": 20,
+    "vehicles": 28,
+    "items": 10,
+    "candidates": 6,
+    "units": 3217
+  },
+  "stage1": {
+    "proposals": 9,
+    "notes": [],
+    "facility": [
+      {
+        "objective": "weighted-time",
+        "count": 2,
+        "hubs": [
+          "depot-lahti",
+          "cand-lappeenranta",
+          "cand-kotka"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "max-time",
+        "count": 2,
+        "hubs": [
+          "depot-lahti",
+          "cand-kouvola",
+          "cand-lappeenranta"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "coverage",
+        "count": 2,
+        "hubs": [
+          "depot-lahti",
+          "cand-kouvola",
+          "cand-lappeenranta"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      }
+    ]
+  },
+  "nominal": [
+    {
+      "kind": "unlimited-depot",
+      "id": "baseline",
+      "label": "Baseline (as scenario)",
+      "hubs": [],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 3217,
+      "requested": 3217,
+      "finalHours": 13.68,
+      "t90": 10.83,
+      "worstShare": 1,
+      "proxy": 20419,
+      "cost": 34213,
+      "provenance": "The scenario as it is."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-kotka+cand-lappeenranta/alloc/stock|shortest-time|single1",
+      "label": "Kotka + Lappeenranta · fleet allocated to hubs · hub stock 40 % · shortest-time · single stop",
+      "hubs": [
+        "cand-kotka",
+        "cand-lappeenranta"
+      ],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 3217,
+      "requested": 3217,
+      "finalHours": 15.83,
+      "t90": 13.44,
+      "worstShare": 1,
+      "proxy": 20382,
+      "cost": 27856,
+      "provenance": "Stage 1: weighted-time, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-kotka+cand-lappeenranta/alloc/stock|earliest-completion|single1",
+      "label": "Kotka + Lappeenranta · fleet allocated to hubs · hub stock 40 % · earliest-completion · single stop",
+      "hubs": [
+        "cand-kotka",
+        "cand-lappeenranta"
+      ],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 3217,
+      "requested": 3217,
+      "finalHours": 14.51,
+      "t90": 11.63,
+      "worstShare": 1,
+      "proxy": 18483,
+      "cost": 28661,
+      "provenance": "Stage 1: weighted-time, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-kouvola+cand-lappeenranta/alloc/stock|shortest-time|single1",
+      "label": "Kouvola + Lappeenranta · fleet allocated to hubs · hub stock 40 % · shortest-time · single stop",
+      "hubs": [
+        "cand-kouvola",
+        "cand-lappeenranta"
+      ],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 3217,
+      "requested": 3217,
+      "finalHours": 13.75,
+      "t90": 11.21,
+      "worstShare": 1,
+      "proxy": 19064,
+      "cost": 29519,
+      "provenance": "Stage 1: max-time, 2 hubs (exact); coverage, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-kouvola+cand-lappeenranta/alloc/stock|earliest-completion|single1",
+      "label": "Kouvola + Lappeenranta · fleet allocated to hubs · hub stock 40 % · earliest-completion · single stop",
+      "hubs": [
+        "cand-kouvola",
+        "cand-lappeenranta"
+      ],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 3217,
+      "requested": 3217,
+      "finalHours": 13.58,
+      "t90": 11.44,
+      "worstShare": 1,
+      "proxy": 18753,
+      "cost": 30762,
+      "provenance": "Stage 1: max-time, 2 hubs (exact); coverage, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-kotka+cand-lappeenranta/alloc/resupply|shortest-time|single1",
+      "label": "Kotka + Lappeenranta · fleet allocated to hubs · hub stock 40 % plus resupply · shortest-time · single stop",
+      "hubs": [
+        "cand-kotka",
+        "cand-lappeenranta"
+      ],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1740,
+      "requested": 3217,
+      "finalHours": 31.54,
+      "t90": null,
+      "worstShare": 0,
+      "proxy": 59757,
+      "cost": 38761,
+      "provenance": "Stage 1: weighted-time, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 % plus resupply."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-kotka+cand-lappeenranta/alloc/resupply|earliest-completion|single1",
+      "label": "Kotka + Lappeenranta · fleet allocated to hubs · hub stock 40 % plus resupply · earliest-completion · single stop",
+      "hubs": [
+        "cand-kotka",
+        "cand-lappeenranta"
+      ],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1858,
+      "requested": 3217,
+      "finalHours": 31.1,
+      "t90": null,
+      "worstShare": 0,
+      "proxy": 58385,
+      "cost": 54068,
+      "provenance": "Stage 1: weighted-time, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 % plus resupply."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-kouvola+cand-lappeenranta/alloc/resupply|shortest-time|single1",
+      "label": "Kouvola + Lappeenranta · fleet allocated to hubs · hub stock 40 % plus resupply · shortest-time · single stop",
+      "hubs": [
+        "cand-kouvola",
+        "cand-lappeenranta"
+      ],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 3217,
+      "requested": 3217,
+      "finalHours": 21.56,
+      "t90": 19.25,
+      "worstShare": 1,
+      "proxy": 44571,
+      "cost": 34225,
+      "provenance": "Stage 1: max-time, 2 hubs (exact); coverage, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 % plus resupply."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-kouvola+cand-lappeenranta/alloc/resupply|earliest-completion|single1",
+      "label": "Kouvola + Lappeenranta · fleet allocated to hubs · hub stock 40 % plus resupply · earliest-completion · single stop",
+      "hubs": [
+        "cand-kouvola",
+        "cand-lappeenranta"
+      ],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 3217,
+      "requested": 3217,
+      "finalHours": 21.67,
+      "t90": 19.51,
+      "worstShare": 1,
+      "proxy": 45508,
+      "cost": 40910,
+      "provenance": "Stage 1: max-time, 2 hubs (exact); coverage, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 % plus resupply."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "depot/central/depot|shortest-time|single1",
+      "label": "Depot only · centralized fleet · depot stock · shortest-time · single stop",
+      "hubs": [],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 3217,
+      "requested": 3217,
+      "finalHours": 13.68,
+      "t90": 10.83,
+      "worstShare": 1,
+      "proxy": 20419,
+      "cost": 34213,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); centralized fleet (centralized); depot stock."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "depot/central/depot|earliest-completion|single1",
+      "label": "Depot only · centralized fleet · depot stock · earliest-completion · single stop",
+      "hubs": [],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 3217,
+      "requested": 3217,
+      "finalHours": 13.68,
+      "t90": 10.83,
+      "worstShare": 1,
+      "proxy": 20419,
+      "cost": 34213,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); centralized fleet (centralized); depot stock."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-kotka+cand-lappeenranta/central/resupply|shortest-time|single1",
+      "label": "Kotka + Lappeenranta · centralized fleet · hub stock 40 % plus resupply · shortest-time · single stop",
+      "hubs": [
+        "cand-kotka",
+        "cand-lappeenranta"
+      ],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 3207,
+      "requested": 3217,
+      "finalHours": 24.98,
+      "t90": 21.98,
+      "worstShare": 0.976,
+      "proxy": 53146,
+      "cost": 62288,
+      "provenance": "Stage 1: weighted-time, 2 hubs (exact); centralized fleet (centralized); hub stock 40 % plus resupply."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-kotka+cand-lappeenranta/central/resupply|earliest-completion|single1",
+      "label": "Kotka + Lappeenranta · centralized fleet · hub stock 40 % plus resupply · earliest-completion · single stop",
+      "hubs": [
+        "cand-kotka",
+        "cand-lappeenranta"
+      ],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 3207,
+      "requested": 3217,
+      "finalHours": 24.98,
+      "t90": 21.98,
+      "worstShare": 0.976,
+      "proxy": 53146,
+      "cost": 62288,
+      "provenance": "Stage 1: weighted-time, 2 hubs (exact); centralized fleet (centralized); hub stock 40 % plus resupply."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-kotka+cand-lappeenranta/central/stock|shortest-time|single1",
+      "label": "Kotka + Lappeenranta · centralized fleet · hub stock 40 % · shortest-time · single stop",
+      "hubs": [
+        "cand-kotka",
+        "cand-lappeenranta"
+      ],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 3217,
+      "requested": 3217,
+      "finalHours": 13.68,
+      "t90": 10.83,
+      "worstShare": 1,
+      "proxy": 20419,
+      "cost": 34288,
+      "provenance": "Stage 1: weighted-time, 2 hubs (exact); centralized fleet (centralized); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-kotka+cand-lappeenranta/central/stock|earliest-completion|single1",
+      "label": "Kotka + Lappeenranta · centralized fleet · hub stock 40 % · earliest-completion · single stop",
+      "hubs": [
+        "cand-kotka",
+        "cand-lappeenranta"
+      ],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 3217,
+      "requested": 3217,
+      "finalHours": 13.68,
+      "t90": 10.83,
+      "worstShare": 1,
+      "proxy": 20419,
+      "cost": 34288,
+      "provenance": "Stage 1: weighted-time, 2 hubs (exact); centralized fleet (centralized); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-kouvola+cand-lappeenranta/central/resupply|shortest-time|single1",
+      "label": "Kouvola + Lappeenranta · centralized fleet · hub stock 40 % plus resupply · shortest-time · single stop",
+      "hubs": [
+        "cand-kouvola",
+        "cand-lappeenranta"
+      ],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 3217,
+      "requested": 3217,
+      "finalHours": 22.1,
+      "t90": 19.81,
+      "worstShare": 1,
+      "proxy": 46426,
+      "cost": 54511,
+      "provenance": "Stage 1: max-time, 2 hubs (exact); coverage, 2 hubs (exact); centralized fleet (centralized); hub stock 40 % plus resupply."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-kouvola+cand-lappeenranta/central/resupply|earliest-completion|single1",
+      "label": "Kouvola + Lappeenranta · centralized fleet · hub stock 40 % plus resupply · earliest-completion · single stop",
+      "hubs": [
+        "cand-kouvola",
+        "cand-lappeenranta"
+      ],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 3217,
+      "requested": 3217,
+      "finalHours": 22.1,
+      "t90": 19.81,
+      "worstShare": 1,
+      "proxy": 46426,
+      "cost": 54511,
+      "provenance": "Stage 1: max-time, 2 hubs (exact); coverage, 2 hubs (exact); centralized fleet (centralized); hub stock 40 % plus resupply."
+    },
+    {
+      "kind": "finite-stock",
+      "id": "baseline",
+      "label": "Baseline (as scenario)",
+      "hubs": [],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 3217,
+      "requested": 3217,
+      "finalHours": 13.68,
+      "t90": 10.83,
+      "worstShare": 1,
+      "proxy": 20419,
+      "cost": 34213,
+      "provenance": "The scenario as it is."
+    },
+    {
+      "kind": "finite-stock",
+      "id": "depot/central/central",
+      "label": "Depot only · centralized fleet · central stock",
+      "hubs": [],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": 0,
+      "delivered": 3217,
+      "requested": 3217,
+      "finalHours": 13.68,
+      "t90": 10.83,
+      "worstShare": 1,
+      "proxy": 20419,
+      "cost": 34213,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); centralized fleet (centralized); central stock."
+    },
+    {
+      "kind": "finite-stock",
+      "id": "depot/central/central-reserve",
+      "label": "Depot only · centralized fleet · central-reserve stock",
+      "hubs": [],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": 0,
+      "delivered": 3217,
+      "requested": 3217,
+      "finalHours": 13.68,
+      "t90": 10.83,
+      "worstShare": 1,
+      "proxy": 20419,
+      "cost": 34213,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); centralized fleet (centralized); central-reserve stock."
+    },
+    {
+      "kind": "finite-stock",
+      "id": "depot/central/priority-first",
+      "label": "Depot only · centralized fleet · priority-first stock",
+      "hubs": [],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": 0,
+      "delivered": 3217,
+      "requested": 3217,
+      "finalHours": 13.68,
+      "t90": 10.83,
+      "worstShare": 1,
+      "proxy": 20419,
+      "cost": 34213,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); centralized fleet (centralized); priority-first stock."
+    },
+    {
+      "kind": "finite-stock",
+      "id": "depot/central/proportional",
+      "label": "Depot only · centralized fleet · proportional stock",
+      "hubs": [],
+      "vehicles": 28,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": 0,
+      "delivered": 3217,
+      "requested": 3217,
+      "finalHours": 13.68,
+      "t90": 10.83,
+      "worstShare": 1,
+      "proxy": 20419,
+      "cost": 34213,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); centralized fleet (centralized); proportional stock."
+    },
+    {
+      "kind": "finite-stock",
+      "id": "cand-lappeenranta+cand-mikkeli/alloc/central-reserve",
+      "label": "Lappeenranta + Mikkeli · fleet allocated to hubs · central-reserve stock",
+      "hubs": [
+        "cand-lappeenranta",
+        "cand-mikkeli"
+      ],
+      "vehicles": 28,
+      "feasible": false,
+      "violations": [
+        "The pre-positioning cost exceeds the inventory budget."
+      ],
+      "prepositioned": null,
+      "delivered": null,
+      "requested": null,
+      "finalHours": null,
+      "t90": null,
+      "worstShare": null,
+      "proxy": null,
+      "cost": 0,
+      "provenance": "Stage 1: weighted-time, 2 hubs (heuristic); max-time, 2 hubs (heuristic); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); central-reserve stock."
+    }
+  ],
+  "arms": [
+    {
+      "id": "baseline",
+      "label": "Centralized: depot only (baseline)",
+      "hubs": []
+    },
+    {
+      "id": "example-hubs-shortest",
+      "label": "Bundled hub example, shortest travel time",
+      "hubs": [
+        "hub-kouvola",
+        "hub-lappeenranta"
+      ]
+    },
+    {
+      "id": "example-hubs-earliest",
+      "label": "Bundled hub example, earliest completion",
+      "hubs": [
+        "hub-kouvola",
+        "hub-lappeenranta"
+      ]
+    },
+    {
+      "id": "hubs-shortest",
+      "label": "Hubs, fleet allocated to hubs, shortest travel time [Kouvola + Lappeenranta]",
+      "hubs": [
+        "cand-kouvola",
+        "cand-lappeenranta"
+      ]
+    },
+    {
+      "id": "hubs-earliest",
+      "label": "Hubs, fleet allocated to hubs, earliest completion [Kouvola + Lappeenranta]",
+      "hubs": [
+        "cand-kouvola",
+        "cand-lappeenranta"
+      ]
+    },
+    {
+      "id": "hubs-central-fleet",
+      "label": "Hubs, vehicles stay at the depot, earliest completion [Kotka + Lappeenranta]",
+      "hubs": [
+        "cand-kotka",
+        "cand-lappeenranta"
+      ]
+    }
+  ],
+  "robust": [
+    {
+      "id": "baseline",
+      "label": "Centralized: depot only (baseline)",
+      "realizations": 100,
+      "failedPlans": 0,
+      "expected-share": 99.858,
+      "p-target": 100,
+      "t90": 14.064,
+      "priority-share": 99.891,
+      "worst-site": 97.04,
+      "proxy": 25471.142,
+      "tail-time": 22.977,
+      "cost": 35326.281,
+      "tail-unmet": 2,
+      "cvar-unmet": 76
+    },
+    {
+      "id": "example-hubs-shortest",
+      "label": "Bundled hub example, shortest travel time",
+      "realizations": 100,
+      "failedPlans": 0,
+      "expected-share": 83.77,
+      "p-target": 8,
+      "t90": 23.679,
+      "priority-share": 97.715,
+      "worst-site": 8.927,
+      "proxy": 30002.625,
+      "tail-time": 69.324,
+      "cost": null,
+      "tail-unmet": 737,
+      "cvar-unmet": 802.5
+    },
+    {
+      "id": "example-hubs-earliest",
+      "label": "Bundled hub example, earliest completion",
+      "realizations": 100,
+      "failedPlans": 0,
+      "expected-share": 99.89,
+      "p-target": 100,
+      "t90": 11.92,
+      "priority-share": 99.891,
+      "worst-site": 97.795,
+      "proxy": 22148.35,
+      "tail-time": 21.864,
+      "cost": null,
+      "tail-unmet": 0,
+      "cvar-unmet": 59
+    },
+    {
+      "id": "hubs-shortest",
+      "label": "Hubs, fleet allocated to hubs, shortest travel time [Kouvola + Lappeenranta]",
+      "realizations": 100,
+      "failedPlans": 0,
+      "expected-share": 99.517,
+      "p-target": 99,
+      "t90": 14.147,
+      "priority-share": 99.891,
+      "worst-site": 92.772,
+      "proxy": 23739.049,
+      "tail-time": 24.548,
+      "cost": 31250.291,
+      "tail-unmet": 148,
+      "cvar-unmet": 224.5
+    },
+    {
+      "id": "hubs-earliest",
+      "label": "Hubs, fleet allocated to hubs, earliest completion [Kouvola + Lappeenranta]",
+      "realizations": 100,
+      "failedPlans": 0,
+      "expected-share": 99.593,
+      "p-target": 100,
+      "t90": 14.41,
+      "priority-share": 99.891,
+      "worst-site": 91.614,
+      "proxy": 23781.506,
+      "tail-time": 25.059,
+      "cost": 32053.81,
+      "tail-unmet": 126,
+      "cvar-unmet": 173.333
+    },
+    {
+      "id": "hubs-central-fleet",
+      "label": "Hubs, vehicles stay at the depot, earliest completion [Kotka + Lappeenranta]",
+      "realizations": 100,
+      "failedPlans": 0,
+      "expected-share": 99.858,
+      "p-target": 100,
+      "t90": 14.064,
+      "priority-share": 99.891,
+      "worst-site": 97.04,
+      "proxy": 25471.142,
+      "tail-time": 22.977,
+      "cost": 35326.281,
+      "tail-unmet": 2,
+      "cvar-unmet": 76
+    }
+  ],
+  "robustPick": "example-hubs-earliest",
+  "paired": [
+    {
+      "arm": "example-hubs-shortest",
+      "finalHoursDifference": {
+        "mean": 30.1,
+        "ci95": [
+          27.39,
+          32.81
+        ],
+        "better": 0,
+        "tie": 0,
+        "worse": 100,
+        "n": 100
+      },
+      "unmetUnitsDifference": {
+        "mean": 517.6,
+        "ci95": [
+          487.5,
+          547.6
+        ],
+        "better": 0,
+        "tie": 2,
+        "worse": 98,
+        "n": 100
+      }
+    },
+    {
+      "arm": "example-hubs-earliest",
+      "finalHoursDifference": {
+        "mean": -1.61,
+        "ci95": [
+          -1.96,
+          -1.27
+        ],
+        "better": 80,
+        "tie": 0,
+        "worse": 20,
+        "n": 100
+      },
+      "unmetUnitsDifference": {
+        "mean": -1,
+        "ci95": [
+          -2.9,
+          0.9
+        ],
+        "better": 3,
+        "tie": 94,
+        "worse": 3,
+        "n": 100
+      }
+    },
+    {
+      "arm": "hubs-shortest",
+      "finalHoursDifference": {
+        "mean": 0.41,
+        "ci95": [
+          0.08,
+          0.73
+        ],
+        "better": 52,
+        "tie": 0,
+        "worse": 48,
+        "n": 100
+      },
+      "unmetUnitsDifference": {
+        "mean": 11,
+        "ci95": [
+          -0.6,
+          22.6
+        ],
+        "better": 0,
+        "tie": 93,
+        "worse": 7,
+        "n": 100
+      }
+    },
+    {
+      "arm": "hubs-earliest",
+      "finalHoursDifference": {
+        "mean": 0.55,
+        "ci95": [
+          0.26,
+          0.85
+        ],
+        "better": 37,
+        "tie": 0,
+        "worse": 63,
+        "n": 100
+      },
+      "unmetUnitsDifference": {
+        "mean": 8.5,
+        "ci95": [
+          1.8,
+          15.3
+        ],
+        "better": 0,
+        "tie": 92,
+        "worse": 8,
+        "n": 100
+      }
+    },
+    {
+      "arm": "hubs-central-fleet",
+      "finalHoursDifference": {
+        "mean": 0,
+        "ci95": [
+          0,
+          0
+        ],
+        "better": 0,
+        "tie": 100,
+        "worse": 0,
+        "n": 100
+      },
+      "unmetUnitsDifference": {
+        "mean": 0,
+        "ci95": [
+          0,
+          0
+        ],
+        "better": 0,
+        "tie": 100,
+        "worse": 0,
+        "n": 100
+      }
+    }
+  ],
+  "criticalLinks": {
+    "screened": 400,
+    "evaluated": 5,
+    "rows": [
+      {
+        "name": "e40604",
+        "screening": {
+          "linkId": "e40604",
+          "delayUnitHours": 238.8067667006769,
+          "cutOff": [],
+          "cutOffUnits": 0
+        },
+        "finalHours": 14.49,
+        "delivered": 3217
+      },
+      {
+        "name": "e41660",
+        "screening": {
+          "linkId": "e41660",
+          "delayUnitHours": 137.73965583333361,
+          "cutOff": [],
+          "cutOffUnits": 0
+        },
+        "finalHours": 14.04,
+        "delivered": 3217
+      },
+      {
+        "name": "e42402",
+        "screening": {
+          "linkId": "e42402",
+          "delayUnitHours": 137.73965583333361,
+          "cutOff": [],
+          "cutOffUnits": 0
+        },
+        "finalHours": 14.04,
+        "delivered": 3217
+      },
+      {
+        "name": "e41496",
+        "screening": {
+          "linkId": "e41496",
+          "delayUnitHours": 134.82679999999993,
+          "cutOff": [],
+          "cutOffUnits": 0
+        },
+        "finalHours": 13.97,
+        "delivered": 3217
+      },
+      {
+        "name": "e41050",
+        "screening": {
+          "linkId": "e41050",
+          "delayUnitHours": 114.86941083333357,
+          "cutOff": [],
+          "cutOffUnits": 0
+        },
+        "finalHours": 13.97,
+        "delivered": 3217
+      }
+    ],
+    "linksCandidates": 400
+  },
+  "appRobustCheck": [
+    {
+      "id": "baseline",
+      "expectedShare": 99.644,
+      "failed": 0
+    },
+    {
+      "id": "cand-kotka+cand-lappeenranta/alloc/stock|shortest-time|single1",
+      "expectedShare": 96.353,
+      "failed": 0
+    },
+    {
+      "id": "cand-kotka+cand-lappeenranta/alloc/stock|earliest-completion|single1",
+      "expectedShare": 96.453,
+      "failed": 0
+    },
+    {
+      "id": "cand-kouvola+cand-lappeenranta/alloc/stock|shortest-time|single1",
+      "expectedShare": 98.903,
+      "failed": 0
+    },
+    {
+      "id": "cand-kouvola+cand-lappeenranta/alloc/stock|earliest-completion|single1",
+      "expectedShare": 99.18,
+      "failed": 0
+    },
+    {
+      "id": "cand-kotka+cand-lappeenranta/alloc/resupply|shortest-time|single1",
+      "expectedShare": 33.674,
+      "failed": 0
+    }
+  ],
+  "objectiveLabels": {
+    "expected-share": "Expected delivered share",
+    "p-target": "Probability of meeting the service target",
+    "t90": "Mean time to 90 % delivered",
+    "priority-share": "Expected delivered share, priority 1",
+    "worst-site": "Expected share at the worst-served site",
+    "proxy": "Mean waiting proxy",
+    "tail-time": "95th percentile of final delivery time",
+    "cost": "Expected transport cost",
+    "tail-unmet": "95th percentile of unmet units",
+    "cvar-unmet": "Conditional value-at-risk of unmet units (95 %)"
+  },
+  "runtimeSeconds": 1012,
+  "memoryRssMb": 220
+}

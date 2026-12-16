@@ -222,6 +222,12 @@ Research question: how should hubs, inventories, vehicles and distribution polic
 - Objectives: expected share, probability of meeting a target, time to 90 %, priority share, worst site, waiting proxy, tail time, cost, tail and CVaR of unmet units. The waiting proxy is not a measure of harm.
 - A finite sample is not proof of robust optimality; Pareto charts show the evaluated non-dominated set only.
 
+### 5.17 v1.0 international case studies and gallery
+
+- Regional road packages (SPEC 6, docs/ROAD_DATA.md): Southeast Finland, central Nepal, Beira corridor; ODbL with attribution; no routing request leaves the browser.
+- Gallery of three case studies and two introductory variants with launch, guided experiment, download and document link. Real geography (towns at approximate positions, OpenStreetMap roads) is distinguished from invented damage, demand, fleet, cost and storage figures.
+- Experiments are scripts with recorded seeds and engine versions; documents state which hypotheses the runs supported and which they did not.
+
 ## 6. Architecture and technology
 
 TypeScript strict, vanilla HTML/CSS, Vite, Leaflet, npm, Vitest, JSON Schema validation (Ajv or a single small equivalent with schema as source of truth), ESLint, optional limited Playwright browser tests. No framework, store library, backend, Docker, WASM or solver in MVP. Current supported Node LTS compatible with chosen packages; commit package-lock.json and document exact major/minimum. Use relative/base-aware asset URLs including example JSON and Leaflet markers; test under repository path. No inline secret or CDN script dependency required. Domain has no DOM, browser storage, Leaflet, clock, fetch or global state dependencies; pass route data and inputs explicitly. Application orchestrates; infrastructure handles networking and persistence; UI renders and collects events. Pure algorithms are candidates for eventual Rust/WASM port, but no interop abstraction until warranted.

@@ -6,11 +6,43 @@ ReliefFlow is an independent, public, experimental humanitarian logistics planni
 
 ## Direction
 
-ReliefFlow is being developed as a portfolio piece in humanitarian logistics, around one question: **which hub and fleet setup keeps essential demand served when roads fail?** Road closures, travel-time routing and damaged or congested roads work today. Service measures and stocked hubs are planned and not yet built: see [ROADMAP.md](ROADMAP.md).
+ReliefFlow is built around one research question: **how should humanitarian logistics hubs, inventories, vehicles and distribution policies be configured to maintain essential service under uncertain demand and transport-network disruption?** It plans deliveries on real road networks, simulates seeded random disruptions, proposes hub, fleet and stock configurations, and tests them against the same disruptions. Three fictional case studies (Southeast Finland, Nepal, Mozambique) show how it is used and what it did and did not find.
 
-> **Limitations.** The models and the fictional scenarios are not operationally validated. See [Known limitations](#known-limitations).
+> **Limitations.** ReliefFlow is not certified or operational software. The models and the fictional scenarios are not operationally validated. See [Known limitations](#known-limitations).
 
-Spec: [docs/SPEC.md](docs/SPEC.md) · Requirement status: [REQUIREMENTS.md](REQUIREMENTS.md) · Architecture: [ARCHITECTURE.md](ARCHITECTURE.md) · Provider terms: [docs/REFERENCES.md](docs/REFERENCES.md) · Changes: [CHANGELOG.md](CHANGELOG.md)
+Spec: [docs/SPEC.md](docs/SPEC.md) · Requirement status: [REQUIREMENTS.md](REQUIREMENTS.md) · Architecture: [ARCHITECTURE.md](ARCHITECTURE.md) · Case studies: [docs/case-studies](docs/case-studies/README.md) · Road data: [docs/ROAD_DATA.md](docs/ROAD_DATA.md) · Provider terms: [docs/REFERENCES.md](docs/REFERENCES.md) · Verification: [AUDIT.md](AUDIT.md) · Changes: [CHANGELOG.md](CHANGELOG.md)
+
+![Scenario gallery and the Nepal case on the road network](docs/screenshots/nepal-plan.png)
+
+![Optimization view: ranked configurations for the Nepal case](docs/screenshots/nepal-optimization.png)
+
+![Resilience view for the Mozambique case](docs/screenshots/mozambique-resilience.png)
+
+(Screenshots were taken without map tiles; the application shows OpenStreetMap tiles when they load.)
+
+## Case studies
+
+Open **Planning → Scenario → Scenario gallery** and choose **Launch** or **Guided experiment**. The documents and raw results are in [docs/case-studies](docs/case-studies/README.md); every number in them was produced by `npm run experiment` and is recorded with seeds, engine version and commit.
+
+| Case | Scale | What the matched disruption runs found (60 to 100 realizations, one scenario, one disruption model) |
+|---|---|---|
+| [A. Southeast Finland](docs/case-studies/finland.md) | 20 sites, 28 vehicles, 10 categories, 6 candidate hubs | The allocation rule decides whether hubs help: bundled hubs with shortest travel time were 30.1 h slower than centralized, with earliest completion 1.6 h faster. The optimizer's fleet split did not beat the centralized plan. |
+| [B. Nepal earthquake](docs/case-studies/nepal.md) | 37 sites, 32 vehicles, 8 categories, 8 candidates | Hubs did not help; the centralized plan had the best expected share and the lowest tail risk. |
+| [C. Mozambique cyclone](docs/case-studies/mozambique.md) | 33 sites, 40 vehicles, 9 categories, 8 candidates | Two hubs raised the delivered share (about 85 % against 79 %) and cut unmet units under disruption; final delivery time was not significantly different. |
+
+Real towns at approximate positions and OpenStreetMap roads; damage, demand, fleets, costs and storage are fictional. Pre-positioned finite stock did not outperform the baseline in these runs, and in Finland no feasible design existed within the budgets, so no claim about inventory is made. The documents list each hypothesis as supported or not supported.
+
+## Algorithms
+
+Pure, deterministic domain code under `src/domain/`: a greedy time-ordered planner with seven source-allocation policies, multi-stop rounds (nearest neighbour, Clarke-Wright savings, insertion, 2-opt, relocate, exchange); seeded Monte Carlo disruption with keyed randomness (identical for any worker count, matched across configurations); facility location by exhaustive enumeration when small and greedy plus swap search with seeded restarts otherwise (p-median, p-center, maximal covering, cheapest covering; each result labelled exact or heuristic); fleet allocation; inventory pre-positioning; two-stage ranking (cheap road-matrix approximation, then the full planner); robust objectives (expected share, probability of meeting a target, time to 90 %, priority share, worst site, tail times, conditional value-at-risk) and empirical Pareto sets. A ranking over a finite sample shows which configuration did best on that sample; it does not prove robust optimality.
+
+## Architecture
+
+Static site: TypeScript, Vite, vanilla DOM, Leaflet, no backend. Layers: domain (pure) → application (orchestration, worker pool) → infrastructure (storage, road-network worker) → UI. Road graphs are static files searched in Web Workers (one package per region, loaded on demand). See [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Verification (2026-12-16)
+
+Observed in this build: `npm run check` (typecheck, lint, 309 unit tests, build) and the browser smoke test (128 checks, Chromium). Firefox and WebKit were not available in the build environment and are **not tested**. Dependency audit and the independent review are recorded in [AUDIT.md](AUDIT.md). Benchmarks: [docs/case-studies/README.md](docs/case-studies/README.md#benchmarks).
 
 **Try the disruption case study:** open the app, choose **Network → Start case study**. It plans a fictional winter-outage preparedness run on real roads, closes bridges on the Kymijoki river and compares the result with the open network.
 
@@ -78,19 +110,20 @@ Hubs hold stock; vehicle types can be based at a hub and limited to a one-way dr
 
 - This is **not heavy-vehicle routing**. The road data has no weight, height or width limits or turn restrictions, and no residential or service roads. Car routes do not prove access for trucks or over bridges.
 - Road closures are manual assumptions, not live information. A closure cuts the whole road section between two junctions; a click at an overpass may pick the crossing road, so check the highlighted line.
-- Road data covers Southeast Finland only and is a dated snapshot.
+- Road data covers three regions (Southeast Finland, central Nepal, the Beira corridor) and is a dated snapshot. The Nepal and Mozambique graphs use class default speeds only and omit some places (docs/ROAD_DATA.md).
 - Driving time is distance divided by your entered average speed; no breaks or traffic. Loading and unloading are flat per-trip times, with unlimited loading bays.
 - Capacity is aggregate mass, volume and pallet positions, not proof of physical fit.
-- One depot with unlimited stock. One site per round trip: no multi-stop trips. No configurable routing server.
+- One depot, with unlimited stock unless the scenario sets a finite `depotStock`. No configurable routing server.
 - At about 1024 px width the playback slider in the Planning view is short; the Playback view has a wide one.
-- The 3.8 MB road file (1.3 MB compressed) is downloaded on first road use. Not measured on mobile devices.
+- A road file (1.3 to 3.8 MB, much less compressed) is downloaded on first use of its region. Not measured on mobile devices.
 - Map overlay labels can overlap where sites are close; the playback view lists the same values in a table.
 - The timeline draws at most 500 trips at once; filter to see others.
-- The heuristic is greedy and deterministic, not optimal.
+- The planner is greedy and deterministic, not optimal; facility location is exact only for its own objective and small candidate sets; fleet and inventory rules are heuristics; costs and storage limits in the optimizer are illustrative.
+- Measured design runs (stage 1 plus 6 detailed plans, Node, one thread): 7 s for the Finland example, 11 s for Nepal, 23 s for Mozambique; robustness evaluation adds one plan per configuration and realization, so allow minutes.
 - Plan results can differ between presses in road mode: cached legs do not count towards the 20-request budget, so a plan may use more road legs after an earlier one filled the session cache. Accepted by design.
 - Coincident zero-duration trips on one vehicle show only the first state at that instant during playback; counts are correct.
 - The public OSRM demo server has no availability guarantee, and its published terms are not fully certain (see references).
-- Tested in Chromium-based browsers only, with no touch devices. Accessibility was checked with an automated audit (axe-core) and visual review, not by assistive-technology users.
+- Tested in Chromium only (Firefox and WebKit were not available for testing), with no touch devices. Accessibility was checked with an automated audit (axe-core) and visual review, not by assistive-technology users.
 
 ## Deployment
 

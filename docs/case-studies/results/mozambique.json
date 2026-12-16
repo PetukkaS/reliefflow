@@ -1,0 +1,1050 @@
+{
+  "case": "mozambique",
+  "scenario": "mozambique-cyclone",
+  "engine": {
+    "package": "0.9.1",
+    "commit": "9fe4e89c44f4b664cb04eef38e1504df8e5464a4",
+    "node": "v22.23.5"
+  },
+  "seeds": {
+    "scenarioSeed": 1,
+    "simulationSeed": 1,
+    "designSeed": 1
+  },
+  "realizations": 60,
+  "horizonHours": 24,
+  "model": {
+    "scenarioSeed": 1,
+    "simulationSeed": 1,
+    "realizations": 60,
+    "links": {
+      "sectionKm": 15,
+      "probability": 0.02,
+      "bridgeProbability": 0.06
+    },
+    "critical": [
+      {
+        "id": "crit-pungwe",
+        "name": "Pungwe river crossing (fictional)",
+        "location": {
+          "lat": -19.2873,
+          "lon": 34.57509
+        },
+        "probability": 0.2
+      },
+      {
+        "id": "crit-buzi",
+        "name": "Buzi river crossing (fictional)",
+        "location": {
+          "lat": -19.86347,
+          "lon": 34.42669
+        },
+        "probability": 0.25
+      }
+    ],
+    "zones": [
+      {
+        "id": "zone-pungwe",
+        "name": "Pungwe floodplain flooding (fictional)",
+        "centre": {
+          "lat": -19.3,
+          "lon": 34.6
+        },
+        "radiusKm": 30,
+        "probability": 0.4,
+        "effect": "slow",
+        "share": 0.5,
+        "factor": 0.3
+      },
+      {
+        "id": "zone-buzi",
+        "name": "Buzi floodplain flooding (fictional)",
+        "centre": {
+          "lat": -19.85,
+          "lon": 34.4
+        },
+        "radiusKm": 25,
+        "probability": 0.35,
+        "effect": "close",
+        "share": 0.2,
+        "factor": 0.5
+      }
+    ],
+    "regionalSpeed": {
+      "probability": 0.3,
+      "factorMin": 0.5,
+      "factorMax": 0.85
+    },
+    "travelTime": {
+      "sigma": 0.2
+    },
+    "handling": {
+      "sigma": 0.15
+    },
+    "demand": {
+      "sigma": 0.15
+    },
+    "vehicles": {
+      "probability": 0.08
+    },
+    "facilities": {
+      "siteProbability": 0.03,
+      "hubProbability": 0.05
+    }
+  },
+  "allocationPoliciesAvailable": 7,
+  "finiteStockCover": 1.1,
+  "scenarioSize": {
+    "sites": 33,
+    "vehicles": 40,
+    "items": 9,
+    "candidates": 8,
+    "units": 1929
+  },
+  "stage1": {
+    "proposals": 41,
+    "notes": [],
+    "facility": [
+      {
+        "objective": "weighted-time",
+        "count": 1,
+        "hubs": [
+          "depot-beira",
+          "cand-chimoio"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "weighted-time",
+        "count": 2,
+        "hubs": [
+          "depot-beira",
+          "cand-nhamatanda",
+          "cand-chimoio"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "weighted-time",
+        "count": 3,
+        "hubs": [
+          "depot-beira",
+          "cand-nhamatanda",
+          "cand-chimoio",
+          "cand-muanza"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "weighted-time",
+        "count": 4,
+        "hubs": [
+          "depot-beira",
+          "cand-nhamatanda",
+          "cand-chimoio",
+          "cand-muanza",
+          "cand-mafambisse"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "max-time",
+        "count": 1,
+        "hubs": [
+          "depot-beira",
+          "cand-dondo"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "max-time",
+        "count": 2,
+        "hubs": [
+          "depot-beira",
+          "cand-nhamatanda",
+          "cand-muanza"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "max-time",
+        "count": 3,
+        "hubs": [
+          "depot-beira",
+          "cand-muanza",
+          "cand-tica",
+          "cand-gondola"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "max-time",
+        "count": 4,
+        "hubs": [
+          "depot-beira",
+          "cand-nhamatanda",
+          "cand-chimoio",
+          "cand-muanza",
+          "cand-tica"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "coverage",
+        "count": 1,
+        "hubs": [
+          "depot-beira",
+          "cand-chimoio"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "coverage",
+        "count": 2,
+        "hubs": [
+          "depot-beira",
+          "cand-chimoio",
+          "cand-muanza"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "coverage",
+        "count": 3,
+        "hubs": [
+          "depot-beira",
+          "cand-nhamatanda",
+          "cand-chimoio",
+          "cand-muanza"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      },
+      {
+        "objective": "coverage",
+        "count": 4,
+        "hubs": [
+          "depot-beira",
+          "cand-dondo",
+          "cand-nhamatanda",
+          "cand-chimoio",
+          "cand-muanza"
+        ],
+        "method": "exhaustive enumeration of facility sets",
+        "exact": true
+      }
+    ]
+  },
+  "nominal": [
+    {
+      "kind": "unlimited-depot",
+      "id": "baseline",
+      "label": "Baseline (as scenario)",
+      "hubs": [],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1928,
+      "requested": 1929,
+      "finalHours": 24.37,
+      "t90": 18.38,
+      "worstShare": 0.974,
+      "proxy": 18999,
+      "cost": 50047,
+      "provenance": "The scenario as it is."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-chimoio+cand-dondo+cand-muanza+cand-nhamatanda/alloc/stock|shortest-time|single1",
+      "label": "Chimoio + Dondo + Muanza + Nhamatanda · fleet allocated to hubs · hub stock 40 % · shortest-time · single stop",
+      "hubs": [
+        "cand-chimoio",
+        "cand-dondo",
+        "cand-muanza",
+        "cand-nhamatanda"
+      ],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1900,
+      "requested": 1929,
+      "finalHours": 25.6,
+      "t90": 17.93,
+      "worstShare": 0.241,
+      "proxy": 16677,
+      "cost": 45021,
+      "provenance": "Stage 1: coverage, 4 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-chimoio+cand-dondo+cand-muanza+cand-nhamatanda/alloc/stock|earliest-completion|single1",
+      "label": "Chimoio + Dondo + Muanza + Nhamatanda · fleet allocated to hubs · hub stock 40 % · earliest-completion · single stop",
+      "hubs": [
+        "cand-chimoio",
+        "cand-dondo",
+        "cand-muanza",
+        "cand-nhamatanda"
+      ],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1927,
+      "requested": 1929,
+      "finalHours": 26.05,
+      "t90": 16.9,
+      "worstShare": 0.931,
+      "proxy": 16131,
+      "cost": 44231,
+      "provenance": "Stage 1: coverage, 4 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-chimoio+cand-muanza+cand-nhamatanda/alloc/stock|shortest-time|single1",
+      "label": "Chimoio + Muanza + Nhamatanda · fleet allocated to hubs · hub stock 40 % · shortest-time · single stop",
+      "hubs": [
+        "cand-chimoio",
+        "cand-muanza",
+        "cand-nhamatanda"
+      ],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1921,
+      "requested": 1929,
+      "finalHours": 24.12,
+      "t90": 17.41,
+      "worstShare": 0.872,
+      "proxy": 16404,
+      "cost": 43361,
+      "provenance": "Stage 1: weighted-time, 3 hubs (exact); coverage, 3 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-chimoio+cand-muanza+cand-nhamatanda/alloc/stock|earliest-completion|single1",
+      "label": "Chimoio + Muanza + Nhamatanda · fleet allocated to hubs · hub stock 40 % · earliest-completion · single stop",
+      "hubs": [
+        "cand-chimoio",
+        "cand-muanza",
+        "cand-nhamatanda"
+      ],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1924,
+      "requested": 1929,
+      "finalHours": 24.96,
+      "t90": 16.48,
+      "worstShare": 0.828,
+      "proxy": 15807,
+      "cost": 44091,
+      "provenance": "Stage 1: weighted-time, 3 hubs (exact); coverage, 3 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-chimoio+cand-mafambisse+cand-muanza+cand-nhamatanda/alloc/stock|shortest-time|single1",
+      "label": "Chimoio + Mafambisse + Muanza + Nhamatanda · fleet allocated to hubs · hub stock 40 % · shortest-time · single stop",
+      "hubs": [
+        "cand-chimoio",
+        "cand-mafambisse",
+        "cand-muanza",
+        "cand-nhamatanda"
+      ],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1927,
+      "requested": 1929,
+      "finalHours": 26.67,
+      "t90": 17.09,
+      "worstShare": 0.953,
+      "proxy": 16773,
+      "cost": 41582,
+      "provenance": "Stage 1: weighted-time, 4 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-chimoio+cand-mafambisse+cand-muanza+cand-nhamatanda/alloc/stock|earliest-completion|single1",
+      "label": "Chimoio + Mafambisse + Muanza + Nhamatanda · fleet allocated to hubs · hub stock 40 % · earliest-completion · single stop",
+      "hubs": [
+        "cand-chimoio",
+        "cand-mafambisse",
+        "cand-muanza",
+        "cand-nhamatanda"
+      ],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1922,
+      "requested": 1929,
+      "finalHours": 24.18,
+      "t90": 16.56,
+      "worstShare": 0.759,
+      "proxy": 17196,
+      "cost": 42040,
+      "provenance": "Stage 1: weighted-time, 4 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-chimoio+cand-muanza+cand-nhamatanda+cand-tica/alloc/stock|shortest-time|single1",
+      "label": "Chimoio + Muanza + Nhamatanda + Tica · fleet allocated to hubs · hub stock 40 % · shortest-time · single stop",
+      "hubs": [
+        "cand-chimoio",
+        "cand-muanza",
+        "cand-nhamatanda",
+        "cand-tica"
+      ],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1895,
+      "requested": 1929,
+      "finalHours": 25.99,
+      "t90": 18.08,
+      "worstShare": 0.241,
+      "proxy": 17084,
+      "cost": 45254,
+      "provenance": "Stage 1: max-time, 4 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-chimoio+cand-muanza+cand-nhamatanda+cand-tica/alloc/stock|earliest-completion|single1",
+      "label": "Chimoio + Muanza + Nhamatanda + Tica · fleet allocated to hubs · hub stock 40 % · earliest-completion · single stop",
+      "hubs": [
+        "cand-chimoio",
+        "cand-muanza",
+        "cand-nhamatanda",
+        "cand-tica"
+      ],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1924,
+      "requested": 1929,
+      "finalHours": 26.19,
+      "t90": 17.49,
+      "worstShare": 0.897,
+      "proxy": 16558,
+      "cost": 42655,
+      "provenance": "Stage 1: max-time, 4 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-gondola+cand-muanza+cand-tica/alloc/stock|shortest-time|single1",
+      "label": "Gondola + Muanza + Tica · fleet allocated to hubs · hub stock 40 % · shortest-time · single stop",
+      "hubs": [
+        "cand-gondola",
+        "cand-muanza",
+        "cand-tica"
+      ],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1889,
+      "requested": 1929,
+      "finalHours": 29.16,
+      "t90": 17.8,
+      "worstShare": 0.582,
+      "proxy": 17318,
+      "cost": 43093,
+      "provenance": "Stage 1: max-time, 3 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-gondola+cand-muanza+cand-tica/alloc/stock|earliest-completion|single1",
+      "label": "Gondola + Muanza + Tica · fleet allocated to hubs · hub stock 40 % · earliest-completion · single stop",
+      "hubs": [
+        "cand-gondola",
+        "cand-muanza",
+        "cand-tica"
+      ],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1928,
+      "requested": 1929,
+      "finalHours": 24.09,
+      "t90": 16.65,
+      "worstShare": 0.974,
+      "proxy": 16491,
+      "cost": 43763,
+      "provenance": "Stage 1: max-time, 3 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-chimoio+cand-muanza/alloc/stock|shortest-time|single1",
+      "label": "Chimoio + Muanza · fleet allocated to hubs · hub stock 40 % · shortest-time · single stop",
+      "hubs": [
+        "cand-chimoio",
+        "cand-muanza"
+      ],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1916,
+      "requested": 1929,
+      "finalHours": 26.32,
+      "t90": 17.24,
+      "worstShare": 0.899,
+      "proxy": 16532,
+      "cost": 40972,
+      "provenance": "Stage 1: coverage, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-chimoio+cand-muanza/alloc/stock|earliest-completion|single1",
+      "label": "Chimoio + Muanza · fleet allocated to hubs · hub stock 40 % · earliest-completion · single stop",
+      "hubs": [
+        "cand-chimoio",
+        "cand-muanza"
+      ],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1929,
+      "requested": 1929,
+      "finalHours": 23.93,
+      "t90": 16.97,
+      "worstShare": 1,
+      "proxy": 15775,
+      "cost": 39958,
+      "provenance": "Stage 1: coverage, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-muanza+cand-nhamatanda/alloc/stock|shortest-time|single1",
+      "label": "Muanza + Nhamatanda · fleet allocated to hubs · hub stock 40 % · shortest-time · single stop",
+      "hubs": [
+        "cand-muanza",
+        "cand-nhamatanda"
+      ],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1855,
+      "requested": 1929,
+      "finalHours": 26.94,
+      "t90": 19.36,
+      "worstShare": 0.241,
+      "proxy": 17731,
+      "cost": 45084,
+      "provenance": "Stage 1: max-time, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-muanza+cand-nhamatanda/alloc/stock|earliest-completion|single1",
+      "label": "Muanza + Nhamatanda · fleet allocated to hubs · hub stock 40 % · earliest-completion · single stop",
+      "hubs": [
+        "cand-muanza",
+        "cand-nhamatanda"
+      ],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1876,
+      "requested": 1929,
+      "finalHours": 29.73,
+      "t90": 20.88,
+      "worstShare": 0.513,
+      "proxy": 18020,
+      "cost": 45855,
+      "provenance": "Stage 1: max-time, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-chimoio+cand-nhamatanda/alloc/stock|shortest-time|single1",
+      "label": "Chimoio + Nhamatanda · fleet allocated to hubs · hub stock 40 % · shortest-time · single stop",
+      "hubs": [
+        "cand-chimoio",
+        "cand-nhamatanda"
+      ],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1929,
+      "requested": 1929,
+      "finalHours": 23.68,
+      "t90": 16.78,
+      "worstShare": 1,
+      "proxy": 15864,
+      "cost": 43578,
+      "provenance": "Stage 1: weighted-time, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "cand-chimoio+cand-nhamatanda/alloc/stock|earliest-completion|single1",
+      "label": "Chimoio + Nhamatanda · fleet allocated to hubs · hub stock 40 % · earliest-completion · single stop",
+      "hubs": [
+        "cand-chimoio",
+        "cand-nhamatanda"
+      ],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1929,
+      "requested": 1929,
+      "finalHours": 20.07,
+      "t90": 14.96,
+      "worstShare": 1,
+      "proxy": 14873,
+      "cost": 37744,
+      "provenance": "Stage 1: weighted-time, 2 hubs (exact); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); hub stock 40 %."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "depot/central/depot|shortest-time|single1",
+      "label": "Depot only · centralized fleet · depot stock · shortest-time · single stop",
+      "hubs": [],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1928,
+      "requested": 1929,
+      "finalHours": 24.37,
+      "t90": 18.38,
+      "worstShare": 0.974,
+      "proxy": 18999,
+      "cost": 50047,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); centralized fleet (centralized); depot stock."
+    },
+    {
+      "kind": "unlimited-depot",
+      "id": "depot/central/depot|earliest-completion|single1",
+      "label": "Depot only · centralized fleet · depot stock · earliest-completion · single stop",
+      "hubs": [],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1928,
+      "requested": 1929,
+      "finalHours": 24.37,
+      "t90": 18.38,
+      "worstShare": 0.974,
+      "proxy": 18999,
+      "cost": 50047,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); centralized fleet (centralized); depot stock."
+    },
+    {
+      "kind": "finite-stock",
+      "id": "baseline",
+      "label": "Baseline (as scenario)",
+      "hubs": [],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": null,
+      "delivered": 1928,
+      "requested": 1929,
+      "finalHours": 24.37,
+      "t90": 18.38,
+      "worstShare": 0.974,
+      "proxy": 18999,
+      "cost": 50047,
+      "provenance": "The scenario as it is."
+    },
+    {
+      "kind": "finite-stock",
+      "id": "depot/central/central",
+      "label": "Depot only · centralized fleet · central stock",
+      "hubs": [],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": 0,
+      "delivered": 1928,
+      "requested": 1929,
+      "finalHours": 24.37,
+      "t90": 18.38,
+      "worstShare": 0.974,
+      "proxy": 18999,
+      "cost": 50047,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); centralized fleet (centralized); central stock."
+    },
+    {
+      "kind": "finite-stock",
+      "id": "depot/central/central-reserve",
+      "label": "Depot only · centralized fleet · central-reserve stock",
+      "hubs": [],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": 0,
+      "delivered": 1928,
+      "requested": 1929,
+      "finalHours": 24.37,
+      "t90": 18.38,
+      "worstShare": 0.974,
+      "proxy": 18999,
+      "cost": 50047,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); centralized fleet (centralized); central-reserve stock."
+    },
+    {
+      "kind": "finite-stock",
+      "id": "depot/central/priority-first",
+      "label": "Depot only · centralized fleet · priority-first stock",
+      "hubs": [],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": 0,
+      "delivered": 1928,
+      "requested": 1929,
+      "finalHours": 24.37,
+      "t90": 18.38,
+      "worstShare": 0.974,
+      "proxy": 18999,
+      "cost": 50047,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); centralized fleet (centralized); priority-first stock."
+    },
+    {
+      "kind": "finite-stock",
+      "id": "depot/central/proportional",
+      "label": "Depot only · centralized fleet · proportional stock",
+      "hubs": [],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": 0,
+      "delivered": 1928,
+      "requested": 1929,
+      "finalHours": 24.37,
+      "t90": 18.38,
+      "worstShare": 0.974,
+      "proxy": 18999,
+      "cost": 50047,
+      "provenance": "Stage 1: weighted-time, 1 hubs (exact); centralized fleet (centralized); proportional stock."
+    },
+    {
+      "kind": "finite-stock",
+      "id": "cand-dondo/alloc/central-reserve",
+      "label": "Dondo · fleet allocated to hubs · central-reserve stock",
+      "hubs": [
+        "cand-dondo"
+      ],
+      "vehicles": 40,
+      "feasible": true,
+      "violations": [],
+      "prepositioned": 0.09998333055509251,
+      "delivered": 1905,
+      "requested": 1929,
+      "finalHours": 59.09,
+      "t90": 20.88,
+      "worstShare": 0.949,
+      "proxy": 21075,
+      "cost": 56591,
+      "provenance": "Stage 1: max-time, 1 hubs (heuristic); fleet allocated to hubs (greedy allocation to the slowest home with single-vehicle move search); central-reserve stock."
+    }
+  ],
+  "arms": [
+    {
+      "id": "baseline",
+      "label": "Centralized: depot only (baseline)",
+      "hubs": []
+    },
+    {
+      "id": "hubs-shortest",
+      "label": "Hubs, fleet allocated to hubs, shortest travel time [Chimoio + Nhamatanda]",
+      "hubs": [
+        "cand-chimoio",
+        "cand-nhamatanda"
+      ]
+    },
+    {
+      "id": "hubs-earliest",
+      "label": "Hubs, fleet allocated to hubs, earliest completion [Chimoio + Nhamatanda]",
+      "hubs": [
+        "cand-chimoio",
+        "cand-nhamatanda"
+      ]
+    },
+    {
+      "id": "inventory-optimised",
+      "label": "Finite stock pre-positioned at hubs (optimised strategy) [Dondo]",
+      "hubs": [
+        "cand-dondo"
+      ]
+    }
+  ],
+  "robust": [
+    {
+      "id": "baseline",
+      "label": "Centralized: depot only (baseline)",
+      "realizations": 60,
+      "failedPlans": 0,
+      "expected-share": 78.991,
+      "p-target": 38.333,
+      "t90": 22.829,
+      "priority-share": 87.44,
+      "worst-site": 0.819,
+      "proxy": 25075.688,
+      "tail-time": 65.44,
+      "cost": 61038.414,
+      "tail-unmet": 903,
+      "cvar-unmet": 976
+    },
+    {
+      "id": "hubs-shortest",
+      "label": "Hubs, fleet allocated to hubs, shortest travel time [Chimoio + Nhamatanda]",
+      "realizations": 60,
+      "failedPlans": 0,
+      "expected-share": 85.094,
+      "p-target": 48.333,
+      "t90": 22.038,
+      "priority-share": 91.219,
+      "worst-site": 3.851,
+      "proxy": 21695.197,
+      "tail-time": 66.676,
+      "cost": 52605.243,
+      "tail-unmet": 689,
+      "cvar-unmet": 873.25
+    },
+    {
+      "id": "hubs-earliest",
+      "label": "Hubs, fleet allocated to hubs, earliest completion [Chimoio + Nhamatanda]",
+      "realizations": 60,
+      "failedPlans": 0,
+      "expected-share": 85.697,
+      "p-target": 51.667,
+      "t90": 21.67,
+      "priority-share": 91.191,
+      "worst-site": 1.742,
+      "proxy": 21498.151,
+      "tail-time": 68.978,
+      "cost": 52391.808,
+      "tail-unmet": 693,
+      "cvar-unmet": 861
+    },
+    {
+      "id": "inventory-optimised",
+      "label": "Finite stock pre-positioned at hubs (optimised strategy) [Dondo]",
+      "realizations": 60,
+      "failedPlans": 0,
+      "expected-share": 73.752,
+      "p-target": 23.333,
+      "t90": 23.542,
+      "priority-share": 80.472,
+      "worst-site": 0,
+      "proxy": 27007.24,
+      "tail-time": 155.237,
+      "cost": 71388.235,
+      "tail-unmet": 1030,
+      "cvar-unmet": 1112.5
+    }
+  ],
+  "robustPick": "hubs-earliest",
+  "paired": [
+    {
+      "arm": "hubs-shortest",
+      "finalHoursDifference": {
+        "mean": -0.12,
+        "ci95": [
+          -2.22,
+          1.98
+        ],
+        "better": 40,
+        "tie": 0,
+        "worse": 20,
+        "n": 60
+      },
+      "unmetUnitsDifference": {
+        "mean": -117.5,
+        "ci95": [
+          -157.3,
+          -77.8
+        ],
+        "better": 47,
+        "tie": 2,
+        "worse": 11,
+        "n": 60
+      }
+    },
+    {
+      "arm": "hubs-earliest",
+      "finalHoursDifference": {
+        "mean": 0.03,
+        "ci95": [
+          -2.86,
+          2.93
+        ],
+        "better": 47,
+        "tie": 0,
+        "worse": 13,
+        "n": 60
+      },
+      "unmetUnitsDifference": {
+        "mean": -129.2,
+        "ci95": [
+          -169.7,
+          -88.7
+        ],
+        "better": 51,
+        "tie": 4,
+        "worse": 5,
+        "n": 60
+      }
+    },
+    {
+      "arm": "inventory-optimised",
+      "finalHoursDifference": {
+        "mean": 41.64,
+        "ci95": [
+          35.03,
+          48.24
+        ],
+        "better": 2,
+        "tie": 0,
+        "worse": 58,
+        "n": 60
+      },
+      "unmetUnitsDifference": {
+        "mean": 101.1,
+        "ci95": [
+          79.1,
+          123
+        ],
+        "better": 1,
+        "tie": 2,
+        "worse": 57,
+        "n": 60
+      }
+    }
+  ],
+  "criticalLinks": {
+    "screened": 87,
+    "evaluated": 5,
+    "rows": [
+      {
+        "name": "e26115",
+        "screening": {
+          "linkId": "e26115",
+          "delayUnitHours": 0,
+          "cutOff": [
+            "don-mafambisse"
+          ],
+          "cutOffUnits": 59
+        },
+        "finalHours": 22.62,
+        "delivered": 1870
+      },
+      {
+        "name": "e13829",
+        "screening": {
+          "linkId": "e13829",
+          "delayUnitHours": 3820.6759729443397,
+          "cutOff": [],
+          "cutOffUnits": 0
+        },
+        "finalHours": 42.84,
+        "delivered": 1360
+      },
+      {
+        "name": "e18470",
+        "screening": {
+          "linkId": "e18470",
+          "delayUnitHours": 3476.912111741266,
+          "cutOff": [],
+          "cutOffUnits": 0
+        },
+        "finalHours": 44.57,
+        "delivered": 1496
+      },
+      {
+        "name": "e18490",
+        "screening": {
+          "linkId": "e18490",
+          "delayUnitHours": 3476.912111741266,
+          "cutOff": [],
+          "cutOffUnits": 0
+        },
+        "finalHours": 44.57,
+        "delivered": 1496
+      },
+      {
+        "name": "e18541",
+        "screening": {
+          "linkId": "e18541",
+          "delayUnitHours": 3476.912111741266,
+          "cutOff": [],
+          "cutOffUnits": 0
+        },
+        "finalHours": 44.57,
+        "delivered": 1496
+      }
+    ],
+    "linksCandidates": 87
+  },
+  "appRobustCheck": [
+    {
+      "id": "baseline",
+      "expectedShare": 77.742,
+      "failed": 0
+    },
+    {
+      "id": "cand-chimoio+cand-dondo+cand-muanza+cand-nhamatanda/alloc/stock|shortest-time|single1",
+      "expectedShare": 78.48,
+      "failed": 0
+    },
+    {
+      "id": "cand-chimoio+cand-dondo+cand-muanza+cand-nhamatanda/alloc/stock|earliest-completion|single1",
+      "expectedShare": 79.981,
+      "failed": 0
+    },
+    {
+      "id": "cand-chimoio+cand-muanza+cand-nhamatanda/alloc/stock|shortest-time|single1",
+      "expectedShare": 80.536,
+      "failed": 0
+    },
+    {
+      "id": "cand-chimoio+cand-muanza+cand-nhamatanda/alloc/stock|earliest-completion|single1",
+      "expectedShare": 82.349,
+      "failed": 0
+    },
+    {
+      "id": "cand-chimoio+cand-mafambisse+cand-muanza+cand-nhamatanda/alloc/stock|shortest-time|single1",
+      "expectedShare": 79.466,
+      "failed": 0
+    }
+  ],
+  "objectiveLabels": {
+    "expected-share": "Expected delivered share",
+    "p-target": "Probability of meeting the service target",
+    "t90": "Mean time to 90 % delivered",
+    "priority-share": "Expected delivered share, priority 1",
+    "worst-site": "Expected share at the worst-served site",
+    "proxy": "Mean waiting proxy",
+    "tail-time": "95th percentile of final delivery time",
+    "cost": "Expected transport cost",
+    "tail-unmet": "95th percentile of unmet units",
+    "cvar-unmet": "Conditional value-at-risk of unmet units (95 %)"
+  },
+  "runtimeSeconds": 1444,
+  "memoryRssMb": 245
+}

@@ -1,0 +1,77 @@
+{
+  "node": "v22.23.5",
+  "cpus": 4,
+  "note": "Single process, plans computed inline; design run = stage 1 plus up to 12 detailed plans (shortlist 4). RSS is cumulative over the cases in run order.",
+  "rows": [
+    {
+      "scenario": "southeast-finland",
+      "sites": 20,
+      "vehicles": 28,
+      "items": 10,
+      "candidates": 6,
+      "graphParseMs": 138,
+      "graphFileMb": 3.79,
+      "designRunSeconds": 7,
+      "detailedPlans": 6,
+      "secondsPerDetailedPlanApprox": 1.16,
+      "rssMb": 209,
+      "heapMb": 90
+    },
+    {
+      "scenario": "nepal-earthquake-intro",
+      "sites": 12,
+      "vehicles": 13,
+      "items": 8,
+      "candidates": 4,
+      "graphParseMs": 64,
+      "graphFileMb": 1.31,
+      "designRunSeconds": 2.7,
+      "detailedPlans": 5,
+      "secondsPerDetailedPlanApprox": 0.54,
+      "rssMb": 194,
+      "heapMb": 105
+    },
+    {
+      "scenario": "nepal-earthquake",
+      "sites": 37,
+      "vehicles": 32,
+      "items": 8,
+      "candidates": 8,
+      "graphParseMs": 31,
+      "graphFileMb": 1.31,
+      "designRunSeconds": 10.7,
+      "detailedPlans": 6,
+      "secondsPerDetailedPlanApprox": 1.79,
+      "rssMb": 252,
+      "heapMb": 160
+    },
+    {
+      "scenario": "mozambique-cyclone-intro",
+      "sites": 12,
+      "vehicles": 16,
+      "items": 9,
+      "candidates": 4,
+      "graphParseMs": 53,
+      "graphFileMb": 1.94,
+      "designRunSeconds": 8.3,
+      "detailedPlans": 6,
+      "secondsPerDetailedPlanApprox": 1.39,
+      "rssMb": 302,
+      "heapMb": 62
+    },
+    {
+      "scenario": "mozambique-cyclone",
+      "sites": 33,
+      "vehicles": 40,
+      "items": 9,
+      "candidates": 8,
+      "graphParseMs": 65,
+      "graphFileMb": 1.94,
+      "designRunSeconds": 23.3,
+      "detailedPlans": 6,
+      "secondsPerDetailedPlanApprox": 3.88,
+      "rssMb": 336,
+      "heapMb": 55
+    }
+  ]
+}
