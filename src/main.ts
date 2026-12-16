@@ -1,5 +1,6 @@
 import './styles.css';
-import { createApp } from './application/app';
+import { createApp, exampleScenario } from './application/app';
+import { GALLERY } from './application/examples';
 import { roadClosurePoints, usesBuiltInNetwork } from './application/network';
 import type { Scenario } from './domain/model';
 import { DEFAULT_OSRM_URL } from './infrastructure/routing';
@@ -56,6 +57,15 @@ function exportFile(scenario: Scenario = app.state.scenario): void {
 createEditor($('editor'), app, map, {
   exportJson: () => exportFile(),
   loadExample: (key) => { void confirmDiscard('Load the example scenario?').then((ok) => { if (ok) app.loadExample(key); }); },
+  launchGuided: (key) => {
+    const g = GALLERY.find((x) => x.key === key);
+    void confirmDiscard('Load the example scenario?').then((ok) => { if (ok && g) { app.loadExample(key); setView(g.view); app.say('info', g.guide); } });
+  },
+  downloadExample: (key) => {
+    const url = URL.createObjectURL(new Blob([exportJson(exampleScenario(key))], { type: 'application/json' }));
+    const a = h('a', { href: url, download: `${key}.json` });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
   newScenario: () => { void confirmDiscard('Start a new scenario?').then((ok) => { if (ok) app.newScenario(); }); },
   startCaseStudy: () => caseStudy.start(),
 });

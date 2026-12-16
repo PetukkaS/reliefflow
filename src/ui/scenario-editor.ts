@@ -1,5 +1,5 @@
 import type { App } from '../application/app';
-import { EXAMPLES, type ExampleKey } from '../application/examples';
+import { DOCS_BASE, EXAMPLES, GALLERY, type ExampleKey } from '../application/examples';
 import { SPEED_RANGE } from '../domain/road-graph';
 import { unitRoom, vehicleRoom } from '../domain/validation';
 import { ALLOCATION_POLICIES, DEFAULT_ALLOCATION_POLICY, DEFAULT_ROUTING, LIMITS, ROUTING_STRATEGIES, type RoutingSettings, type RoutingStrategy, type AllocationPolicy, type CatalogueItem, type Hub, type Priority, type Site, type Transfer, type VehicleType } from '../domain/model';
@@ -60,7 +60,7 @@ const req = (p: (raw: string) => Parsed<number | null>) => (raw: string): Parsed
   return r.ok ? { ok: true, value: r.value as number } : r;
 };
 
-export interface EditorActions { exportJson(): void; loadExample(key: ExampleKey): void; newScenario(): void; startCaseStudy(): void }
+export interface EditorActions { exportJson(): void; loadExample(key: ExampleKey): void; launchGuided(key: ExampleKey): void; downloadExample(key: ExampleKey): void; newScenario(): void; startCaseStudy(): void }
 
 export function createEditor(root: HTMLElement, app: App, map: MapView, actions: EditorActions): void {
   type Tab = 'sites' | 'cargo' | 'fleet' | 'hubs' | 'network' | 'scenario';
@@ -280,6 +280,26 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
       iconButton('trash', 'Remove transfer', () => app.removeTransfer(t.id)));
   }
 
+  function galleryCard(): HTMLElement {
+    const card = (g: (typeof GALLERY)[number]): HTMLElement => {
+      const e = EXAMPLES.find((x) => x.key === g.key);
+      if (!e) throw new Error(`Gallery entry without example: ${g.key}`);
+      const d = e.data;
+      const hubs = 'design' in d && d.design ? d.design.candidates.length : 0;
+      return h('div', { class: 'gallery-card' }, h('h4', {}, g.title),
+        h('p', { class: 'muted small' }, e.description),
+        h('p', { class: 'muted small' }, `${d.sites.length} sites, ${d.fleet.reduce((n, v) => n + v.count, 0)} vehicles, ${d.catalogue.length} cargo categories${hubs ? `, ${hubs} candidate hubs` : ''}. ${g.road}.`),
+        h('div', { class: 'btn-row' },
+          h('button', { type: 'button', class: 'btn small primary', onclick: () => actions.loadExample(g.key) }, 'Launch'),
+          h('button', { type: 'button', class: 'btn small', onclick: () => actions.launchGuided(g.key) }, 'Guided experiment'),
+          h('button', { type: 'button', class: 'btn small', onclick: () => actions.downloadExample(g.key) }, 'Download'),
+          h('a', { class: 'btn small', href: `${DOCS_BASE}${g.doc}`, target: '_blank', rel: 'noopener noreferrer' }, 'Case study')));
+    };
+    return h('section', { class: 'card gallery' }, h('h3', {}, 'Scenario gallery'),
+      h('p', { class: 'muted small' }, 'Three case studies with real towns at approximate positions and fictional damage, demand and costs. Not validated for operational use.'),
+      ...GALLERY.map(card));
+  }
+
   let exampleKey: ExampleKey = 'intro';
   function exampleCard(): HTMLElement {
     const note = h('p', { class: 'muted small' });
@@ -317,6 +337,7 @@ export function createEditor(root: HTMLElement, app: App, map: MapView, actions:
           h('button', { type: 'button', class: 'btn', onclick: () => fileInput.click() }, icon('upload', 16), 'Import JSON'), fileInput),
         h('div', { class: 'btn-row' },
           h('button', { type: 'button', class: 'btn', onclick: () => actions.newScenario() }, icon('plus', 16), 'New scenario'))),
+      galleryCard(),
       exampleCard());
   }
 

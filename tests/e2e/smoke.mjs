@@ -562,6 +562,37 @@ try {
   check('a proposed configuration opens as an ordinary scenario', /·/.test(await page.locator('.scenario-name').first().textContent()));
   await view('Planning');
 
+  // v1.0: scenario gallery and regional road graphs
+  const graphFiles = [];
+  page.on('request', (r) => { const m = /road-graph-([a-z-]+)\.json/.exec(r.url()); if (m) graphFiles.push(m[1]); });
+  await view('Planning');
+  await page.getByRole('tab', { name: 'Scenario' }).click();
+  check('gallery lists the three case studies and two introductory variants', (await page.locator('.gallery-card').count()) === 5);
+  const galleryCard = (title) => page.locator('.gallery-card', { hasText: title });
+  check('gallery links to the case-study documents', (await page.locator('.gallery-card a', { hasText: 'Case study' }).first().getAttribute('href')).includes('docs/case-studies/'));
+  await galleryCard('Case B: Nepal earthquake').getByRole('button', { name: 'Launch' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  await page.click('#plan-btn');
+  await page.waitForSelector('#results .kpis', { timeout: 120000 });
+  await page.waitForFunction(() => !document.querySelector('#results .spinner'), null, { timeout: 120000 });
+  check('Nepal case plans on the bundled Nepal road graph with no estimated legs', graphFiles.includes('central-nepal') && (await page.locator('#results .kpi', { hasText: '0 estimated' }).count()) === 1, graphFiles.join(','));
+  await galleryCard('Case C: Mozambique cyclone').getByRole('button', { name: 'Launch' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  await page.click('#plan-btn');
+  await page.waitForSelector('#results .kpis', { timeout: 120000 });
+  await page.waitForFunction(() => !document.querySelector('#results .spinner'), null, { timeout: 120000 });
+  check('Mozambique case plans on the Beira corridor graph', graphFiles.includes('beira-corridor') && (await page.locator('#results .kpi', { hasText: '0 estimated' }).count()) === 1, graphFiles.join(','));
+  await galleryCard('Nepal, introductory').getByRole('button', { name: 'Guided experiment' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.locator('dialog').waitFor({ state: 'detached' });
+  check('guided experiment opens the Optimization view', (await page.locator('#optimize').isVisible()) && /Optimization/.test(await page.locator('#views [aria-current="page"]').textContent()));
+  await page.click('#opt-run');
+  await page.waitForSelector('#optimize h3:has-text("Results")', { timeout: 300000 });
+  check('optimization runs on the Nepal introductory case', (await page.locator('#optimize table tbody tr').count()) >= 3);
+  await view('Planning');
+
   // About dialog reachable at every supported size
   for (const [w, hgt] of [[1440, 860], [1280, 720], [1024, 768], [820, 1180]]) {
     await page.setViewportSize({ width: w, height: hgt });

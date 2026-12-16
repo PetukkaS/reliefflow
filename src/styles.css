@@ -415,3 +415,7 @@ td .tag { font-size: 11px; padding: 1px 6px; border-radius: 8px; border: 1px sol
 .opt-card td .field { margin-top: 0; }
 .opt-card td .field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .opt-card td input[type="number"] { width: 5.5em; }
+.gallery-card { border: 1px solid var(--glass-line); border-radius: 14px; padding: 10px 12px; margin-top: 10px; }
+.gallery-card h4 { margin: 0 0 4px; font-size: 14px; }
+.gallery-card .btn-row { flex-wrap: wrap; }
+.gallery-card a.btn { text-decoration: none; display: inline-flex; align-items: center; }
